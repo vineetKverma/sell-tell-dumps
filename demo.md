@@ -20,56 +20,51 @@ do not start a step until the one before it is confirmed.
 - **The description** is out of date: it is replaced after the measurements,
   with the agent before/after and the re-run `extract()`.
 
-Plan: **Step 1** the files and the tests (no commit yet); **Step 2** the
+Plan: **Step 1** the files and the tests (done); **Step 2** the
 measurements (`extract()` once, two full agent runs, the baseline
 re-export; about 3.5 hours, unattended); **Step 3** the README figures, one
 commit and push; **Step 4** the replies and the new description.
 
-## Before anything: the `fp` function and the download address
+## Step 2 -- the measurements (about 3.5 hours, unattended; no commit yet)
 
-Paste once in the terminal (again in every new terminal):
-
-```powershell
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-```
-
-## Step 1 -- six files, the tests, the split check (no commit yet)
-
-First, the two eval files as they are now on dev (they must match the copies
-these changes start from):
+Step 1 is confirmed: the six files match, 425 passed, the golden notes split
+as on `development`. Now `extract()` once on the final code (minutes), two
+more full agent runs of the branch (about 1.5 hours each), then the baseline
+re-exported from all five branch runs with quick-mode disposition left out of
+the verdict. The agent does not use `extract()`, so the three earlier runs
+still count.
 
 ```powershell
-git log --oneline -1
 git status --short
-fp evals/agent_eval/baseline.py evals/agent_eval/run.py
-```
-
-- `git log` must show `1d97230`; `git status --short` shows no ` M` line.
-- `fp` must print `734a4a846fdd` and `2ce803a13dba`. **If either differs,
-  stop and send the output**: dev has a newer version and the change has to
-  be rebuilt on it.
-
-If both match:
-
-```powershell
-foreach ($f in "app/extraction/extract.py", "tests/test_extraction.py", "evals/agent_eval/baseline.py", "evals/agent_eval/run.py", "tests/test_agent_eval_regression.py", "evals/README.md") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-Invoke-WebRequest "$raw/tools/split_check.py" -OutFile C:/tmp/split_check.py -UseBasicParsing
-fp app/extraction/extract.py tests/test_extraction.py evals/agent_eval/baseline.py evals/agent_eval/run.py tests/test_agent_eval_regression.py evals/README.md C:/tmp/split_check.py
-uv run pytest tests/ -q
-uv run python C:/tmp/split_check.py
+uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
+$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Sort-Object Name | Select-Object -Last 1).Name
+$new
+uv run python -m evals.extract_eval.compare evals/runs/extract-20261116-230453 evals/runs/extract-20261120-113412 evals/runs/$new
+uv run python C:/tmp/disposition_paired.py --old evals/runs/extract-20261116-230453 --new evals/runs/$new
+uv run python C:/tmp/overclaim_units.py extract-20261120-113412 $new
+uv run python -m evals.agent_eval.run full
+$b4 = (Get-ChildItem evals/runs -Directory -Filter "full-*" | Sort-Object CreationTime | Select-Object -Last 1).Name
+uv run python -m evals.agent_eval.run full
+$b5 = (Get-ChildItem evals/runs -Directory -Filter "full-*" | Sort-Object CreationTime | Select-Object -Last 1).Name
+$b4; $b5
+uv run python -m evals.agent_eval.baseline export evals/runs/full-20261119-234138 evals/runs/full-20261120-113919 evals/runs/full-20261120-141514 evals/runs/$b4 evals/runs/$b5 --allow-noisy quick:disposition
+uv run python -m evals.agent_eval.baseline show
 git status --short
 ```
 
-- `fp` must print, in order: `fece7d1bdac3`, `60ba96c7b2c0`, `ec2167961964`,
-  `124bd63ffad9`, `18ebb5bb3d3c`, `da60f0df3b1b`, `682eb21fa653`.
-- Tests: 425 passed, 1 xfailed, 0 failed (1 new test; 2 extended).
-- `split_check` must print `splitter: 0 of 90 golden notes split differently`
-  (the golden notes now split exactly as on `development`; HL-001 is back to
-  4 units).
-- `git status --short` lists ` M` for exactly these six files.
+- The first `git status` shows the six ` M` files from Step 1 and the two
+  untracked items.
+- The compare's three `extract()` runs are `development`, the branch before
+  this round, and the branch now.
+- `$b4` and `$b5` must be two different folders from today.
+- The export must end with `not in the quick verdict (too noisy or coarse):
+  disposition` (plus any other quick score it lists). If it refuses with "too
+  noisy to gate" for a score, stop and send the output.
+- The last `git status` also shows `evals/baselines/golden_v1.json`
+  modified. Do not commit: the README's baseline figures change with it.
 
-Do not commit yet. Send the output and wait.
+Send the output (from the agent runs, the scorecard tables and verdicts are
+enough; nothing with `--notes`) and wait.
 
 ## Only if not sent yet: the message to Jeremy (Teams, the chat with his earlier answers)
 
