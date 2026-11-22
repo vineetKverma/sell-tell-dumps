@@ -155,8 +155,11 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   that note and that is not glued to a word, so "PO [1234567]", "Qty [10-12]
   units" and "Model X[2]" stay, while "Suite [2]" in a note of 2 or more
   sentences is lost. A full stop after Mr, Mrs, Ms, Dr, e.g., i.e., vs.,
-  approx., sq. or ft. does not end a sentence, nor after "no." when a number
-  follows ("PO no. 4567"); after "etc.", "a.m." or "p.m." it does. Evidence can be no finer
+  approx. or sq. does not end a sentence, nor after "ft." when a lowercase
+  word follows ("2,000 sq. ft. and needs heaters"; "Pool is 40 ft. Wants
+  heaters." is two), nor after "no." when a number follows ("PO no. 4567");
+  after "etc.", "a.m." or "p.m." it does. None of the 90 golden notes splits
+  differently because of the sq., ft. and no. exceptions. Evidence can be no finer
   than a sentence: a note with no sentence end is one unit (30 of the 90
   golden notes, 27 of them under 20 words; 24 of the 30 discuss no planned
   topic), so citing it counts for any topic and the rep's whole note is the

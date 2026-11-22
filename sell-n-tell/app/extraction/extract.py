@@ -251,13 +251,16 @@ def _norm(text: str) -> str:
 
 
 # A full stop after one of these does not end a sentence ("Met Mr. Lee", "e.g. Carrier",
-# "2,000 sq. ft. and needs heaters"). Not "etc.", "a.m." or "p.m.": those end a sentence
-# as often as not.
+# "2,000 sq. ft."). Not "etc.", "a.m." or "p.m.": those end a sentence as often as not.
 _NOT_AN_END = "".join(rf"(?<!\b{re.escape(a)})" for a in (
-    "mr.", "mrs.", "ms.", "dr.", "e.g.", "i.e.", "vs.", "approx.", "sq.", "ft."))
+    "mr.", "mrs.", "ms.", "dr.", "e.g.", "i.e.", "vs.", "approx.", "sq."))
+# "ft." only before a lowercase word ("sq. ft. and needs heaters"): "Pool is 40 ft.
+# Wants heaters." is two sentences. (?-i:) keeps [a-z] lowercase under IGNORECASE.
+_FT_BEFORE_LOWERCASE = r"(?!(?<=\bft\.)\s+(?-i:[a-z]))"
 # "no." only before a number ("PO no. 4567"): a bare "No." answer is a sentence.
 _NO_BEFORE_A_NUMBER = r"(?!(?<=\bno\.)\s+\d)"
-_SENTENCE_END = re.compile(rf"(?<=[.!?]){_NOT_AN_END}{_NO_BEFORE_A_NUMBER}\s+", re.IGNORECASE)
+_SENTENCE_END = re.compile(rf"(?<=[.!?]){_NOT_AN_END}{_FT_BEFORE_LOWERCASE}{_NO_BEFORE_A_NUMBER}\s+",
+                           re.IGNORECASE)
 
 
 def sentences(note: str) -> list[str]:

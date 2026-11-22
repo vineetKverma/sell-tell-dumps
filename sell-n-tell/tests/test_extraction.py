@@ -85,6 +85,10 @@ def test_the_dictation_is_split_into_lines_and_sentences():
         "Met Mr. Lee at 3 p.m.", "Wants e.g. Carrier.", "Dr. Ames vs. Mrs. Ruiz, i.e. Ms. Ko."]
     assert sentences("Left material etc. Will call back.") == ["Left material etc.", "Will call back."]  # "etc." ends a sentence
     assert sentences("Pool is 2,000 sq. ft. and needs heaters.") == ["Pool is 2,000 sq. ft. and needs heaters."]
+    # "ft." ends a sentence when a capital follows (IGNORECASE must not make [a-z] match it)
+    assert sentences("Pool is 40 ft. Wants heaters.") == ["Pool is 40 ft.", "Wants heaters."]
+    assert sentences("Deck is about 20 ft. Rep gave a quote for the cover.") == [
+        "Deck is about 20 ft.", "Rep gave a quote for the cover."]
     # "no." ends a sentence only when no number follows: "PO no. 4567" is a label, "No." an answer
     assert sentences("PO no. 4567 placed for 6 units.") == ["PO no. 4567 placed for 6 units."]
     assert sentences("Any order? No. Will call back.") == ["Any order?", "No.", "Will call back."]

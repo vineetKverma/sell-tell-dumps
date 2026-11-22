@@ -1,6 +1,6 @@
 """The committed baseline: aggregate scores only, safe to keep in the repo.
 
-    uv run python -m evals.agent_eval.baseline export evals/runs/full-A evals/runs/full-B evals/runs/full-C --allow-noisy quick:faithfulness
+    uv run python -m evals.agent_eval.baseline export evals/runs/full-A evals/runs/full-B evals/runs/full-C --allow-noisy quick:disposition
     uv run python -m evals.agent_eval.baseline show
 
 ``export`` reads the scored full runs' scores.json and writes
@@ -35,7 +35,9 @@ NOISE_MULTIPLIER = 3.0
 # anything (quick-mode disposition: ~9 topics, limit ~55 points). Leaving it
 # out of the verdict is never automatic: ``export`` refuses unless it is named
 # with --allow-noisy, the baseline records it under "not_gated", and every run
-# lists it as not in the verdict.
+# lists it as not in the verdict. A metric named with --allow-noisy is left
+# out even when the runs agreed: three equal runs do not prove a coarse score
+# steady.
 MAX_THRESHOLD = 20.0
 
 # (name, how to read it from a rollup, higher_is_better)
@@ -92,9 +94,17 @@ def too_noisy(baseline: dict) -> list[str]:
 
 
 def not_gated(baseline: dict, allow_noisy: list[str] = ()) -> dict[str, list[str]]:
-    """The metrics to leave out of the verdict, per mode. Refuses any too-noisy
-    metric that was not explicitly allowed, so a noisy re-export can never
-    quietly drop a metric from the gate."""
+    """The metrics to leave out of the verdict, per mode: every one named with
+    --allow-noisy, whether or not these runs happened to vary (quick-mode
+    disposition: one topic is 11 points, too coarse to gate even when three
+    runs agree). Refuses any too-noisy metric that was not named, so a noisy
+    re-export can never quietly drop a metric from the gate, and any name
+    that is not a mode:metric of this baseline, so a typo drops nothing."""
+    known = {f"{mode}:{name}" for mode in ("full", "quick") for name in baseline.get(mode) or {}}
+    unknown = sorted(set(allow_noisy) - known)
+    if unknown:
+        raise SystemExit(f"--allow-noisy names no metric of this baseline: {', '.join(unknown)} "
+                         f"(expected mode:metric, e.g. quick:disposition)")
     noisy = too_noisy(baseline)
     unexpected = sorted(set(noisy) - set(allow_noisy))
     if unexpected:
@@ -103,7 +113,7 @@ def not_gated(baseline: dict, allow_noisy: list[str] = ()) -> dict[str, list[str
             "Add more runs, or leave it out of the verdict deliberately with "
             + " ".join(f"--allow-noisy {m}" for m in unexpected))
     out: dict[str, list[str]] = {}
-    for item in noisy:
+    for item in sorted(known & (set(noisy) | set(allow_noisy))):
         mode, name = item.split(":", 1)
         out.setdefault(mode, []).append(name)
     return out
@@ -183,7 +193,7 @@ def compare(rollups: list[dict], baseline: dict, mode: str,
         if name in skip:
             verdict = "not judged (too many judge failures)"
         elif name in noisy:
-            verdict = f"not judged (too noisy in {mode} mode)"
+            verdict = f"not judged (too noisy or coarse in {mode} mode)"
         elif worse > limit:
             verdict = "REGRESSION"
             regressed.append(name)
@@ -205,8 +215,8 @@ def main() -> None:
     ex = sub.add_parser("export", help="write evals/baselines/golden_v1.json from a scored run")
     ex.add_argument("run_dirs", type=Path, nargs="+", help="one or more full runs")
     ex.add_argument("--allow-noisy", action="append", default=[], metavar="MODE:METRIC",
-                    help=f"leave a metric whose limit is above {MAX_THRESHOLD:.0f} points out of "
-                         "the verdict, e.g. quick:faithfulness (repeatable)")
+                    help="leave a metric out of the verdict, e.g. quick:disposition (repeatable); "
+                         f"required for any metric whose limit is above {MAX_THRESHOLD:.0f} points")
     sub.add_parser("show", help="print the committed baseline")
     args = ap.parse_args()
     if args.cmd == "export":
@@ -221,7 +231,7 @@ def main() -> None:
         for name, m in b[mode].items():
             print(f"  {name:<20} {m['mean']:6.1f}%  (range {m['min']:.1f} to {m['max']:.1f}, {m['runs']} runs)")
     for mode, names in (b.get("not_gated") or {}).items():
-        print(f"\nnot in the {mode} verdict (too noisy): {', '.join(names)}")
+        print(f"\nnot in the {mode} verdict (too noisy or coarse): {', '.join(names)}")
 
 
 if __name__ == "__main__":

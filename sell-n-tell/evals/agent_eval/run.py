@@ -276,7 +276,7 @@ def final_scores(mode: str, name: str, cases, raw: list[dict], rollup: dict, ref
         skip.append("faithfulness")
     excluded = {m: "too many judge failures" for m in skip}
     for m in ((ref or {}).get("not_gated") or {}).get(mode, []):
-        excluded[m] = f"too noisy in {mode} mode (recorded in the baseline)"
+        excluded[m] = f"too noisy or coarse in {mode} mode (recorded in the baseline)"
     comparison, regressed = [], []
     if ref is None:
         problems.append("no committed baseline")

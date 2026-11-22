@@ -167,6 +167,7 @@ def test_export_writes_numbers_only_and_refuses_bad_input(tmp_path, monkeypatch)
     assert out.exists() and b["repeats"] == 3 and b["dataset_sha256"] == FAKE_HASH
     assert b["full"]["event_type"]["mean"] == pytest.approx(61.11, abs=0.01)
     assert b["not_gated"] == {}
+    assert bl.export(runs, out, ["quick:event_type"])["not_gated"] == {"quick": ["event_type"]}
     assert "MH-0" not in out.read_text(encoding="utf-8")        # numbers only, no case ids
 
     partial = _scored_run(tmp_path, "partial", [0.6], n=50)
@@ -209,6 +210,20 @@ def test_export_refuses_a_too_noisy_metric_unless_allowed():
         bl.not_gated(NOISY)
     assert bl.not_gated(NOISY, ["quick:event_type"]) == {"quick": ["event_type"]}
     assert bl.not_gated(BASE) == {}                             # nothing noisy, nothing dropped
+
+
+def test_a_named_metric_leaves_the_gate_even_when_the_runs_agreed():
+    # Three equal runs (stdev 0) are not too noisy, but naming one leaves it out:
+    # a coarse score like quick-mode disposition is not proven steady by them.
+    assert bl.too_noisy(BASE) == []
+    assert bl.not_gated(BASE, ["full:event_type"]) == {"full": ["event_type"]}
+    lines, regressed = bl.compare([_rollup(0.10, 0.49, 0.22, 0.0, 0.0)],
+                                  dict(BASE, not_gated=bl.not_gated(BASE, ["full:event_type"])), "full")
+    assert regressed == [] and any("event_type" in l and "not judged" in l for l in lines)
+    # A typo or a metric this baseline does not have drops nothing; it is refused.
+    for bad in ("quick:event_type", "full:event", "event_type", "full:disposition"):
+        with pytest.raises(SystemExit, match="names no metric"):
+            bl.not_gated(BASE, [bad])
 
 
 def test_runs_list_what_is_not_in_the_verdict():
