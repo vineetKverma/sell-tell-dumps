@@ -7,7 +7,7 @@ do not start a step until the one before it is confirmed.
 
 - `development` merged in; review rounds one and two fixed (`3bc5683`,
   `15a1bb2`); agent baseline committed (`1d97230`).
-- The two misses traced (HL-005, IS-010); the questions to Jeremy; follow-up
+- The two misses traced (HL-005, IS-010); the questions to Jeremy (sent, no reply yet); follow-up
   story AIML-3338 created; the reply under the first reminder posted.
 
 ## The third review round asks for
@@ -44,7 +44,7 @@ git status --short
 - `git status --short` lists ` M` for exactly seven files: the six from
   Step 1 and `evals/baselines/golden_v1.json`, plus the two untracked items.
 
-If all three match:
+Checked: README `a112ee81e714`, 425 passed, the seven files. Now:
 
 ```powershell
 git add app/extraction/extract.py tests/test_extraction.py evals/agent_eval/baseline.py evals/agent_eval/run.py tests/test_agent_eval_regression.py evals/README.md evals/baselines/golden_v1.json
@@ -54,15 +54,3 @@ git log --oneline -2
 ```
 
 Send the output and wait.
-
-## Only if not sent yet: the message to Jeremy (Teams, the chat with his earlier answers)
-
-```text
-Hi Jeremy, thanks again for the answers. Following your answer 2 (a quote given = Create Opportunity), two follow-ups on quotes not given yet. This only decides the campaign's outcome; the quote itself is recorded in the commercial outcome field either way.
-
-5. The customer asks for a quote on the campaign's products ("She asked me for a quote on the microwaves" or "He'll send me what he orders so I can quote it"). Create Opportunity, or needs review (99)?
-
-6. The rep offers to send a quote, but the customer didn't ask for one ("Went over the microwaves, I'll email her a quote"). Create Opportunity, or needs review (99)?
-
-Something like "5: 1, 6: 99" works perfectly. Thanks!
-```
