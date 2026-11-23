@@ -35,22 +35,23 @@ Fixed as suggested: "ft." ends a sentence unless a lowercase word follows, so "P
 
 ## Step 5 -- done: the gap report
 
-Read on this machine against the notes. Three of the misses are business
-questions (7-9 below); the rest are model errors that AIML-3338 and a new
-field story explain.
+Read on this machine against the notes. Two of the misses are business
+questions (7 and 8 below). The event-type misses are already covered by the
+rule Jeremy gave (confirmed by Tobi for him in October): Meeting if the rep
+mentions interacting with anyone, named or not; otherwise On-site visit. They
+are key corrections, not a new question. The rest are model errors that
+AIML-3338 and a new field story explain.
 
-## Step 6 -- questions 7, 8 and 9 to Jeremy (Teams, the same chat, one message)
+## Step 6 -- questions 7 and 8 to Jeremy (Teams, the same chat, one message)
 
 ```text
-Hi Jeremy, three more, and that's all from our side:
+Hi Jeremy, two more, and that's all from our side:
 
 7. From your answer 3 (another brand or vendor preferred = code 5): ownership decided on a different brand of refrigerators instead of ours. Is that 5 (Buying from preferred vendor already) or 7 (Does not meet brand/property guidelines)?
 
-8. The note gives the customer's answer but doesn't say who the rep spoke with ("Not ready to order ice melt", "Order placed for 10 appliances", "Needs help closing out last year's invoices"). Is that a Meeting (the rep talked with the customer) or an On-site visit?
+8. The campaign is janitorial and cleaning essentials. The rep and the customer talked about other dispensers (e.g. Spartan dispensers) because the current ones aren't available. Does that count as discussing the campaign?
 
-9. The campaign is janitorial and cleaning essentials. The rep and the customer talked about other dispensers (e.g. Spartan dispensers) because the current ones aren't available. Does that count as discussing the campaign?
-
-Something like "7: 5, 8: Meeting, 9: yes" works perfectly. Thanks!
+Something like "7: 5, 8: yes" works perfectly. Thanks!
 ```
 
 ## Step 7 -- the AIML-3338 story in Jira (replace the description and the acceptance criteria; 5 points)
@@ -58,24 +59,22 @@ Something like "7: 5, 8: Meeting, 9: yes" works perfectly. Thanks!
 **Description**
 
 ```text
-The product manager's answers to the last questions decide how extract() codes quotes, brand preference, visits where no contact is named, and related products; ten labels in the answer key depend on them. This story applies the answers, corrects the key inside v1.5, and re-measures, so extract() goes into the live flow with the business's rules.
+The product manager's answers to the last questions decide how extract() codes quotes, brand preference and related products, and several labels in the answer key depend on them or on the event-type rule already given. This story applies the answers, corrects the key inside v1.5, and re-measures, so extract() goes into the live flow with the business's rules.
 
-1. Prompt: the answers to questions 5 (the customer asks for a quote on the campaign's products), 6 (the rep offers a quote nobody asked for), 7 ("ownership wants a different brand": code 5 or 7), 8 (the customer's answer is recorded but no contact is named: Meeting or On-site visit) and 9 (other dispensers under a janitorial essentials campaign: discussed or not) go into extract()'s prompt; answer 3 (another brand or vendor preferred = code 5) is stated as well.
-2. Answer key, inside v1.5, with a fix script and its test, uploaded to gs://sellntell-eval-np/golden_v1.5/: HL-005 (answer 5); MH-002 (answer 7); the event type of IS-005, IS-010, IS-011, IS-014, MH-013 and TR-004 (answer 8); IS-010's topic (answers 1 and 8); IN-013's topic (answer 9).
-3. "Revisit <topic>" notes (IS-010): a focused experiment, only if answer 8 leaves IS-010 not discussed; the wording changes only if its corrected label is not given steadily.
-4. The four summaries the faithfulness judge flags in every repeat (HL-008, IS-007, MH-014, and TR-007, which development does not get flagged) are read and their cause written down; a prompt fix only where the cause is extract()'s.
-5. Re-measure: one extract() golden run (3 repeats) against development; the agent baseline re-exported on the corrected key (five full runs), since a key change makes every agent run against the old baseline INVALID.
+1. Prompt: the answers to questions 5 (the customer asks for a quote on the campaign's products), 6 (the rep offers a quote nobody asked for), 7 ("ownership wants a different brand": code 5 or 7) and 8 (other dispensers under a janitorial essentials campaign: discussed or not) go into extract()'s prompt; answer 3 (another brand or vendor preferred = code 5) is stated as well.
+2. Answer key, inside v1.5, with a fix script and its test, uploaded to gs://sellntell-eval-np/golden_v1.5/: HL-005 (answer 5); MH-002 (answer 7); IN-013's topic (answer 8); the event type of IS-010, IS-011, IS-014 and MH-013 to Meeting, by the confirmed event-type rule (Meeting if the rep mentions interacting with anyone, named or not): each note records what the customer said or asked. IS-005 and TR-004 stay On-site visit (an order placed, a quote given, no interaction mentioned).
+3. The four summaries the faithfulness judge flags in every repeat (HL-008, IS-007, MH-014, and TR-007, which development does not get flagged) are read and their cause written down; a prompt fix only where the cause is extract()'s.
+4. Re-measure: one extract() golden run (3 repeats) against development; the agent baseline re-exported on the corrected key (five full runs), since a key change makes every agent run against the old baseline INVALID.
 ```
 
 **Acceptance criteria**
 
 ```text
-1. Answers 3 and 5-9 are in extract()'s prompt, each with a unit test and a control case that must not change (a quote for other products; the rep asking for an order).
-2. The ten labels match the answers in golden_v1.5 in the bucket; the fix script's test passes.
-3. IS-010 gets its corrected label in every repeat of the final golden run, or the cause is written down.
-4. HL-008, IS-007, MH-014 and TR-007 each have a written cause for the flagged summary.
-5. The final extract() run is reported against development on every score; every topic and event type it gets wrong has a written cause.
-6. The agent baseline is re-exported from five full runs on the corrected key and committed; the README figures match; the full test suite passes.
+1. Answers 3 and 5-8 are in extract()'s prompt, each with a unit test and a control case that must not change (a quote for other products; the rep asking for an order).
+2. The seven labels in item 2 match the answers and the event-type rule in golden_v1.5 in the bucket; the fix script's test passes.
+3. HL-008, IS-007, MH-014 and TR-007 each have a written cause for the flagged summary.
+4. The final extract() run is reported against development on every score; every topic and event type it gets wrong has a written cause.
+5. The agent baseline is re-exported from five full runs on the corrected key and committed; the README figures match; the full test suite passes.
 ```
 
 ## Step 7b -- a new story in Jira: must-capture field accuracy (3 points)
