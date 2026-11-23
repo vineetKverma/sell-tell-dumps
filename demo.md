@@ -14,7 +14,31 @@ request.
   created.
 - The replies on all of Suresh's comments and the new PR description posted.
 
-## Step 6 -- question 7 to Jeremy (Teams, the same chat; skip if already sent)
+## Step 5 -- every extract() miss, before any more questions (read-only, minutes)
+
+Before question 7 goes to Jeremy, one read-only report over the last two
+golden runs: every case `extract()` gets wrong (event type, topic status,
+disposition, faithfulness, fields), on this branch and on `development`. It
+shows whether any miss is a business question rather than a model error, so
+all questions go to Jeremy in one message. No model calls.
+
+Run in `C:/Developer/sellNtell/sell-n-tell`:
+
+```powershell
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
+Invoke-WebRequest "$raw/tools/gap_check.py" -OutFile C:/tmp/gap_check.py -UseBasicParsing
+(Get-FileHash C:/tmp/gap_check.py).Hash.Substring(0, 12)
+uv run python C:/tmp/gap_check.py extract-20261122-210606 extract-20261116-230453
+```
+
+- The hash must be `C3A29FC603F0`.
+- The report prints case ids, topic numbers, event types, codes and counts
+  only (no note text, no field values, no summaries), so all of it can be
+  sent.
+
+Send the whole output and wait. Hold question 7 until then.
+
+## Step 6 -- question 7 to Jeremy (Teams, the same chat; after Step 5)
 
 ```text
 Hi Jeremy, one more, from your answer 3 (another brand or vendor preferred = code 5). One note says the property's ownership decided on a different brand of refrigerators instead of ours. Is that 5 (Buying from preferred vendor already) or 7 (Does not meet brand/property guidelines)? "7: 5" or "7: 7" works. Thanks!
