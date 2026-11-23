@@ -11,33 +11,39 @@ that show it, then the reply to Suresh.
 - Jeremy answered 5-8; Suresh's quote cases read from the existing runs (the
   false code 1s came from the branch's own cue, all on quotes for other
   products; development had none).
+- Step 1: the six files (fingerprints matched), 425 passed, 1 xfailed; the
+  quote probe (probe-20261123-225611) right in 80 of 80.
 
-## Step 1 -- the six files, the tests, the quote probe (no commit yet)
+## Step 2 -- extract() once, the agent twice (about 3.5 hours; no commit yet)
 
-On the dev machine, PowerShell:
+The probe was right in 80 of 80 calls: answers 5 and 6 are code 1, and every
+quote for other products, and asking for an order, is not. Now the runs that
+show it on the golden set. The agent runs are checked against the committed
+five-run baseline by `agent_eval.run` itself.
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
-git branch --show-current
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-foreach ($f in "app/extraction/extract.py", "app/voice_notes_agent/resources/behavioral_rules.yaml", "app/voice_notes_agent/resources/dispositions.yaml", "evals/README.md", "tests/test_extraction.py", "tests/test_prompt_rules.py") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-Invoke-WebRequest "$raw/tools/quote_probe.py" -OutFile C:/tmp/quote_probe.py -UseBasicParsing
-fp app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py C:/tmp/quote_probe.py
-uv run pytest tests/ -q
 git status --short
-uv run python C:/tmp/quote_probe.py
+uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
+$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Sort-Object Name | Select-Object -Last 1).Name
+$new
+uv run python -m evals.extract_eval.compare evals/runs/extract-20261116-230453 evals/runs/extract-20261122-210606 evals/runs/$new
+uv run python C:/tmp/disposition_paired.py --old evals/runs/extract-20261116-230453 --new evals/runs/$new
+uv run python C:/tmp/gap_check.py $new extract-20261116-230453
+uv run python -m evals.agent_eval.run full
+$a1 = (Get-ChildItem evals/runs -Directory -Filter "full-*" | Sort-Object CreationTime | Select-Object -Last 1).Name
+uv run python -m evals.agent_eval.run full
+$a2 = (Get-ChildItem evals/runs -Directory -Filter "full-*" | Sort-Object CreationTime | Select-Object -Last 1).Name
+$a1; $a2
+uv run python C:/tmp/quote_cases.py dev=full-20261119-182215 norule=full-20261117-001317 norule=full-20261117-025305 norule=full-20261117-110639 branch=full-20261119-234138 branch=full-20261120-113919 branch=full-20261120-141514 branch=full-20261122-211005 branch=full-20261122-233919 new=$a1 new=$a2
+uv run python C:/tmp/disposition_paired.py --old evals/runs/full-20261119-182215 --new evals/runs/$a1 evals/runs/$a2
+git status --short
 ```
 
-- The branch must be `feature/AIML-3152-extract-followup`.
-- `fp` must print, in order: `453c7511b93b`, `5d1931cc4086`, `c3bd6612ef37`,
-  `772b978556bc`, `5286227a1c0f`, `af5f00a77ff8`, `46a095480201`.
-- Tests: 425 passed, 1 xfailed, 0 failed (two tests renamed, none added).
-- `git status --short`: ` M` for exactly the six files, plus the untracked
-  items that were there before.
-- The probe makes 80 extract() calls (a few minutes). It prints case ids,
-  topic numbers, codes and counts, and the written notes (no customer data),
-  so all of it can be sent.
+- Both `git status` lines show the same six ` M` files and the two untracked
+  items; the runs change no tracked file.
+- Every printout is ids, codes, scores and counts (no note text), so all of
+  it can be sent. If a run stops part-way, send what there is.
 
-Send the whole output and wait. The long runs start only if the probe is
-right.
+Send everything, including each agent run's verdict (PASS / REGRESSION /
+INVALID), and wait.
