@@ -21,39 +21,39 @@ do not start a step until the one before it is confirmed.
   with the agent before/after and the re-run `extract()`.
 
 Plan: **Step 1** the files and the tests (done); **Step 2** the
-measurements (done); **Step 3** why one new run dropped; **Step 4** the
+measurements (done); **Step 3** why one new run dropped (done); **Step 4** the
 README figures, one commit and push; **Step 5** the replies and the new
 description.
 
-## Step 3 -- why one new run got 21 of 28 (read-only, minutes; no commit yet)
+## Step 4 -- the README figures, the commit and the push
 
-Step 2 is done: `extract-20261122-210606` and the baseline export from five
-runs (quick disposition left out). Full disposition is now 83.6 (range
-75.0-85.7): one of the two new runs got 21 of 28 topics, three fewer than
-every earlier branch run. Before the README and the commit, the cause of
-those three topics, and what each new run's verdict was against the
-committed baseline.
+Step 3 is done: the 21 of 28 run lost one case's three topics (HS-002) to the
+coverage reminder; it was flagged REGRESSION by the three-run baseline and is
+within the new five-run limit (14.4 points). The README now says so.
 
 ```powershell
 $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-Invoke-WebRequest "$raw/tools/agent_flips.py" -OutFile C:/tmp/agent_flips.py -UseBasicParsing
-(Get-FileHash C:/tmp/agent_flips.py).Hash.Substring(0, 12)
-$new2 = Get-ChildItem evals/runs -Directory -Filter "full-2026112*" | Sort-Object CreationTime | Select-Object -Last 2
-$new2.Name
-foreach ($d in $new2) { $f = Get-Content "$($d.FullName)/final_scores.json" -Raw | ConvertFrom-Json; "$($d.Name): $($f.verdict) $($f.regressed -join ', ')" }
-uv run python C:/tmp/agent_flips.py full-20261119-234138 full-20261120-113919 full-20261120-141514 $new2[0].Name $new2[1].Name
+Invoke-WebRequest "$raw/sell-n-tell/evals/README.md" -OutFile evals/README.md -UseBasicParsing
+fp evals/README.md
+uv run pytest tests/ -q
+git status --short
 ```
 
-- The hash must be `E44B12BD82C6`.
-- `$new2.Name` must be the two runs from Step 2 (`full-20261122-...` and
-  the one after it).
-- The verdict line per run: PASS or REGRESSION and which score.
-- `agent_flips` prints case ids, codes and topic titles; run1-run3 are the
-  three earlier runs, run4-run5 the new ones.
+- `fp` must print `a112ee81e714`.
+- Tests: 425 passed, 1 xfailed, 0 failed.
+- `git status --short` lists ` M` for exactly seven files: the six from
+  Step 1 and `evals/baselines/golden_v1.json`, plus the two untracked items.
 
-Send the output **only down to the line starting `items:`**. Do not send the
-section after it ("topics that differ between runs"): it holds summaries.
-Never use `--notes`. Then wait.
+If all three match:
+
+```powershell
+git add app/extraction/extract.py tests/test_extraction.py evals/agent_eval/baseline.py evals/agent_eval/run.py tests/test_agent_eval_regression.py evals/README.md evals/baselines/golden_v1.json
+git commit -m "AIML-3152: ft. ends a sentence before a capital; baseline from five runs, quick disposition out of the verdict"
+git push
+git log --oneline -2
+```
+
+Send the output and wait.
 
 ## Only if not sent yet: the message to Jeremy (Teams, the chat with his earlier answers)
 

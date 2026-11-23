@@ -85,25 +85,29 @@ rep spoke only to the front desk (the key says On-site visit). `extract()`
 - **Broken runs are not scored.** Cases that hit connection errors are
   retried once and then left out; if more than 10% fail, or the run stopped
   before every case ran, the run is INVALID.
-- **A too-noisy score leaves the verdict only on purpose.** A score whose noise
-  limit is above 20 points can't catch anything, but it is never dropped
-  silently: `baseline export` refuses it unless it is named with
-  `--allow-noisy`, the baseline records it, and every run lists it under "not
-  in the verdict" (in `final_scores.json`, the scorecard header and the
-  console). The committed baseline has none: every score is in the verdict.
-  Every limit is also at least one item's worth, so a single flipped topic in
-  quick mode (9 topics, one topic moves it 11 points) is never a regression on
-  its own; still confirm a quick-mode REGRESSION with a full run. The
-  committed baseline is three full runs of the AIML-3152 branch on key v1.5,
-  after the review fixes. Disposition was the same in all three (full 24 of
-  28 = 85.7%, quick 77.8%), so its limit is the 5-point floor: a drop of 2
-  topics in 28 is a REGRESSION, 1 is not. The earlier baseline's disposition
-  moved 80.0-85.2 between runs, so three equal runs may understate the noise;
-  confirm a disposition-only REGRESSION with a second full run.
+- **A score leaves the verdict only on purpose.** A score whose noise limit
+  is above 20 points can't catch anything, but it is never dropped silently:
+  `baseline export` refuses it unless it is named with `--allow-noisy`, the
+  baseline records it, and every run lists it under "not in the verdict" (in
+  `final_scores.json`, the scorecard header and the console). A score named
+  with `--allow-noisy` is left out even when the runs happened to agree, so a
+  coarse score is not gated on a lucky streak; a name that is not a score of
+  the baseline is refused. Every limit is also at least one item's worth, so
+  a single flipped item is never a regression on its own.
+- **The committed baseline** is five full runs of the AIML-3152 branch on key
+  v1.5, after the review fixes. Quick-mode disposition is left out of the
+  quick verdict: 9 topics, so one topic moves it 11 points, and it ranged
+  44.4-77.8 over the five runs. Full disposition is 83.6% (21 to 24 of 28
+  topics; stdev 4.8), so its limit is 14.4 points: a run at 19 of 28 or
+  below is a REGRESSION, 20 is not. Four runs got 24 and one got 21: in that
+  run the agent's first save left out all three topics of one case, the
+  scripted rep's coverage reply ("I didn't get to that") then saved them as
+  not discussed. Three runs alone had shown no spread and a 5-point limit,
+  under which that run read as a REGRESSION.
 
 Limits to keep in mind: the golden notes are written text sent as text turns,
 not speech; quick mode (18 cases) only catches large drops, and leaves out
-of its verdict whatever the baseline records as too noisy there (today
+of its verdict whatever the baseline records there (today
 disposition; field scores are compared, at 0% until the agent captures
 fields); per-vertical
 numbers rest on 15 cases each; faithfulness is judged by a model whose
