@@ -47,3 +47,26 @@ git status --short
 
 Send everything, including each agent run's verdict (PASS / REGRESSION /
 INVALID), and wait.
+
+## Step 3 -- in a second terminal, while the agent runs: IN-008
+
+The extract() run is in (seen). One new miss: IN-008 (an order placed, key
+2) is 99 in 3 of 3; development and the previous branch run had it right. Its
+note has no quote. This probe shows whether the new wording moved it: 10
+repeats with the rule before Jeremy's answers 5 and 6, 10 with the rule now
+(20 extract() calls, a minute or two). It does not touch the agent run.
+
+Open a second PowerShell terminal:
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
+Invoke-WebRequest "$raw/tools/in008_probe.py" -OutFile C:/tmp/in008_probe.py -UseBasicParsing
+(Get-FileHash C:/tmp/in008_probe.py).Hash.Substring(0, 12)
+uv run python C:/tmp/in008_probe.py
+```
+
+- The hash must be `371C12CDB3B2`.
+- It prints codes and counts only.
+
+Send the output and wait (the agent runs keep going in the first terminal).
