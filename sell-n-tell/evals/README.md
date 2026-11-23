@@ -53,8 +53,8 @@ customer's reaction included (preferring another brand or vendor is
 discussed, code 5); material or a voicemail left with no one spoken to is not
 discussed. A quote the rep gave is code 1. `extract()` states the topic rule
 and the quote rule; that another brand preferred is code 5 is stated in
-neither prompt (code 5's cues are about vendors), and both got it right on
-the golden set.
+neither prompt (code 5's cues are about vendors): on the golden set
+`extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
 The agent's prompt states only the quote rule (a quote already given for
 that topic's products is code 1; one to be sent later, one for other
 products, or asking for an order is not): with the outcome list's quote cue

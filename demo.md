@@ -1,20 +1,45 @@
-# AIML-3346 and AIML-3338 -- what can start before AIML-3152 merges
+# AIML-3152 -- Suresh's fourth comment, then AIML-3346 and AIML-3338
 
-Order: AIML-3152 merges, then AIML-3346 (fields), then AIML-3338 (the
-business's answers and the key). Both change extract()'s prompt and the key,
-so their code waits for the merge. Step 1 only reads the last golden run, so
-it can run now.
+Order: answer Suresh first (the merge waits on it), then AIML-3346 (fields),
+then AIML-3338 (the business's answers and the key).
 
 ## Done
 
-- AIML-3152: all review comments replied to, the description updated; waiting
-  for Suresh's "verified".
 - Jeremy answered 7 (another brand preferred: code 5) and 8 (yes); recorded on
   AIML-3338.
 
-## Step 1 -- AIML-3346: sort every field miss of the last golden run
+## Step 1 -- AIML-3152: the quote cases from the existing runs, and the README
+
+Suresh asks which golden cases carry "will email quote" or a quote for other
+products, and what each run gave them. A new tool prints that from the runs
+already on the machine (no new run). One README sentence is corrected (code 5:
+the agent got HL-010 in 2 of 5 runs, not every run).
 
 On the dev machine, PowerShell:
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git branch --show-current
+function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
+Invoke-WebRequest "$raw/tools/quote_cases.py" -OutFile C:/tmp/quote_cases.py -UseBasicParsing
+Invoke-WebRequest "$raw/sell-n-tell/evals/README.md" -OutFile evals/README.md -UseBasicParsing
+fp C:/tmp/quote_cases.py evals/README.md
+uv run python C:/tmp/quote_cases.py dev=full-20261119-182215 norule=full-20261117-001317 norule=full-20261117-025305 norule=full-20261117-110639 branch=full-20261119-234138 branch=full-20261120-113919 branch=full-20261120-141514 branch=full-20261122-211005 branch=full-20261122-233919
+git status --short
+```
+
+- The branch must be `feature/AIML-3152-extract-followup`.
+- `fp` must print `85ea5fca3484` and `73e95a8b20c1`.
+- No model calls. It prints case ids, topic numbers, codes and counts only (no
+  note text, no summaries, no topic titles), so all of it can be sent.
+- `git status --short` lists ` M evals/README.md` only, plus the untracked
+  items that were there before. No commit yet.
+
+Send the whole output and wait. The reply and the description changes are
+written from it.
+
+## Step 2 -- AIML-3346: sort every field miss of the last golden run
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
@@ -25,14 +50,13 @@ uv run python C:/tmp/field_check.py extract-20261122-210606 extract-20261116-230
 ```
 
 - The hash must be `1EA7B95C53C3`.
-- No model calls; it reads the two runs' scores only.
-- It prints case ids, field ids and a class per miss (missed, invented, which
-  slot differs, category differs, how many words are shared) and counts. No
-  key value and no model value is printed, so all of it can be sent.
+- No model calls; it prints case ids, field ids and a class per miss (missed,
+  invented, which slot differs, category differs, how many words are shared)
+  and counts. No key value and no model value, so all of it can be sent.
 
 Send the whole output and wait.
 
-## Step 2 -- AIML-3338 in Jira: the title and the description, cleaned up
+## Step 3 -- AIML-3338 in Jira: the title and the description, cleaned up
 
 The title still promises a proof against the agent (no longer needed), and
 items 1 and 5 repeat each other now that 7 and 8 are answered. Replace both.
@@ -55,13 +79,13 @@ The product manager's answers to the last questions decide how extract() codes q
 4. Re-measure: one extract() golden run (3 repeats) against development; the agent baseline re-exported on the corrected key (five full runs), since a key change makes every agent run against the old baseline INVALID. Done once, here, after AIML-3346's key corrections.
 ```
 
-## Step 3 -- only if 5 and 6 are still unanswered: a reminder to Jeremy (Teams, the same chat)
+## Step 4 -- only if 5 and 6 are still unanswered: a reminder to Jeremy (Teams, the same chat)
 
 ```text
 Hi Jeremy, the only ones left are 5 and 6 from earlier, both about quotes: 5. the customer asks for a quote on the campaign's products; 6. the rep says they'll send a quote nobody asked for. Is each 1 (Create Opportunity) or 99 (Outcome not covered)? Something like "5: 1, 6: 99" is perfect. Thanks!
 ```
 
-## Step 4 -- after Suresh's "verified": resolve and merge AIML-3152
+## Step 5 -- after Suresh's "verified": resolve and merge AIML-3152
 
 1. Read each whole thread, then resolve the ones Suresh has verified.
 2. Merge with **Squash**, as the earlier PRs; message:
