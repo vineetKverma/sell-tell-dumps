@@ -1,7 +1,9 @@
-# AIML-3152 -- what is left
+# AIML-3152 -- closing it
 
-No commands on the dev machine. The last step is in the browser, on the pull
-request.
+No commands on the dev machine. Three things in the browser, in this order:
+Step 5 on the pull request, Step 6 in Teams and Jira, Step 7 the merge after
+Suresh's "verified". Everything not done in AIML-3152 goes to AIML-3338
+(Step 6); after that, the live-flow wiring of `extract()`.
 
 ## Done
 
@@ -117,11 +119,11 @@ Full disposition's limit is 14.4 points: a run at 19 of 28 or below is a REGRESS
 - **Two topics wait on the business** (measured with a focused experiment: 5 repeats, one rule changed at a time):
   - **HL-005** (the customer will send items to be quoted; key: code 1). Cause: the quote rule here gives 99 to a quote not yet given. Saying "a quote the customer asked for is code 1" gives HL-005 code 1 in 5 of 5 and keeps every other quote case right, but also turns "I will email her a quote" (no one asked) into code 1 in 3 of 5. The business has answered only for a quote given; the two other cases are asked of the product manager.
   - **IS-010** ("Revisit <campaign>" with no conversation about it stated; key: discussed, code 3). Right in all 3 repeats of the final run, but the topic rule here leaves it on the edge (discussed in 4 of 5 and 2 of 5 in the experiment); `development`'s wording gets it 5 of 5 but marked a material-left topic discussed once. By the business's answer on material left (discussed only when someone was spoken to about it), the key's "discussed" is the one to correct.
-  - **AIML-3338:** apply the product manager's answers to both prompts, correct both labels in key v1.5, re-run `extract()` and the agent baseline.
+  - **AIML-3338:** the product manager's answers in the prompts, the label corrections in key v1.5, the re-runs, and a paired `extract()`-against-agent comparison report.
 - **The agent and `extract()` follow different rules, by design**:
   - **Topic and event-type rules:** the agent's prompt has the quote rule only, not the topic rule (material left) or the event-type rule, so key v1.5 counts those cases against it.
-  - **Code 5:** "another brand preferred" is stated in neither prompt (code 5's cues are about vendors); both got it right on the golden set.
-  - **MH-002** ("ownership wants a different brand"): the agent gives 99 in 4 of 5 runs, the key says 7.
+  - **Code 5:** "another brand preferred" (the business's answer 3) is stated in neither prompt (code 5's cues are about vendors). `extract()` gets HL-010 right in every repeat, the agent in 2 of 5 runs; AIML-3338 states it in `extract()`'s prompt.
+  - **MH-002** ("ownership wants a different brand"): the key says 7, `extract()` gets it, the agent gives 99 in 4 of 5 runs. Whether it is 5 or 7 is asked of the product manager.
 - **The harness's coverage reply**: when the agent's first save leaves a planned topic out, the scripted rep always answers "I didn't get to that", so the topic is saved not discussed even when the note discussed it (HL-002 in 4 of the 5 branch runs; HS-002's three topics in one). Changing the harness is its own ticket.
 - **HL-006** (a two-word note): the agent asks the rep a question and stages nothing, and the harness's scripted rep answers only after something is staged. NOT STAGED in all 9 runs checked before the last two, so it moves no comparison; also a harness ticket.
 - **Sentence splitting**: evidence is no finer than a sentence. A note with no sentence end is one unit (30 of the 90 golden notes; 24 of them discuss no planned topic), so citing it counts for any topic. Splitting those on ";" or " - " would change 1 of the 30. "etc.", "a.m.", "p.m.", "Inc." and "St." still end a sentence; a mid-sentence "ft." before a capital splits.
@@ -143,21 +145,36 @@ Data: `gs://sellntell-eval-np/golden_v1.5/` into `evals/v1/`.
 Send a screenshot once the three replies and the description are posted, then
 wait for Suresh's "verified" and Jeremy's answers.
 
-## Step 6 -- AIML-3338: the added scope, and one more question to Jeremy
+## Step 6 -- question 7 to Jeremy, and the AIML-3338 story
 
-### Question 7 to Jeremy (Teams, the same chat; any time, no need to wait)
+### Question 7 to Jeremy (Teams, the same chat)
 
 ```text
 Hi Jeremy, one more, from your answer 3 (another brand or vendor preferred = code 5). One note says the property's ownership decided on a different brand of refrigerators instead of ours. Is that 5 (Buying from preferred vendor already) or 7 (Does not meet brand/property guidelines)? "7: 5" or "7: 7" works. Thanks!
 ```
 
-### Jira: add to AIML-3338 (description), and raise it to 5 points
+### Jira AIML-3338: replace the description with this, and set it to 5 points
 
 ```text
-Added scope: the proof that extract() can replace the agent.
+Goal: the proof that extract() can replace the agent in the live flow. extract() was introduced because the agent falls short (no guaranteed record shape, no must-capture fields, unsteady between identical runs). This story finishes what AIML-3152 left open and puts one comparison in front of the architect for approval. After it, extract() is wired into the live flow (AIML-3011/3116/3117).
 
-1. Apply the product manager's answers 5-7 to extract()'s prompt (and the agent's, so both are scored on the same rules), with tests; state answer 3 (another brand preferred = code 5) in extract()'s prompt.
-2. Correct HL-005 and IS-010 (and MH-002 if answer 7 says so) inside key v1.5, with a fix script and a test; a focused experiment on "Revisit <topic>" notes so IS-010's new label is stable.
-3. One extract() golden run and five full agent runs on the corrected key; the agent baseline re-exported.
-4. One comparison report, extract() against the agent, same notes, same key, same scorer, paired per item with significance: disposition, topic status, over-claimed, event type, faithfulness, fields, cost and time per note. The agent is shown with and without the topics lost to the test harness's coverage reply. Any aspect extract() does not cover (the dialogue with the rep) is named and left to the live-flow stories.
-5. If disposition cannot reach significance on the golden topics, the report says how many more labelled topics it needs.
+1. Business answers. Apply the product manager's answers to questions 5-7 (a quote the customer asked for; a quote the rep offers unasked; "ownership wants a different brand"). State answer 3 (another brand or vendor preferred = code 5) in extract()'s prompt. The agent's quote rule follows the same answer while it is still live. Tests for each rule, with a control case that must not change.
+2. Answer key, inside v1.5. Correct HL-005 (per answer 5), IS-010 (not discussed, per answer 1) and MH-002 (per answer 7) with a fix script and its test; upload to the bucket.
+3. Focused experiment on "Revisit <topic>" notes, so IS-010's corrected label is given steadily; the wording change only if the experiment shows it is needed.
+4. Explain every remaining miss: IN-013 (over-claimed in 2 of 3 repeats of the last run), and any new one.
+5. Re-runs on the corrected key: one extract() golden run (3 repeats) against development; five full agent runs; the agent baseline re-exported; README figures updated.
+6. Comparison report, extract() against the agent: same 90 notes, same key, same scorer, paired per item with significance, for disposition, topic status, over-claimed, event type, faithfulness, fields, cost and time per note. The agent shown with and without the topics lost to the test harness's coverage reply. What extract() does not cover (the dialogue with the rep) is named and left to the live-flow stories.
+7. If disposition cannot reach significance on the golden topics (it needs about 6 topics extract() gets right and the agent misses, none the other way), the report says how many more labelled topics are needed.
+
+Acceptance: the report is posted for the architect; every miss is explained; key v1.5 and the baseline match the business's answers.
+```
+
+## Step 7 -- after Suresh's "verified": resolve and merge
+
+1. Resolve each thread Suresh has marked verified (read the whole thread first,
+   in case an ask was reversed).
+2. Merge with **Squash**, as the earlier PRs; message:
+   `AIML-3152: evidence by sentence number, the business rules in extract(), key v1.5`
+3. Move AIML-3152 to Done in Jira.
+
+Send a screenshot after the merge.
