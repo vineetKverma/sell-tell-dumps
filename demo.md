@@ -20,6 +20,9 @@ that show it, then the reply to Suresh.
 - Step 4: the same rule in the old "only when" frame: IN-008 code 2 in 7 of
   10 (5 of 10 with the wording now), every quote case right in both; 122 of
   125 against 120 of 125. extract() takes the "only when" frame.
+- Step 5: the two files (fingerprints matched), 425 passed, 1 xfailed;
+  extract-20261124-010326, disposition 28 of 28 by majority (development 27),
+  IN-008 right 2 of 3.
 
 ## Step 2 -- the agent twice (running in the first terminal; no commit yet)
 
@@ -57,34 +60,3 @@ git status --short
 
 Send everything, including each agent run's verdict (PASS / REGRESSION /
 INVALID), and wait.
-
-## Step 5 -- in the second terminal: extract() with the "only when" wording
-
-Two files change: `extract()`'s rule sentence takes the "only when" frame
-(the exact text Step 4 ran) and its test asserts it. The agent's files are
-not touched, so the runs in the first terminal go on (they loaded their code
-when they started). Then one extract() golden run (under an hour).
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-foreach ($f in "app/extraction/extract.py", "tests/test_extraction.py") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py tests/test_extraction.py
-uv run pytest tests/ -q
-git status --short
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Sort-Object Name | Select-Object -Last 1).Name
-$new
-uv run python -m evals.extract_eval.compare evals/runs/extract-20261116-230453 evals/runs/extract-20261123-225849 evals/runs/$new
-uv run python C:/tmp/disposition_paired.py --old evals/runs/extract-20261116-230453 --new evals/runs/$new
-uv run python C:/tmp/gap_check.py $new extract-20261116-230453
-```
-
-- `fp` must print `345e49600042`, then `05a5856b09c7`.
-- Tests: 425 passed, 1 xfailed, 0 failed.
-- `git status --short`: the same six ` M` files and untracked items as
-  before.
-- Every printout is ids, codes, scores and counts, so all of it can be sent.
-
-Send the whole output and wait.
