@@ -14,6 +14,25 @@ request.
   created.
 - The replies on all of Suresh's comments and the new PR description posted.
 
+## Step 4 -- the two inline replies (if either is missing)
+
+On the pull request, find each comment (both are on files and may show
+"Outdated", because the file changed after the comment; Reply still works).
+Post only the reply that is not there yet. Do not resolve.
+
+Under "Medium: the disposition limit is set from three identical runs" (on
+`evals/baselines/golden_v1.json`):
+
+```text
+Option (a): a metric named with --allow-noisy now leaves the verdict even when the runs agree (an unknown name is refused), quick:disposition is out, and two more full runs make five. Full disposition 75.0-85.7, limit 14.4; one new run got 21/28 and the three-run limit flagged it REGRESSION, as you expected (cause in the description).
+```
+
+Under "Low: "ft." now never ends a sentence" (on `app/extraction/extract.py`):
+
+```text
+Fixed as suggested: "ft." ends a sentence unless a lowercase word follows, so "Pool is 40 ft. Wants heaters." is two; tests for that and the deck case. None of the 90 golden notes splits differently because of sq., ft. or no.
+```
+
 ## Step 5 -- every extract() miss, before any more questions (read-only, minutes)
 
 Before question 7 goes to Jeremy, one read-only report over the last two
