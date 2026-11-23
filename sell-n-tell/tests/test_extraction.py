@@ -619,8 +619,8 @@ def test_the_prompt_limits_code_1_to_a_quote_for_that_topic():
     # The business's answers: a quote for the topic's products is code 1, given, asked for
     # or to be sent. The cue words alone pulled quotes for other products to 1 as well.
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES).split())
-    assert ("A quote for that topic's products is code 1: one the rep gave, one the customer "
-            "asked for, or one the rep will send.") in p
+    assert ("A quote is code 1 only when it is for that topic's products: one the rep has given, "
+            "one the customer asked for, or one the rep will send.") in p
     assert "A quote for other products, or the rep asking the customer to order, is not code 1." in p
     assert "sent later" not in p                     # the rule before the business's answers 5 and 6
 
