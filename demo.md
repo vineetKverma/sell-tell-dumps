@@ -23,46 +23,33 @@ Hi Jeremy, one more, from your answer 3 (another brand or vendor preferred = cod
 ## Step 7 -- the AIML-3338 story in Jira
 
 Replace the title, the description and the acceptance criteria with the text
-below, and set the story to 5 points.
+below. Keep it at 3 points.
 
 **Title**
 
 ```text
-extract(): the business's last answers, the answer-key corrections, and the proof that it replaces the agent
+extract(): apply the business's answers 5-7 and correct the answer key
 ```
 
 **Description**
 
 ```text
-Why this story
-extract() was introduced to replace the agent that builds the visit record: the agent has no guaranteed record shape, captures no must-capture fields, and its scores move between identical runs. AIML-3152 made extract()'s evidence exact (sentence numbers, copied by code) and put the business's first answers into its prompt. Three things could not be finished there: the business's answers to the last quote and brand questions are still pending; the answer key can only be corrected once they arrive; and the comparison that shows extract() is better than the agent has not been put together. This story finishes all three, so the next story only wires extract() into the live flow.
+The product manager's answers to the last three questions decide how extract() codes quotes and brand preference, and four labels in the answer key depend on them. This story applies the answers, corrects the key inside v1.5, and re-measures, so extract() goes into the live flow with the business's rules.
 
-What is done
-1. Business answers. The product manager's answers to question 5 (the customer asks for a quote on the campaign's products), question 6 (the rep offers a quote nobody asked for) and question 7 ("ownership wants a different brand": code 5 or 7) go into extract()'s prompt. Answer 3 (another brand or vendor preferred = code 5) is stated in extract()'s prompt as well. While the agent is still live, its quote rule follows answers 5 and 6.
-2. Answer key, inside v1.5. HL-005 follows answer 5; IS-010 becomes not discussed (answer 1: a topic is discussed only if someone at the customer was spoken to about it); MH-002 follows answer 7. Done with a fix script and its test, then uploaded to gs://sellntell-eval-np/golden_v1.5/. No new key version.
-3. A focused experiment on notes that only say "Revisit <topic>", so IS-010's corrected label comes out the same in every repeat; the prompt wording changes only if the experiment shows it is needed.
-4. The cause of every remaining miss is written down, starting with IN-013 (over-claimed in 2 of 3 repeats of the last run).
-5. Re-runs on the corrected key: one extract() golden run (3 repeats) against development, five full agent runs, the agent baseline re-exported, and the README figures updated.
-6. One comparison report, extract() against the agent: the same 90 golden notes, the same key, the same scorer, paired item by item with a significance test, for disposition, topic status, over-claimed, event type, faithfulness, must-capture fields, and cost and time per note. The agent is shown both with and without the topics it loses to the test harness's scripted "I didn't get to that" reply. The report is posted for the architect's approval.
-
-Out of scope
-- Wiring extract() into the live flow (AIML-3011/3116/3117).
-- Any change to make the agent better: it is being replaced.
-- Labelling new golden notes: this story only says how many would be needed (acceptance criterion 7).
+1. Prompt: put the answers to question 5 (the customer asks for a quote on the campaign's products), question 6 (the rep offers a quote nobody asked for) and question 7 ("ownership wants a different brand": code 5 or 7) into extract()'s prompt, and state answer 3 (another brand or vendor preferred = code 5).
+2. Answer key, inside v1.5: HL-005 follows answer 5; IS-010 becomes not discussed (answer 1: discussed only if someone at the customer was spoken to about it); MH-002 follows answer 7. Fix script with its test; upload to gs://sellntell-eval-np/golden_v1.5/.
+3. "Revisit <topic>" notes (IS-010): a focused experiment; change the wording only if IS-010's corrected label is not given steadily.
+4. Re-measure: one extract() golden run (3 repeats) against development; the agent baseline re-exported on the corrected key (five full runs), since a key change makes every agent run against the old baseline INVALID.
 ```
 
 **Acceptance criteria**
 
 ```text
-1. Questions 5, 6 and 7 are answered by the product manager, and each answer is in extract()'s prompt with a unit test, plus a control case the rule must not change (a quote for other products; the rep asking for an order).
-2. Answer 3 is stated in extract()'s prompt, with a unit test.
-3. HL-005, IS-010 and MH-002 match the business's answers in golden_v1.5 in the bucket; the fix script's test passes; the dataset checksum in the README and the baseline is the new one.
-4. The "Revisit <topic>" experiment gives IS-010 its corrected label in 5 of 5 repeats, or the report says why not.
-5. Every topic extract() gets wrong in the final golden run has a written cause.
-6. The final extract() golden run is reported against development on every score, disposition by topic with a paired sign test, and any score where extract() is lower has a written cause.
-7. The comparison report shows, for every score, extract() and the agent side by side with a paired significance test, and states plainly any score where extract() is not better or cannot be compared (the dialogue with the rep). If disposition does not reach significance on the golden topics, it states how many more labelled topics are needed.
-8. The agent baseline is re-exported from five full runs on the corrected key and committed; the full test suite passes.
-9. The architect has reviewed the report and approved extract() to replace the agent in the live flow.
+1. Answers 3, 5, 6 and 7 are in extract()'s prompt, each with a unit test and a control case that must not change (a quote for other products; the rep asking for an order).
+2. HL-005, IS-010 and MH-002 match the answers in golden_v1.5 in the bucket; the fix script's test passes.
+3. IS-010 gets its corrected label in every repeat of the final golden run, or the cause is written down.
+4. The final extract() run is reported against development on every score; every topic it gets wrong has a written cause.
+5. The agent baseline is re-exported from five full runs on the corrected key and committed; the README figures match; the full test suite passes.
 ```
 
 ## Step 8 -- after Suresh's "verified": resolve and merge AIML-3152
