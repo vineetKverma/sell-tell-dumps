@@ -42,16 +42,21 @@ mentions interacting with anyone, named or not; otherwise On-site visit. They
 are key corrections, not a new question. The rest are model errors that
 AIML-3338 and a new field story explain.
 
-## Step 6 -- questions 7 and 8 to Jeremy (Teams, the same chat, one message)
+## Step 6 -- done: Jeremy answered 7 (another brand preferred, code 5) and 8 (yes)
+
+## Step 6a -- a comment on AIML-3338 in Jira (the description stays)
 
 ```text
-Hi Jeremy, two more, and that's all from our side:
+Answers 7 and 8 are in. 7: "ownership decided on a different brand" is another brand or vendor preferred, code 5 (not 7). 8: other dispensers talked about because the current ones are unavailable count as discussing the janitorial essentials campaign.
+Key changes for item 2: MH-002's first topic 7 -> 5; IN-013's topic -> discussed, code 99 (interest in other options has no code of its own, as the code list already says); U-03 follows both.
+Prompt for item 1: answer 7 with a control (a real brand or property guideline stays 7); answer 8 with a control (a different product range stays not discussed).
+Still open: answers 5 and 6 (quotes). The fix script runs once, after them.
+```
 
-7. From your answer 3 (another brand or vendor preferred = code 5): ownership decided on a different brand of refrigerators instead of ours. Is that 5 (Buying from preferred vendor already) or 7 (Does not meet brand/property guidelines)?
+## Step 6b -- only if 5 and 6 are still unanswered: a reminder to Jeremy (Teams, the same chat)
 
-8. The campaign is janitorial and cleaning essentials. The rep and the customer talked about other dispensers (e.g. Spartan dispensers) because the current ones aren't available. Does that count as discussing the campaign?
-
-Something like "7: 5, 8: yes" works perfectly. Thanks!
+```text
+Hi Jeremy, the only ones left are 5 and 6 from earlier, both about quotes: 5. the customer asks for a quote on the campaign's products; 6. the rep says they'll send a quote nobody asked for. Is each 1 (Create Opportunity) or 99 (Outcome not covered)? Something like "5: 1, 6: 99" is perfect. Thanks!
 ```
 
 ## Step 7 -- the AIML-3338 story in Jira (replace the description and the acceptance criteria; 5 points)
