@@ -142,3 +142,22 @@ Data: `gs://sellntell-eval-np/golden_v1.5/` into `evals/v1/`.
 
 Send a screenshot once the three replies and the description are posted, then
 wait for Suresh's "verified" and Jeremy's answers.
+
+## Step 6 -- AIML-3338: the added scope, and one more question to Jeremy
+
+### Question 7 to Jeremy (Teams, the same chat; any time, no need to wait)
+
+```text
+Hi Jeremy, one more, from your answer 3 (another brand or vendor preferred = code 5). One note says the property's ownership decided on a different brand of refrigerators instead of ours. Is that 5 (Buying from preferred vendor already) or 7 (Does not meet brand/property guidelines)? "7: 5" or "7: 7" works. Thanks!
+```
+
+### Jira: add to AIML-3338 (description), and raise it to 5 points
+
+```text
+Added scope: the proof that extract() can replace the agent.
+
+1. Apply the product manager's answers 5-7 to extract()'s prompt (and the agent's, so both are scored on the same rules), with tests; state answer 3 (another brand preferred = code 5) in extract()'s prompt.
+2. Correct HL-005 and IS-010 (and MH-002 if answer 7 says so) inside key v1.5, with a fix script and a test; a focused experiment on "Revisit <topic>" notes so IS-010's new label is stable.
+3. One extract() golden run and five full agent runs on the corrected key; the agent baseline re-exported.
+4. One comparison report, extract() against the agent, same notes, same key, same scorer, paired per item with significance: disposition, topic status, over-claimed, event type, faithfulness, fields, cost and time per note. The agent is shown with and without the topics lost to the test harness's coverage reply. Any aspect extract() does not cover (the dialogue with the rep) is named and left to the live-flow stories.
+5. If disposition cannot reach significance on the golden topics, the report says how many more labelled topics it needs.
