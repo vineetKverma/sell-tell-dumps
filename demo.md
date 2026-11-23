@@ -21,50 +21,39 @@ do not start a step until the one before it is confirmed.
   with the agent before/after and the re-run `extract()`.
 
 Plan: **Step 1** the files and the tests (done); **Step 2** the
-measurements (`extract()` once, two full agent runs, the baseline
-re-export; about 3.5 hours, unattended); **Step 3** the README figures, one
-commit and push; **Step 4** the replies and the new description.
+measurements (done); **Step 3** why one new run dropped; **Step 4** the
+README figures, one commit and push; **Step 5** the replies and the new
+description.
 
-## Step 2 -- the measurements (about 3.5 hours, unattended; no commit yet)
+## Step 3 -- why one new run got 21 of 28 (read-only, minutes; no commit yet)
 
-Step 1 is confirmed: the six files match, 425 passed, the golden notes split
-as on `development`. Now `extract()` once on the final code (minutes), two
-more full agent runs of the branch (about 1.5 hours each), then the baseline
-re-exported from all five branch runs with quick-mode disposition left out of
-the verdict. The agent does not use `extract()`, so the three earlier runs
-still count.
+Step 2 is done: `extract-20261122-210606` and the baseline export from five
+runs (quick disposition left out). Full disposition is now 83.6 (range
+75.0-85.7): one of the two new runs got 21 of 28 topics, three fewer than
+every earlier branch run. Before the README and the commit, the cause of
+those three topics, and what each new run's verdict was against the
+committed baseline.
 
 ```powershell
-git status --short
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Sort-Object Name | Select-Object -Last 1).Name
-$new
-uv run python -m evals.extract_eval.compare evals/runs/extract-20261116-230453 evals/runs/extract-20261120-113412 evals/runs/$new
-uv run python C:/tmp/disposition_paired.py --old evals/runs/extract-20261116-230453 --new evals/runs/$new
-uv run python C:/tmp/overclaim_units.py extract-20261120-113412 $new
-uv run python -m evals.agent_eval.run full
-$b4 = (Get-ChildItem evals/runs -Directory -Filter "full-*" | Sort-Object CreationTime | Select-Object -Last 1).Name
-uv run python -m evals.agent_eval.run full
-$b5 = (Get-ChildItem evals/runs -Directory -Filter "full-*" | Sort-Object CreationTime | Select-Object -Last 1).Name
-$b4; $b5
-uv run python -m evals.agent_eval.baseline export evals/runs/full-20261119-234138 evals/runs/full-20261120-113919 evals/runs/full-20261120-141514 evals/runs/$b4 evals/runs/$b5 --allow-noisy quick:disposition
-uv run python -m evals.agent_eval.baseline show
-git status --short
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
+Invoke-WebRequest "$raw/tools/agent_flips.py" -OutFile C:/tmp/agent_flips.py -UseBasicParsing
+(Get-FileHash C:/tmp/agent_flips.py).Hash.Substring(0, 12)
+$new2 = Get-ChildItem evals/runs -Directory -Filter "full-2026112*" | Sort-Object CreationTime | Select-Object -Last 2
+$new2.Name
+foreach ($d in $new2) { $f = Get-Content "$($d.FullName)/final_scores.json" -Raw | ConvertFrom-Json; "$($d.Name): $($f.verdict) $($f.regressed -join ', ')" }
+uv run python C:/tmp/agent_flips.py full-20261119-234138 full-20261120-113919 full-20261120-141514 $new2[0].Name $new2[1].Name
 ```
 
-- The first `git status` shows the six ` M` files from Step 1 and the two
-  untracked items.
-- The compare's three `extract()` runs are `development`, the branch before
-  this round, and the branch now.
-- `$b4` and `$b5` must be two different folders from today.
-- The export must end with `not in the quick verdict (too noisy or coarse):
-  disposition` (plus any other quick score it lists). If it refuses with "too
-  noisy to gate" for a score, stop and send the output.
-- The last `git status` also shows `evals/baselines/golden_v1.json`
-  modified. Do not commit: the README's baseline figures change with it.
+- The hash must be `E44B12BD82C6`.
+- `$new2.Name` must be the two runs from Step 2 (`full-20261122-...` and
+  the one after it).
+- The verdict line per run: PASS or REGRESSION and which score.
+- `agent_flips` prints case ids, codes and topic titles; run1-run3 are the
+  three earlier runs, run4-run5 the new ones.
 
-Send the output (from the agent runs, the scorecard tables and verdicts are
-enough; nothing with `--notes`) and wait.
+Send the output **only down to the line starting `items:`**. Do not send the
+section after it ("topics that differ between runs"): it holds summaries.
+Never use `--notes`. Then wait.
 
 ## Only if not sent yet: the message to Jeremy (Teams, the chat with his earlier answers)
 
