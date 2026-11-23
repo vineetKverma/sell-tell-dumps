@@ -124,17 +124,25 @@ def test_code_1_cues_do_not_contradict_99_guidance():
     assert "send a quote" not in cues
     # "The customer was quoted $4/ft by their current vendor": the bare word is not the rep's quote.
     assert "quoted" not in cues
-    # The worked example in the prompt maps interest + a quote request to 99.
-    assert "interested and asked for a" in _RULES
-    assert "the answer is 99" in _RULES
-
-
-def test_the_quote_cue_is_limited_to_a_quote_given_for_that_topic():
-    # The cue "quoted" alone pulled the agent to 1 on "will email quote" and on
-    # a quote for other products, in some runs and not others.
+    # The worked example in the prompt maps interest alone (no quote, no order) to 99. A
+    # quote request is code 1 by the business's answer 5, so it is not the example.
     text = " ".join(_RULES.split())
-    assert "a quote the rep has ALREADY GIVEN the customer for THAT topic's products" in text
-    assert '("will email quote")' in text and "the rep asking the customer to order is not code 1" in text
+    assert "the customer is interested and will think it over, with no quote and no order" in text
+    assert "interested and asked for a" not in text
+    assert "the answer is 99" in text
+
+
+def test_the_quote_rule_is_limited_to_that_topics_products():
+    # With the cue alone the agent gave code 1 to quotes for other products ("will email
+    # quote" for lampshades) in some runs and not others. A quote for the topic's products
+    # is code 1, given, asked for or to be sent (the business's answers 2, 5 and 6).
+    text = " ".join(_RULES.split())
+    assert "a quote for THAT topic's products is code 1" in text
+    assert '("gave them a quote for the appliances")' in text
+    assert '("she asked me for a quote on the microwaves")' in text
+    assert "(\"I'll email her a quote for the microwaves\")" in text
+    assert "A quote for other products than the topic's, or the rep asking the customer to order, is not code 1" in text
+    assert "will send later" not in text and "ALREADY GIVEN" not in text
 
 
 def test_the_planned_topics_key_is_named_once():

@@ -51,15 +51,16 @@ Topic status follows the business's answers from key v1.5: a campaign is
 discussed only if the rep talked with someone at the customer about it, the
 customer's reaction included (preferring another brand or vendor is
 discussed, code 5); material or a voicemail left with no one spoken to is not
-discussed. A quote the rep gave is code 1. `extract()` states the topic rule
+discussed. A quote for that topic's products is code 1, whether the rep gave
+it, the customer asked for it or the rep will send it; a quote for other
+products, or asking for an order, is not. `extract()` states the topic rule
 and the quote rule; that another brand preferred is code 5 is stated in
 neither prompt (code 5's cues are about vendors): on the golden set
 `extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
-The agent's prompt states only the quote rule (a quote already given for
-that topic's products is code 1; one to be sent later, one for other
-products, or asking for an order is not): with the outcome list's quote cue
-alone, it gave code 1 to "will email quote" in some runs and not others. On
-the other rules the key scores the agent against rules it was not given.
+The agent's prompt states only the quote rule: with the outcome list's quote
+cue alone, it gave code 1 to quotes for other products in all three runs
+measured (11 topics, "will email quote" for lampshades among them). On the
+other rules the key scores the agent against rules it was not given.
 For event type the agent's prompt keeps its earlier rule -- "a person they met or spoke
 with, by name or by role" is a Meeting -- because every wording of the
 business rule tried in the prompt cost topic status and faithfulness. So

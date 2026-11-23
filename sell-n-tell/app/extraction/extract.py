@@ -191,9 +191,9 @@ CODES_RULE = """- Outcome codes: for each discussed topic, choose the code below
   outcome the rep stated for that campaign, and list the numbers of the sentences that
   state that outcome in outcome_lines. If no code fits, or the rep stated no outcome,
   the code is 99: never pick a code because it sounds close. A topic that was not
-  discussed has no code. A quote is code 1 only when the rep has already given the
-  customer a quote for that topic's products; a quote to be sent later, a quote for
-  other products, or the rep asking the customer to order is not code 1."""
+  discussed has no code. A quote for that topic's products is code 1: one the rep gave,
+  one the customer asked for, or one the rep will send. A quote for other products, or
+  the rep asking the customer to order, is not code 1."""
 
 
 def build_prompt(note: str, planned: list[str], vertical: str,

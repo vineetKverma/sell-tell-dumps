@@ -12,16 +12,17 @@
 # references DispositionCode.SOME_NAME continues to work unchanged.
 
 dispositions:
-  # Code 1 used to list "interested" and "send a quote". Interest alone, or a
-  # request for a quote, has no code of its own and belongs under 99; those
-  # cues pulled the agent to 1 instead (17 of the 47 disposition misses in
-  # the AIML-2702 baseline). Code 1 is now cued only by a clear buying intent,
-  # an explicit opportunity, or a quote the rep gave: the business confirmed
-  # that a quote given to the customer is Create Opportunity, until the list
-  # gets an option of its own for it (AIML-3152). A quote only asked for is
-  # still not cued here, nor the bare word "quoted": it also fits a quote from
-  # another vendor and a quote for other products (2 of the 3 golden notes
-  # with it).
+  # Code 1 used to list "interested" and "send a quote". Interest alone has no
+  # code of its own and belongs under 99; those cues pulled the agent to 1
+  # (17 of the 47 disposition misses in the AIML-2702 baseline). The business
+  # has since answered that a quote for the topic's products is Create
+  # Opportunity -- given, asked for, or to be sent -- until the list gets an
+  # option of its own for it (AIML-3152). The prompts state that rule with
+  # its limit (not a quote for other products); a cue word cannot carry the
+  # limit, so only "gave a quote" is cued here. "send a quote" and the bare
+  # word "quoted" stay out: with the cue alone the agent gave code 1 to
+  # quotes for other products, and "quoted" also fits a quote from another
+  # vendor (2 of the 3 golden notes with it).
   - name: CREATE_OPPORTUNITY
     code: 1
     label: "Create Opportunity"

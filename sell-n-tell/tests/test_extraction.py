@@ -472,8 +472,8 @@ def test_a_count_with_no_number_in_it_is_dropped_even_one_off(vague):
 # --- disposition codes per discussed topic (AIML-3004) ---------------------------
 
 CODES = {1: "Create Opportunity", 2: "Order Placed", 8: "Pricing concerns", 99: "Outcome not covered"}
-# A clear buying intent, the registry's own cue for code 1. (A quote the rep gave is code 1
-# too, by the business's answer; a quote only asked for is not cued.)
+# A clear buying intent, the registry's own cue for code 1. (A quote for the topic's
+# products is code 1 too, by the business's answers; the prompt states it, the cues don't.)
 CODE_NOTE = "Shared mini fridge pricing with Frank. He wants to buy 6 units."
 BUYS = [2]                          # the sentence that states it
 
@@ -615,12 +615,14 @@ def test_the_prompt_lists_the_codes_only_when_asked():
     assert p.index("Outcome codes") < p.index("Dictation")
 
 
-def test_the_prompt_limits_code_1_to_a_quote_given_for_that_topic():
-    # The business's answer: a quote the rep gave is code 1. The cue words alone ("quoted")
-    # would also pull "will email quote" or a quote for other products to 1.
+def test_the_prompt_limits_code_1_to_a_quote_for_that_topic():
+    # The business's answers: a quote for the topic's products is code 1, given, asked for
+    # or to be sent. The cue words alone pulled quotes for other products to 1 as well.
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES).split())
-    assert "code 1 only when the rep has already given the customer a quote for that topic's products" in p
-    assert "a quote to be sent later, a quote for other products, or the rep asking the customer to order is not code 1" in p
+    assert ("A quote for that topic's products is code 1: one the rep gave, one the customer "
+            "asked for, or one the rep will send.") in p
+    assert "A quote for other products, or the rep asking the customer to order, is not code 1." in p
+    assert "sent later" not in p                     # the rule before the business's answers 5 and 6
 
 
 def test_sentence_numbers_never_reach_the_record():
@@ -672,8 +674,9 @@ def test_the_registry_gives_codes_1_to_10_and_99_with_their_cues():
     codes = load_dispositions()
     assert list(codes) == [*range(1, 11), 99]
     assert codes[2].startswith("Order Placed (e.g. ") and codes[99].startswith("Outcome not covered")
-    # The business's answer (AIML-3152): a quote the rep gave is Create Opportunity. A quote
-    # only asked for, and interest alone, stay uncued: those cues pulled answers to 1.
+    # The business's answer (AIML-3152): a quote for the topic's products is Create
+    # Opportunity. Only "gave a quote" is cued: a cue word cannot carry "for that topic's
+    # products", and "send a quote" or interest alone pulled other answers to 1.
     assert "gave a quote" in codes[1] and "quoted" not in codes[1]   # "quoted" fits a vendor's quote too
     assert "send a quote" not in codes[1] and "interested" not in codes[1]
 
