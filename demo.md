@@ -13,6 +13,8 @@ that show it, then the reply to Suresh.
   products; development had none).
 - Step 1: the six files (fingerprints matched), 425 passed, 1 xfailed; the
   quote probe (probe-20261123-225611) right in 80 of 80.
+- Step 3: the new wording moved IN-008 (code 2 in 9 of 9 with the old rule,
+  4 of 10 with the new one).
 
 ## Step 2 -- extract() once, the agent twice (about 3.5 hours; no commit yet)
 
@@ -48,25 +50,25 @@ git status --short
 Send everything, including each agent run's verdict (PASS / REGRESSION /
 INVALID), and wait.
 
-## Step 3 -- in a second terminal, while the agent runs: IN-008
+## Step 4 -- in the second terminal: the same rule in the old "only when" frame
 
-The extract() run is in (seen). One new miss: IN-008 (an order placed, key
-2) is 99 in 3 of 3; development and the previous branch run had it right. Its
-note has no quote. This probe shows whether the new wording moved it: 10
-repeats with the rule before Jeremy's answers 5 and 6, 10 with the rule now
-(20 extract() calls, a minute or two). It does not touch the agent run.
-
-Open a second PowerShell terminal:
+Step 3 showed the new wording moved IN-008: code 2 in 9 of 9 with the old
+rule, 4 of 10 with the new one. This tests the same meaning in the old
+sentence frame ("A quote is code 1 only when it is for that topic's
+products: ..."), on IN-008 and on every quote case of the earlier probe, side
+by side with the wording now (180 extract() calls, a few minutes; the agent
+run is not touched).
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
 $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-Invoke-WebRequest "$raw/tools/in008_probe.py" -OutFile C:/tmp/in008_probe.py -UseBasicParsing
-(Get-FileHash C:/tmp/in008_probe.py).Hash.Substring(0, 12)
-uv run python C:/tmp/in008_probe.py
+Invoke-WebRequest "$raw/tools/rule_variant_probe.py" -OutFile C:/tmp/rule_variant_probe.py -UseBasicParsing
+(Get-FileHash C:/tmp/rule_variant_probe.py).Hash.Substring(0, 12)
+uv run python C:/tmp/rule_variant_probe.py
 ```
 
-- The hash must be `371C12CDB3B2`.
-- It prints codes and counts only.
+- The hash must be `99E170A7E2FC`.
+- It prints ids, topic numbers, codes and counts, and the written notes (no
+  customer data).
 
-Send the output and wait (the agent runs keep going in the first terminal).
+Send the whole output and wait.
