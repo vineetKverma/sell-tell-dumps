@@ -96,28 +96,26 @@ corrected key is golden_v1.6, uploaded by you; AIML-3346 re-scores the agent
 baseline on it. Nothing goes to Suresh.
 
 The fixes start on a branch from development after AIML-3152 merges. Before
-that: Step 16 (Jeremy confirms two quote rules; AIML-3338 needs it, not
+that: Step 16 (Jeremy confirms one quote rule; AIML-3338 needs it, not
 AIML-3346).
 
-## Step 16 -- two confirmations from Jeremy (Teams)
+## Step 16 -- one confirmation from Jeremy (Teams)
 
-Our PR replies say these two quote cases go to Jeremy first, and Suresh
-called the second the business's call. Both have a planned answer, so this
-asks him to confirm, not to decide from scratch. Send this as it is:
+Which outcome wins when a quote comes with another one is the business's
+choice, and none of our data shows it (no golden case; the source export has
+no outcome column). The other quote case, a quote with no product named, is
+decided by the topic rule (decisions D-104), so it is not asked. This asks
+him to confirm a planned answer. Send this as it is:
 
 ```text
-Hi Jeremy, two quick confirmations about quotes. Your earlier answers made a quote for a campaign's products "Create Opportunity". These two cases aren't covered by them, and we have a planned answer for each; a yes or no is enough.
+Hi Jeremy, one quick confirmation about quotes. Your earlier answers made a quote for a campaign's products "Create Opportunity". This case isn't covered by them, and we have a planned answer; a yes or no is enough.
 
-1. A quote plus another outcome in the same conversation
+A quote plus another outcome in the same conversation
 Each campaign gets one outcome. Sometimes the note has a quote and something else:
 - "Gave her a quote for the microwaves; she said it's too pricey."
 - "Gave her a quote for the microwaves, and she ordered 4."
 - "She asked for a quote, but they're under contract with another supplier."
 Our plan: record the other outcome (Pricing concerns, Order Placed, Contracted to buy from competitor) instead of Create Opportunity, because it says more about where the deal stands. Is that right? If not, which should win?
-
-2. A quote with no product named
-Example: "She needs the quote updated to the new address." Nothing in the note says what the quote is for, so we can't tell which planned campaign it belongs to.
-Our plan: don't record it against any of the planned campaigns. Is that right? If not, how should we treat it?
 ```
 
 Send a screenshot of the sent message, and later of his answer.
