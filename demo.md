@@ -45,7 +45,7 @@ that show it, then the reply to Suresh.
 ```text
 1. Changed to "no detectable difference": one development run against the branch, no rate claimed.
 2. The "will email quote" case is HS-002 (three topics, key 99), now in the quote table with every quote note that got code 1 in any run. Development: 99. The branch's first three runs (cues "gave a quote" and "quoted", no rule): code 1 on all three topics in 2 of 3. The five baseline runs: 99 in 4, the fifth lost to the coverage reply. So the false code 1 came from the branch's own cue, not development; the rule removed it.
-3. The rule changed after the product manager's answers 5 and 6 (a quote asked for or to be sent on the topic's products is code 1). Both prompts, the README and the description now state it as shipped. On the agent it gets HL-005 and MH-006 right and gives code 1 to 2-3 quotes for other products a run (both runs PASS against the baseline); extract() gets all of those right.
+3. The rule changed after Jeremy's answers 5 and 6 (a quote asked for or to be sent on the topic's products is code 1). Both prompts, the README and the description now state it as shipped. On the agent it gets HL-005 and MH-006 right and gives code 1 to 2-3 quotes for other products a run (both runs PASS against the baseline); extract() gets all of those right.
 ```
 
 Do not resolve it: wait for Suresh's "verified".
@@ -66,7 +66,7 @@ paste the text inside the box below over it, then save. The title stays.
 - The prompt states the business's answers:
   - a visit where the rep met a contact in person is a Meeting, even if the decision maker was phoned;
   - a topic is discussed only if the rep talked with someone at the customer about it, the customer's reaction included; material, a flyer or a voicemail left with no one spoken to is not discussed;
-  - a quote is code 1 (Create Opportunity) only when it is for that topic's products: one the rep has given, one the customer asked for, or one the rep will send. A quote for other products, or the rep asking the customer to order, is not code 1 (the product manager's answers 2, 5 and 6).
+  - a quote is code 1 (Create Opportunity) only when it is for that topic's products: one the rep has given, one the customer asked for, or one the rep will send. A quote for other products, or the rep asking the customer to order, is not code 1 (Jeremy's answers 2, 5 and 6).
 - U-04 and U-07 values start with the business category ("order placed: ...", "mispick: ...").
 
 **This PR changes the live agent in production.** It reads the same outcome list and its own prompt:
@@ -96,7 +96,7 @@ paste the text inside the box below over it, then save. The title stays.
 | Faithfulness | 90.7% | 89.3% |
 | Invented fields | 1.6% | 1.4% |
 
-By topic the two differ on 1, not significant (p = 1.0): the branch gets MH-006 (a quote given, code 1). 3 of 28 topics change between repeats, on both. Topic status: IN-013 is over-claimed in 3 of 3 (the product manager's answer 8 makes it discussed; AIML-3338 corrects the key); IS-002 and IS-010 are marked not discussed in 1 of 3 (both mention the campaign only in passing; the key's "discussed" stands).
+By topic the two differ on 1, not significant (p = 1.0): the branch gets MH-006 (a quote given, code 1). 3 of 28 topics change between repeats, on both. Topic status: IN-013 is over-claimed in 3 of 3 (Jeremy's answer 8 makes it discussed; AIML-3338 corrects the key); IS-002 and IS-010 are marked not discussed in 1 of 3 (both mention the campaign only in passing; the key's "discussed" stands).
 
 **The agent** on key v1.5: `development` one full run; this branch five runs with a narrower quote rule (a quote already given only; these are the committed baseline) and two runs with the rule it ships.
 
@@ -105,9 +105,9 @@ By topic the two differ on 1, not significant (p = 1.0): the branch gets MH-006 
 | Disposition, topics right of 28 | 24 | 24, 24, 24, 21, 24 | 24, 25 |
 | Verdict against the baseline | | | PASS, PASS |
 
-One `development` run cannot show a rate, so the claim is no detectable difference, not "the same". Paired with it by majority, the two shipped-rule runs differ on 3 topics each way (p = 1.0): this branch gets HL-005, HL-008 and MH-006; `development` gets HL-002 (the harness's coverage reply, see the limits), IS-001 (code 1 for a quote on other products, below) and MH-002 (the product manager's answer 7 makes its key 5; AIML-3338). The 21 of 28 baseline run lost one case's three topics to the coverage reply.
+One `development` run cannot show a rate, so the claim is no detectable difference, not "the same". Paired with it by majority, the two shipped-rule runs differ on 3 topics each way (p = 1.0): this branch gets HL-005, HL-008 and MH-006; `development` gets HL-002 (the harness's coverage reply, see the limits), IS-001 (code 1 for a quote on other products, below) and MH-002 (Jeremy's answer 7 makes its key 5; AIML-3338). The 21 of 28 baseline run lost one case's three topics to the coverage reply.
 
-**The quote notes, every agent run.** Every topic of the 18 golden notes that mention a quote where the key is 1 or any run gave code 1. "Cues, no rule": the branch's first three runs, with "gave a quote" and "quoted" as code-1 cues and no quote rule. "Narrower rule": the five baseline runs. "Shipped rule": the product manager's answers. ND = not discussed.
+**The quote notes, every agent run.** Every topic of the 18 golden notes that mention a quote where the key is 1 or any run gave code 1. "Cues, no rule": the branch's first three runs, with "gave a quote" and "quoted" as code-1 cues and no quote rule. "Narrower rule": the five baseline runs. "Shipped rule": Jeremy's answers. ND = not discussed.
 
 | Case | The quote | Key | `development` (1 run) | Cues, no rule (3 runs) | Narrower rule (5 runs) | Shipped rule (2 runs) | `extract()` (3 repeats) |
 |---|---|---|---|---|---|---|---|
@@ -142,13 +142,13 @@ Full disposition's limit is 14.4 points: a run at 19 of 28 or below is a REGRESS
 - **What this branch gains, and what it does not**:
   - **Disposition:** no detectable difference from `development` (81 vs 80 of 84, p = 1.0); the gain is against the agent (83.6%).
   - **What it brings:** evidence that cannot be misquoted, the business rules in the prompt, event type +4 points.
-  - **Trade-off:** over-claimed 0 → 1.0%: IN-013's topic in 3 of 3 repeats, which the product manager's answer 8 makes right once AIML-3338 corrects the key.
+  - **Trade-off:** over-claimed 0 → 1.0%: IN-013's topic in 3 of 3 repeats, which Jeremy's answer 8 makes right once AIML-3338 corrects the key.
 - **The quote rule on the live agent**: the shipped rule gets HL-005 and MH-006 right, and gives code 1 to 2-3 quotes for other products a run (0-1 with the narrower rule, 0 on `development`'s one run). The committed baseline was taken with the narrower rule; both shipped-rule runs were PASS against it.
 - **IN-008** (an order placed, no quote in the note; key code 2): `extract()` gives code 2 in 2 of 3 repeats (code 10 once). In a focused probe it was code 2 in 9 of 9 with `extract()`'s earlier quote rule (a quote already given only) and 7 of 10 with the shipped one, so the quote rule's wording moves it although the note has no quote.
-- **AIML-3338:** the product manager's answers 3, 7 and 8 in the prompts; the key corrections inside v1.5 (MH-002 to code 5, IN-013 to discussed, the event type of IS-010, IS-011, IS-014 and MH-013 to Meeting); the causes of the summaries the judge flags in every repeat (IS-005, IS-007, MH-014, TR-007); the re-runs and the agent baseline on the corrected key.
+- **AIML-3338:** Jeremy's answers 3, 7 and 8 in the prompts; the key corrections inside v1.5 (MH-002 to code 5, IN-013 to discussed, the event type of IS-010, IS-011, IS-014 and MH-013 to Meeting); the causes of the summaries the judge flags in every repeat (IS-005, IS-007, MH-014, TR-007); the re-runs and the agent baseline on the corrected key.
 - **The agent and `extract()` follow different rules, by design**:
   - **Topic and event-type rules:** the agent's prompt has the quote rule only, not the topic rule (material left) or the event-type rule, so key v1.5 counts those cases against it.
-  - **Code 5:** "another brand preferred" (the product manager's answer 3) is stated in neither prompt (code 5's cues are about vendors). `extract()` gets HL-010 right in every repeat, the agent in 2 of 5 runs; AIML-3338 states it in `extract()`'s prompt.
+  - **Code 5:** "another brand preferred" (Jeremy's answer 3) is stated in neither prompt (code 5's cues are about vendors). `extract()` gets HL-010 right in every repeat, the agent in 2 of 5 runs; AIML-3338 states it in `extract()`'s prompt.
 - **The harness's coverage reply**: when the agent's first save leaves a planned topic out, the scripted rep always answers "I didn't get to that", so the topic is saved not discussed even when the note discussed it (HL-002 in 4 of the 5 baseline runs; HS-002's three topics in one). Changing the harness is its own ticket.
 - **HL-006** (a two-word note): the agent asks the rep a question and stages nothing, and the harness's scripted rep answers only after something is staged. NOT STAGED in all 9 runs checked, so it moves no comparison; also a harness ticket.
 - **Sentence splitting**: evidence is no finer than a sentence. A note with no sentence end is one unit (30 of the 90 golden notes; 24 of them discuss no planned topic), so citing it counts for any topic. Splitting those on ";" or " - " would change 1 of the 30. "etc.", "a.m.", "p.m.", "Inc." and "St." still end a sentence; a mid-sentence "ft." before a capital splits.
