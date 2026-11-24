@@ -26,42 +26,11 @@ that show it, then the reply to Suresh.
 - Step 2 and Step 6: both agent runs PASS (full-20261123-230355,
   full-20261124-014538); HL-005 and MH-006 right in both; code 1 on 2 and 3
   quotes for other products.
+- Step 7: committed and pushed on the branch (56ef13e); 425 passed, 1
+  xfailed (a first run had the watchdog timing test fail once; it is not one
+  of the six files and passed on the re-run).
 
-## Step 7 -- the commit on the dev machine
-
-The README now says what the two agent runs showed on quotes for other
-products. Fetch it, check all six files, run the tests, commit, push.
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-git branch --show-current
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-Invoke-WebRequest "$raw/sell-n-tell/evals/README.md" -OutFile evals/README.md -UseBasicParsing
-fp app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
-uv run pytest tests/ -q
-git status --short
-```
-
-- The branch must be `feature/AIML-3152-extract-followup`.
-- `fp` must print, in order: `345e49600042`, `5d1931cc4086`, `c3bd6612ef37`,
-  `dfeb754e672e`, `05a5856b09c7`, `af5f00a77ff8`.
-- Tests: 425 passed, 1 xfailed, 0 failed.
-- `git status --short`: ` M` for exactly those six files, plus the two
-  untracked items that were there before.
-
-Only if all four match:
-
-```powershell
-git add app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
-git commit -m "AIML-3152: quote rule per the business's answers: a quote for the topic's products is code 1"
-git push
-git log --oneline -2
-```
-
-Send the output and wait.
-
-## Step 8 -- after the push: the reply and the description
+## Step 8 -- the reply and the description
 
 ### The reply
 
