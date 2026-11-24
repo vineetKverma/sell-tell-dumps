@@ -237,7 +237,9 @@ def _no_line_refs(text: Any, count: int) -> Any:
     """A must-capture value (the rep's words) without the sentence numbers in
     it: a bracket whose numbers are all sentences of the note (1 to ``count``),
     not glued to a word. Any other bracketed number stays ("PO [1234567]",
-    "Qty [10-12] units", "Model X[2]")."""
+    "Model X[2]"). Known limit: a value whose numbers are all within the
+    sentence count goes too ("Qty [10-12] units" in a note of 12 or more
+    sentences is left as "Qty units")."""
     def drop(m: re.Match) -> str:
         return "" if all(1 <= int(n) <= count for n in re.findall(r"\d+", m.group(1))) else m.group(0)
     return _LINE_REF.sub(drop, text).strip() if isinstance(text, str) else text

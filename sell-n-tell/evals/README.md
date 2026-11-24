@@ -57,14 +57,22 @@ products, or asking for an order, is not. `extract()` states the topic rule
 and the quote rule; that another brand preferred is code 5 is stated in
 neither prompt (code 5's cues are about vendors): on the golden set
 `extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
-The agent's prompt states only the quote rule: with the outcome list's quote
-cue alone, it gave code 1 to quotes for other products in all three runs
-measured (11 topics, "will email quote" for lampshades among them). With the
-rule it still does in 2 and 3 topics a run (two runs; 0 or 1 a run under the
-rule before the business counted quotes asked for or to be sent, 0 on
-`development`), while both topics the key codes 1 are right in both runs;
-`extract()` keeps quotes for other products off code 1. On the
-other rules the key scores the agent against rules it was not given.
+The agent's prompt states only a quote rule, and a narrower one: code 1 only
+for a quote the rep has already given for that topic's products (the rule its
+baseline was measured on). The quote notes, per agent run:
+
+| Agent prompt | Runs | Code 1 where the key is not 1 | Key-1 topics right (of 2) |
+|---|---|---|---|
+| `development` (no quote rule) | 1 | 0 | 0 |
+| Quote cue, no rule | 3 | 1, 5, 5 | 2, 2, 2 |
+| Quote given only (shipped) | 5 | 0, 1, 1, 0, 1 | 1 in each |
+| The business's rule | 2 | 2, 3 | 2, 2 |
+
+With the business's rule the agent also gives code 1 to quotes for other
+products, so it keeps the narrower rule and misses a quote asked for or to
+be sent (HL-005) until `extract()` replaces it; `extract()` gets all of these
+right. On the other rules the key scores the agent against rules it was not
+given.
 For event type the agent's prompt keeps its earlier rule -- "a person they met or spoke
 with, by name or by role" is a Meeting -- because every wording of the
 business rule tried in the prompt cost topic status and faithfulness. So
@@ -161,9 +169,11 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   removed. In a summary (the model's prose) every bracketed number goes,
   glued to a word or not, in range or not ("shared[1]", "asked [7]"). In a
   field (the rep's values) only a bracket whose numbers are all sentences of
-  that note and that is not glued to a word, so "PO [1234567]", "Qty [10-12]
-  units" and "Model X[2]" stay, while "Suite [2]" in a note of 2 or more
-  sentences is lost. A full stop after Mr, Mrs, Ms, Dr, e.g., i.e., vs.,
+  that note and that is not glued to a word, so "PO [1234567]" and "Model
+  X[2]" stay, while a value whose bracketed numbers are all within the note's
+  sentence count is lost: "Suite [2]" in a note of 2 or more sentences, "Qty
+  [10-12] units" (left as "Qty units") in one of 12 or more (3 of the 90
+  golden notes). A full stop after Mr, Mrs, Ms, Dr, e.g., i.e., vs.,
   approx. or sq. does not end a sentence, nor after "ft." when a lowercase
   word follows ("2,000 sq. ft. and needs heaters"; "Pool is 40 ft. Wants
   heaters." is two), nor after "no." when a number follows ("PO no. 4567");

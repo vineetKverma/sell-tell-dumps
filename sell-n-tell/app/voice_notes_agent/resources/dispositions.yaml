@@ -17,12 +17,16 @@ dispositions:
   # (17 of the 47 disposition misses in the AIML-2702 baseline). The business
   # has since answered that a quote for the topic's products is Create
   # Opportunity -- given, asked for, or to be sent -- until the list gets an
-  # option of its own for it (AIML-3152). The prompts state that rule with
-  # its limit (not a quote for other products); a cue word cannot carry the
-  # limit, so only "gave a quote" is cued here. "send a quote" and the bare
-  # word "quoted" stay out: with the cue alone the agent gave code 1 to
-  # quotes for other products, and "quoted" also fits a quote from another
-  # vendor (2 of the 3 golden notes with it).
+  # option of its own for it (AIML-3152). No cue word can hold a quote to the
+  # topic's products: with "gave a quote" as a cue and no rule in the prompt,
+  # the agent gave code 1 to quotes for other products. So the limit is in
+  # the prompts, and "gave a quote" stays as the cue for the case the
+  # business answered first (a quote given); "send a quote" and the bare word
+  # "quoted" stay out ("quoted" also fits a quote from another vendor: 2 of
+  # the 3 golden notes with it). The agent's prompt keeps the rule its
+  # baseline was measured on (a quote already given): with the business's
+  # wider rule it gave code 1 to 2-3 quotes for other products a run.
+  # extract() states the business's rule.
   - name: CREATE_OPPORTUNITY
     code: 1
     label: "Create Opportunity"
@@ -131,8 +135,9 @@ dispositions:
 # real business outcomes). Without an explicit "none of these" option the
 # model has no way to say the registry doesn't cover what happened -- filling
 # a structured field is an argmax over the allowed values, so it always
-# returns a "best" code even when the best is wrong. Measured: a call where
-# the customer asked for a quote (no matching code existed) returned 2
+# returns a "best" code even when the best is wrong. Measured before the
+# business answered on quotes (a quote asked for is now code 1, AIML-3152):
+# a call where the customer asked for a quote returned 2
 # "Order Placed" or 3 "No current need" at random across six runs -- opposite
 # meanings, both false. Making "not covered" an ordinary peer option lets the
 # model select it normally instead of having to volunteer an exception

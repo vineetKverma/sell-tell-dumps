@@ -650,6 +650,14 @@ def test_a_bracketed_number_in_a_field_that_is_not_a_sentence_stays():
                                    "U-10": "[2, 5] units", "HS-01": "Rooms"}
 
 
+def test_in_a_long_note_a_bracket_within_the_sentence_count_is_lost():
+    # The known limit: in a note of 12 or more sentences, "[10-12]" reads as sentence numbers.
+    long_note = " ".join(f"Sentence {i} about the pools." for i in range(1, 13))
+    kept = raw(must_capture={"U_04": "Qty [10-12] units", "U_01": "PO [1234567]"})
+    rec = postprocess(kept, long_note, PLANNED).record
+    assert rec["must_capture"] == {"U-04": "Qty units", "U-01": "PO [1234567]"}
+
+
 def test_one_word_in_each_of_two_sentences_far_apart_is_not_evidence():
     from app.extraction.extract import grounded
     units = ["Frank.", "Called back today.", "Pools.", "Interested."]
