@@ -106,11 +106,18 @@ called the second the business's call. Both have a planned answer, so this
 asks him to confirm, not to decide from scratch. Send this as it is:
 
 ```text
-Hi Jeremy, two quick confirmations on outcome codes, following your quote answers:
+Hi Jeremy, two quick confirmations about quotes. Your earlier answers made a quote for a campaign's products "Create Opportunity". These two cases aren't covered by them, and we have a planned answer for each; a yes or no is enough.
 
-1. A quote together with another outcome on the same campaign, e.g. "Gave her a quote for the microwaves, she said it's too pricey", "...and she ordered 4", or "asked for a quote, but they're contracted elsewhere". We plan to record the other outcome (Pricing concerns, Order Placed, Contracted to a competitor), not Create Opportunity. OK?
+1. A quote plus another outcome in the same conversation
+Each campaign gets one outcome. Sometimes the note has a quote and something else:
+- "Gave her a quote for the microwaves; she said it's too pricey."
+- "Gave her a quote for the microwaves, and she ordered 4."
+- "She asked for a quote, but they're under contract with another supplier."
+Our plan: record the other outcome (Pricing concerns, Order Placed, Contracted to buy from competitor) instead of Create Opportunity, because it says more about where the deal stands. Is that right? If not, which should win?
 
-2. A quote where no product or campaign is named, e.g. "She needs the quote updated to the new address." We plan not to count it toward any planned campaign, since nothing ties it to one. OK?
+2. A quote with no product named
+Example: "She needs the quote updated to the new address." Nothing in the note says what the quote is for, so we can't tell which planned campaign it belongs to.
+Our plan: don't record it against any of the planned campaigns. Is that right? If not, how should we treat it?
 ```
 
 Send a screenshot of the sent message, and later of his answer.
