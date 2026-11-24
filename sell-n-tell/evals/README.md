@@ -59,7 +59,11 @@ neither prompt (code 5's cues are about vendors): on the golden set
 `extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
 The agent's prompt states only the quote rule: with the outcome list's quote
 cue alone, it gave code 1 to quotes for other products in all three runs
-measured (11 topics, "will email quote" for lampshades among them). On the
+measured (11 topics, "will email quote" for lampshades among them). With the
+rule it still does in 2 and 3 topics a run (two runs; 0 or 1 a run under the
+rule before the business counted quotes asked for or to be sent, 0 on
+`development`), while both topics the key codes 1 are right in both runs;
+`extract()` keeps quotes for other products off code 1. On the
 other rules the key scores the agent against rules it was not given.
 For event type the agent's prompt keeps its earlier rule -- "a person they met or spoke
 with, by name or by role" is a Meeting -- because every wording of the
