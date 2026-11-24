@@ -92,7 +92,8 @@ Done:
   the output if still there: `Remove-Item C:/tmp/field_lenient.txt`
 
 The fixes start on a branch from development after AIML-3152 merges. Before
-that, one more thing to gather: Step 16.
+that, three things to gather, in this order: Step 16 (Jeremy), Step 18
+(Suresh), Step 19 (the bucket). Step 17 and Step 10 (the PR) run alongside.
 
 ## Step 16 -- four questions to Jeremy (Teams)
 
@@ -113,3 +114,41 @@ Hi Jeremy, four questions: two on the CRM fields we fill from a rep's note, two 
 ```
 
 Send a screenshot of the sent message, and later of his answer.
+
+## Step 18 -- our own decisions, to Suresh (Teams)
+
+These are technical choices, not business meaning, so they are his call. Each
+has a recommendation. Send this as it is:
+
+```text
+Hi Suresh, AIML-3346 (must-capture field misses): the analysis is done on the last AIML-3152 run. Every one of the 144 wrong, missed or invented values of U-01, U-04, U-06, U-07 and U-09 has a cause: same information but a format or scorer mismatch 70, model 39, key 13, our two rule sets disagree 3, business questions 16 (sent to Jeremy), open 3. Before I start, seven decisions; my recommendation is in brackets.
+
+1. A bare "Will follow up" (no action, no date): a next step (U-09) or not? The key's labelling rule says not, extract()'s prompt says record it. [Not: the business's field sheet says only if explicitly stated.]
+
+2. Next-step owner when the rep is the unstated subject ("Will call credit"): empty or "rep"? The key does both today (7 rows). ["rep", the same rule in the key and the prompt.]
+
+3. U-04 for "Sending Q!": quote created, or not yet? [Quote created: the quote exists.]
+
+4. The scorer finds one text inside the other, so 19 U-01 values it scores right drop an "orders"/"approves" the note states. I would compare U-01, U-06 and U-09 slot by slot (and accept the rep's "me" as "rep"), each rule with a test that a truly different value still fails, and re-score development's run with it so both sides use one scorer. OK? [Yes.]
+
+5. Key corrections: rewrite golden_v1.5 in the bucket (the story says "inside v1.5"), or publish golden_v1.6 the way v1.2 to v1.5 were made? [v1.6, so v1.5 stays what the committed agent baseline was made on.]
+
+6. Any key change makes every agent run INVALID until the baseline is re-scored on that key (agent_eval/run.py checks the key's checksum). Re-score the five baseline runs and re-export in AIML-3346 (saved rows, no model calls), or leave agent runs INVALID until AIML-3338's re-export? [Re-score in AIML-3346.]
+
+7. Who uploads a new key to gs://sellntell-eval-np: can I, or should you?
+```
+
+Send a screenshot of the sent message, and later of his answer.
+
+## Step 19 -- what the eval bucket holds (read-only)
+
+Before deciding where the corrected key goes (Step 18, point 5): which key
+versions are in the bucket and their files. Read-only: it lists names,
+sizes and dates, no file contents.
+
+```powershell
+gcloud storage ls gs://sellntell-eval-np/
+gcloud storage ls -l gs://sellntell-eval-np/golden_v1.5/
+```
+
+Send a screenshot of the output, and wait.
