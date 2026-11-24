@@ -8,6 +8,8 @@ that show it, then the reply to Suresh.
 
 ## Done
 
+- Last commit pushed: bccbfe3 (the quote cues named correctly); 426 passed,
+  1 xfailed. The code for AIML-3152 is complete.
 - Final commits pushed to the PR: 56ef13e (Jeremy's quote answers in both
   prompts) and 3ad03e5 (review fixes); 426 passed, 1 xfailed.
 - Jeremy answered 5-8; Suresh's quote cases read from the existing runs (the
@@ -36,41 +38,9 @@ that show it, then the reply to Suresh.
   92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
   the quick verdict.
 
-## Step 9 -- two comment fixes, then the reply and the description
+## Step 9 -- the reply and the description
 
-A last check against the decision log found two wrong lines in the pushed
-text: the runs without a quote rule had two cues, "gave a quote" and
-"quoted", not one (dispositions.yaml comment, README table). Comments and
-README only.
-
-### 9a -- the commit
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-foreach ($f in "app/voice_notes_agent/resources/dispositions.yaml", "evals/README.md") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp app/voice_notes_agent/resources/dispositions.yaml evals/README.md
-uv run pytest tests/ -q
-git status --short
-```
-
-- `fp` must print `ec1f4b7bb75c`, then `c68786de64f8`.
-- Tests: 426 passed, 1 xfailed (if the watchdog timing test fails once, run
-  again).
-- `git status --short`: ` M` for those two files only, plus the two
-  untracked items.
-
-Only if all three match:
-
-```powershell
-git add app/voice_notes_agent/resources/dispositions.yaml evals/README.md
-git commit -m "AIML-3152: the quote cues named correctly in a comment and the README"
-git push
-git log --oneline -2
-```
-
-### 9b -- the reply (replace your draft in the reply box with this, then Save)
+### The reply (replace your draft in the reply box with this, then Save)
 
 ```text
 1. Changed to "no detectable difference": one development run against the branch, no rate claimed.
@@ -80,7 +50,7 @@ git log --oneline -2
 
 Do not resolve it: wait for Suresh's "verified".
 
-### 9c -- the PR description (replace all of it)
+### The PR description (replace all of it)
 
 On the pull request, click Edit, select everything in the description box,
 paste the text inside the box below over it, then save. The title stays.
