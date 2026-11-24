@@ -36,132 +36,31 @@ that show it, then the reply to Suresh.
   92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
   the quick verdict.
 
-## Step 8 -- the reply and the description
+## Step 9 -- the reply, then one row in the description
 
-### The reply
+The reply needs to answer point 2 literally: the "will email quote" case is
+HS-002, and it was never code 1 on development or in any branch run with a
+rule. The table left it out (it listed only rows with a code 1), so one row
+goes in.
 
-Under Suresh's comment on one development run against five, the missing
-false-positive side, and the description's quote rule:
+### The reply (replace the text in the reply box with this, then Save)
 
 ```text
-All three in the description: "no detectable difference", a per-case table of every agent run on the quote notes (false and true code 1s), and the rule as it ships. The product manager's answers 5 and 6 are now in both prompts; on the agent they get both key-1 quotes right and add 2-3 false code 1s a run, which extract() does not give.
+All three in the description: "no detectable difference", the quote table, and the rule as it ships (now the product manager's answers 5 and 6, in both prompts). Point 2: the "will email quote" case is HS-002 (key 99): development 99; the branch's quote cue with no rule gave it code 1 in 2 of 3 runs; with a rule, never code 1 (99 in 4 of 5, the fifth lost to the coverage reply; not 1 in both runs on the final rule). So that false code 1 came from the branch's own cue, not development; the table shows what the final rule still gives on other quotes.
 ```
 
 Do not resolve it: wait for Suresh's "verified".
 
-### The PR description
+### The description (one edit)
 
-On the pull request, click Edit and select everything in the description box.
-Paste the text inside the box below over it, then save. The title stays.
+On the pull request, click Edit. In the quote table, find the row that starts
+with `| MH-003 |`. Put the cursor at the end of that row, press Enter, and
+paste this one line:
 
-````markdown
-## What changes
+```text
+| HS-002 | to be sent, on other products (the case the rule was written for) | 99 | 99 | 99 in 4, the fifth not discussed (coverage reply) | not 1, not 1 | right 3 of 3 |
+```
 
-**extract() (`app/extraction/`)**
-- The note is shown as numbered sentences, run together as one text. The model returns sentence numbers for each topic's evidence and outcome, and code copies those sentences into the record. The model never types evidence, so it cannot misquote it. A number that is not a sentence of the note is ignored and kept as `ignored_lines`. `quote_in` and `evidence_ok` are removed.
-- No sentence split after Mr, Mrs, Ms, Dr, e.g., i.e., vs., approx. or sq.; after "ft." unless a lowercase word follows ("sq. ft. and needs heaters" is one sentence, "Pool is 40 ft. Wants heaters." two); after "no." only when no number follows ("PO no. 4567"; a bare "No." still ends a sentence). None of the 90 golden notes splits differently because of these exceptions.
-- A topic's evidence, and a code's sentences, need two different non-filler words within neighbouring sentences. "Pools. Interested." passes; "Frank. ... Pools." (one word from each of two sentences far apart) does not.
-- Sentence numbers never reach the record. In a summary or `executive_summary` (the model's own text) every bracketed number is removed, glued or not, in range or not ("shared[1]", "asked [7]"). In a field (the rep's values) only a bracket whose numbers are all sentences of that note and that is not glued to a word is removed, so "PO [1234567]" and "Model X[2]" stay; a value that was only a number becomes null (limit below).
-- The prompt states the business's answers:
-  - a visit where the rep met a contact in person is a Meeting, even if the decision maker was phoned;
-  - a topic is discussed only if the rep talked with someone at the customer about it, the customer's reaction included; material, a flyer or a voicemail left with no one spoken to is not discussed;
-  - a quote is code 1 (Create Opportunity) only when it is for that topic's products: one the rep has given, one the customer asked for, or one the rep will send. A quote for other products, or the rep asking the customer to order, is not code 1.
-- U-04 and U-07 values start with the business category ("order placed: ...", "mispick: ...").
+Then save.
 
-**This PR changes the live agent in production.** It reads the same outcome list and its own prompt:
-- `dispositions.yaml`: code 1 is also cued by "gave a quote". "Send a quote", "interested" and the bare "quoted" stay out: "quoted" also fits a vendor's quote or a quote for other products (2 of the 3 golden notes with it).
-- `behavioral_rules.yaml`: the same quote rule as `extract()` (the product manager's answers 2, 5 and 6). Its worked example now gives 99 to interest alone, with no quote and no order.
-- Measured below: no detectable difference in the agent's disposition between `development` (one run) and this branch. With the rule the agent gets both quotes the key codes 1 right, and gives code 1 to 2-3 quotes for other products a run (quote table below).
-
-**Answer key v1.5** (`gs://sellntell-eval-np/golden_v1.5/`): two topics where material was left with no one spoken to are now not discussed. 28 topics scored, was 30.
-
-**Agent baseline** (`evals/baselines/golden_v1.json`, `baseline.py`): five full runs of this branch on key v1.5. A score named with `--allow-noisy` is now left out of the verdict even when the runs agree, and an unknown name is refused; quick-mode disposition (9 topics, one topic = 11 points) is left out.
-
-**README**: the rules, the evidence layout and its limits, the baseline and its limits, `golden_v1.5`.
-
-`development` (AIML-3012, the confirmation classifier) is merged in. It changes none of this PR's files.
-
-## Results on key v1.5, on the final code
-
-`extract()`, three repeats each. "Before" is `development` (`extract-20261116-230453`), "after" is this branch (`extract-20261124-010326`).
-
-| Score | Before | After |
-|---|---|---|
-| Disposition | 80/84 = 95.2% | 81/84 = 96.4% |
-| Topics right by majority | 27 of 28 | 28 of 28 |
-| Topic status | 99.5% | 98.7% |
-| Over-claimed | 0% | 1.0% |
-| Event type | 91.1% | 95.3% |
-| Faithfulness | 90.7% | 89.3% |
-| Invented fields | 1.6% | 1.4% |
-
-By topic the two differ on 1, not significant (p = 1.0): the branch gets MH-006 (a quote given, code 1). 3 of 28 topics change between repeats, on both. Topic status: IN-013 over-claimed in 3 of 3 (the product manager's answer 8 makes it discussed; AIML-3338), IS-002 and IS-010 missed in 1 of 3 (a borderline mention; a no-contact note AIML-3338 corrects).
-
-The agent on key v1.5: `development` one full run; this branch five runs with a narrower quote rule (a quote given only; the committed baseline) and two with the rule it ships.
-
-| | `development` | Baseline runs | Shipped rule |
-|---|---|---|---|
-| Disposition, topics right of 28 | 24 | 24, 24, 24, 21, 24 | 24, 25 |
-| Verdict against the baseline | | | PASS, PASS |
-
-Paired with `development`'s run by majority, the two shipped-rule runs differ on 3 topics each way (p = 1.0): this branch gets HL-005, HL-008 and MH-006; `development` gets HL-002 (the harness's coverage reply, see the limits), IS-001 (code 1 for a quote on other products, below) and MH-002 (AIML-3338 changes its key from 7 to 5, the product manager's answer 7). One `development` run cannot show a rate, so this is no detectable difference, not "the same". The 21 of 28 run lost one case's three topics to the harness's coverage reply (see the limits).
-
-**The quote notes, every agent run** (golden notes that mention a quote; rows where the key is 1 or some run gave code 1; ND = not discussed). "Narrower rule" is the five baseline runs (a quote given only); "shipped rule" is the two runs with the product manager's answers.
-
-| Case | The quote | Key | `development` | Narrower rule, 5 runs | Shipped rule, 2 runs | `extract()`, 3 repeats |
-|---|---|---|---|---|---|---|
-| MH-006 | given, on the topic's products | 1 | 99 | 1, 1, 1, 1, 1 | 1, 1 | right 3 of 3 |
-| HL-005 | asked for, on the topic's products | 1 | 99 | 99 in all 5 | 1, 1 | right 3 of 3 |
-| HL-001 | on a product outside the topic | ND | ND | ND, 1, 1, ND, ND | ND, ND | right 3 of 3 |
-| IS-001 | on other products | 99 | 99 | 99, 99, 99, 99, 1 | 1, 1 | right 3 of 3 |
-| IS-009 | no campaign named | ND | ND | ND in all 5 | ND, 1 | right 3 of 3 |
-| IS-013 | on products outside both topics | ND | ND | ND in all 5 | 1, ND | right 3 of 3 |
-| MH-003 | another vendor's, on other products | ND | 99 | 99 in all 5 | ND, 1 | right 3 of 3 |
-
-Code 1 where the key is not 1, per run: `development` 0; narrower rule 0, 1, 1, 0, 1; shipped rule 2, 3. Code 1 where the key is 1 (of 2): `development` 0; narrower rule 1 in every run; shipped rule 2, 2. With the quote cue and no rule (three earlier runs) the agent gave 1, 5 and 5. Both shipped-rule runs were PASS against the baseline. `extract()` with the business's rule, in a focused probe (5 repeats per case, golden and written notes): every quote case right, a quote asked for or to be sent on the topic's products code 1, the same on other products not code 1.
-
-The agent baseline (five full runs of this branch, the narrower quote rule):
-
-| Score | Mean | Range |
-|---|---|---|
-| Disposition | 83.6% | 75.0-85.7 (21 to 24 of 28) |
-| Topic status | 92.0% | 90.8-93.1 |
-| Event type | 85.1% | 82.6-87.2 |
-| Over-claimed | 7.8% | 6.9-8.8 |
-| Faithfulness | 77.3% | 71.9-79.8 |
-
-Full disposition's limit is 14.4 points: a run at 19 of 28 or below is a REGRESSION. Against the earlier three-run baseline (no spread, 5-point limit) the 21 of 28 run read as a REGRESSION; it is within this one.
-
-## Known limits
-
-- **What this branch gains, and what it does not**:
-  - **Disposition:** no detectable difference from `development` (81 vs 80 of 84, p = 1.0); the gain is against the agent (83.6%).
-  - **What it brings:** evidence that cannot be misquoted, the business rules in the prompt, event type +4 points.
-  - **Trade-off:** over-claimed 0 → 1.0%: IN-013's topic in 3 of 3 repeats, which the product manager's answer 8 makes right once AIML-3338 corrects the key.
-- **The quote rule on the live agent**: with the product manager's answers the agent gets HL-005 and MH-006 right, but also gives code 1 to 2-3 quotes for other products a run (0-1 with the narrower rule, 0 on `development`); `extract()` gives none. The committed baseline was taken with the narrower rule; the shipped rule's two runs were PASS against it. The business's rule on the agent gets HL-005 right but gives code 1 to 2-3 quotes for other products a run (table above); `extract()` gets both right.
-- **IN-008** (an order placed, no quote; key code 2): `extract()` gives code 2 in 2 of 3 repeats (code 10 once). A focused probe put it at code 2 in 9 of 9 under `extract()`'s earlier rule ("only when the rep has already given a quote") and 7 of 10 under its final one: counting quotes still to be sent makes the model less sure of an order already placed next to work still to come. Keeping answer 6 means keeping this.
-- **IS-010** ("Revisit <campaign>" with no conversation about it stated; key: discussed, code 3): on the edge (2 of 3 repeats); by the business's rule on material left, the key's "discussed" is the one to correct (AIML-3338).
-- **AIML-3338:** the product manager's answers 3, 7 and 8 in the prompts, the label corrections in key v1.5, the causes of the summaries the judge flags in every repeat (IS-005, IS-007, MH-014, TR-007), the re-runs, and a paired `extract()`-against-agent comparison report.
-- **The agent and `extract()` follow different rules, by design**:
-  - **Topic and event-type rules:** the agent's prompt has the quote rule only, not the topic rule (material left) or the event-type rule, so key v1.5 counts those cases against it.
-  - **Code 5:** "another brand preferred" (the business's answer 3) is stated in neither prompt (code 5's cues are about vendors). `extract()` gets HL-010 right in every repeat, the agent in 2 of 5 runs; AIML-3338 states it in `extract()`'s prompt.
-  - **MH-002** ("ownership wants a different brand"): the key says 7; the product manager's answer 7 makes it 5 (AIML-3338).
-- **The harness's coverage reply**: when the agent's first save leaves a planned topic out, the scripted rep always answers "I didn't get to that", so the topic is saved not discussed even when the note discussed it (HL-002 in 4 of the 5 baseline runs; HS-002's three topics in one). Changing the harness is its own ticket.
-- **HL-006** (a two-word note): the agent asks the rep a question and stages nothing, and the harness's scripted rep answers only after something is staged. NOT STAGED in all 9 runs checked before the last two, so it moves no comparison; also a harness ticket.
-- **Sentence splitting**: evidence is no finer than a sentence. A note with no sentence end is one unit (30 of the 90 golden notes; 24 of them discuss no planned topic), so citing it counts for any topic. Splitting those on ";" or " - " would change 1 of the 30. "etc.", "a.m.", "p.m.", "Inc." and "St." still end a sentence; a mid-sentence "ft." before a capital splits.
-- **Bracketed numbers**: in a summary every bracketed number is removed, so "Model X[2]" copied into a summary loses its "[2]". In a field, a bracket whose numbers all fall within the note's sentence count is removed as sentence numbers: "Suite [2]" in a note of two or more sentences, "Qty [10-12] units" (left as "Qty units") in one of 12 or more (3 of the 90 golden notes); a test pins it. Spoken input has no brackets, so neither is expected live.
-- **Cost**: about 7% more ($3.60 → $3.86 per 1,000 notes; 2,836 → 3,178 input tokens per note, from the numbered sentences and the rules). Per-call time varies by day, so no speed difference is claimed.
-- **Connection drops**: cases that lose their connection are retried once and then left out; a run over 10% is INVALID, and none of these runs was.
-- **Text, not speech**: the golden notes are typed text; spoken input is not measured.
-- **For the live-flow story**: an unconfirmed topic keeps its summary for the rep's question; nothing yet stops it being saved as confirmed.
-
-## How to check
-
-    uv run pytest tests/ -q                                         # 426 passed, 1 xfailed with the golden data
-    uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-    uv run python -m evals.agent_eval.run full
-
-Data: `gs://sellntell-eval-np/golden_v1.5/` into `evals/v1/`.
-````
-
-Send a screenshot once the reply and the description are posted, then wait.
+Send a screenshot of the posted reply and wait.
