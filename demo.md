@@ -65,26 +65,27 @@ Done:
 - Step 11: the field-miss count on extract-20261124-010326 against
   development: U-01 145 right of 192, U-04 57 of 73, U-06 5 of 18, U-07 27
   of 42, U-09 48 of 101.
+- Step 12: the cause of each miss by fixed rules (field_causes.py); the
+  missed and invented rows read against the note.
 
-## Step 12 -- the cause of each field miss
+## Step 13 -- the values of the rows no rule could decide
 
-Read-only: no model calls, no code change, no commit. For every wrong,
-missed or invented value of U-01, U-04, U-06, U-07 and U-09 in the last run,
-it tests the key's value, the model's value and the note against fixed
-rules and names the cause: model, key, scorer, or "needs reading" when no
-rule decides it. It prints case ids, field ids, rule names and counts only,
-never a value.
+Read-only: no model calls, no code change, no commit. For each case and
+field that Step 12 left as "needs reading", it prints the key's value and
+each model value with how many repeats gave it. This one prints values: for
+the screen and the screenshots only. Do not paste it anywhere else.
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
 $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-Invoke-WebRequest "$raw/tools/field_causes.py" -OutFile C:/tmp/field_causes.py -UseBasicParsing
-(Get-FileHash C:/tmp/field_causes.py).Hash.Substring(0, 12)
-uv run python C:/tmp/field_causes.py extract-20261124-010326 > C:/tmp/field_causes.txt
-Get-Content C:/tmp/field_causes.txt
+Invoke-WebRequest "$raw/tools/field_values.py" -OutFile C:/tmp/field_values.py -UseBasicParsing
+(Get-FileHash C:/tmp/field_values.py).Hash.Substring(0, 12)
+uv run python C:/tmp/field_values.py extract-20261124-010326 > C:/tmp/field_values.txt
+Get-Content C:/tmp/field_values.txt
 ```
 
-- The hash must print `7F0D70A71F8C`.
-- The first line must say `3 repeats`.
-- Send screenshots of all of it (or open `C:/tmp/field_causes.txt` in
-  Notepad and scroll), and wait.
+- The hash must print `DFAB1A05D86A` (`C:/tmp/field_causes.py` from Step 12
+  must still be there).
+- The last line must say how many pairs and rows; I expect 88 rows.
+- Send screenshots of all of it, and wait. Afterwards delete the output:
+  `Remove-Item C:/tmp/field_values.txt`
