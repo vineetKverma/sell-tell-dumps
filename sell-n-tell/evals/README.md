@@ -57,7 +57,16 @@ products, or asking for an order, is not. `extract()` states the topic rule
 and the quote rule; that another brand preferred is code 5 is stated in
 neither prompt (code 5's cues are about vendors): on the golden set
 `extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
-The agent's prompt states only the quote rule, the same as `extract()`'s.
+The agent's prompt states only the quote rule, and in another form:
+`extract()`'s says a quote is code 1 *only when* it is for the topic's
+products (a condition for code 1); the agent's says a quote for the topic's
+products *is* code 1 (enough on its own). Neither says which code wins when
+the call also states another outcome (a quote and an order, a price
+objection, a contract elsewhere): of the 18 golden notes that mention a
+quote, every discussed topic is keyed 1 or 99, so the golden set cannot
+measure it. Neither covers a quote with no products named (IS-009: the agent
+code 1 in 1 of 2 runs with the shipped rule, `extract()` right in 3 of 3).
+Both go to the business and AIML-3338.
 The quote notes, per agent run:
 
 | Agent prompt | Runs | Code 1 where the key is not 1 | Key-1 topics right (of 2) |
