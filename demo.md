@@ -8,6 +8,7 @@ that show it, then the reply to Suresh.
 
 ## Done
 
+- Step 14a: README committed and pushed (b5d1f1e); 426 passed, 1 xfailed.
 - Step 9: the reply to Suresh's fourth comment posted and the description
   replaced.
 - Last commit pushed: bccbfe3 (the quote cues named correctly); 426 passed,
