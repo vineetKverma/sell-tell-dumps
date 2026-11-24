@@ -79,6 +79,11 @@ Done:
 - Step 15: the loose matches: 19 U-01 values scored right drop a stated
   "orders"/"approves" (7 notes); the rest read against the notes. Delete
   the output if still there: `Remove-Item C:/tmp/field_lenient.txt`
+- Step 19: the bucket holds golden_v1, golden_v1.2 to golden_v1.5,
+  reference, review, synthetic, topup; no golden_v1.6 yet. golden_v1.5 has
+  four files: golden_v1.5.manifest.json, golden_v1.evalset.json,
+  universal_fields.csv, vertical_fields.csv. golden_v1.6 follows the same
+  layout.
 
 Every other question is answered from our own sources (decisions D-102):
 the contact is the person the rep came for even when not reached (the
@@ -89,7 +94,8 @@ corrected key is golden_v1.6, uploaded by you; AIML-3346 re-scores the agent
 baseline on it. Nothing goes to Suresh.
 
 The fixes start on a branch from development after AIML-3152 merges. Before
-that: Step 16 (Jeremy confirms two quote rules) and Step 19 (the bucket).
+that: Step 16 (Jeremy confirms two quote rules; AIML-3338 needs it, not
+AIML-3346).
 
 ## Step 16 -- two confirmations from Jeremy (Teams)
 
@@ -106,16 +112,3 @@ Hi Jeremy, two quick confirmations on outcome codes, following your quote answer
 ```
 
 Send a screenshot of the sent message, and later of his answer.
-
-## Step 19 -- what the eval bucket holds (read-only)
-
-Before publishing golden_v1.6: which key versions are in the bucket and
-their files. Read-only: it lists names,
-sizes and dates, no file contents.
-
-```powershell
-gcloud storage ls gs://sellntell-eval-np/
-gcloud storage ls -l gs://sellntell-eval-np/golden_v1.5/
-```
-
-Send a screenshot of the output, and wait.
