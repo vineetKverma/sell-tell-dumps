@@ -29,46 +29,25 @@ that show it, then the reply to Suresh.
 - Step 7: committed and pushed on the branch (56ef13e); 425 passed, 1
   xfailed (a first run had the watchdog timing test fail once; it is not one
   of the six files and passed on the re-run).
+- Step 7 (local review fixes): six fingerprints matched; HANDOFF.md is not
+  in the repo; 426 passed, 1 xfailed; `baseline show` confirms full 85.1 /
+  92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
+  the quick verdict.
 
-## Step 7 -- the local review's fixes, then the commit
-
-A last review here found: the agent's prompt shipped the business's wider
-quote rule, which its baseline never measured and which gave 2-3 false code
-1s a run; so the agent's prompt and its test go back to exactly what the
-baseline measured (extract() keeps the business's rule). Also: a field limit
-the docs stated wrongly (now stated, and a test pins it), two out-of-date
-comments in dispositions.yaml (comments only), the README. Six files change;
-behavioral_rules.yaml and test_prompt_rules.py return to the commit before
-the quote change.
+## Step 7 -- the commit
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
-git branch --show-current
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-git checkout 1e24a26 -- app/voice_notes_agent/resources/behavioral_rules.yaml tests/test_prompt_rules.py
-foreach ($f in "app/extraction/extract.py", "app/voice_notes_agent/resources/dispositions.yaml", "evals/README.md", "tests/test_extraction.py", "tests/test_prompt_rules.py") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
-if (git ls-files docs/HANDOFF.md) { fp docs/HANDOFF.md } else { "HANDOFF.md is not in this repo" }
-uv run pytest tests/ -q
-uv run python -m evals.agent_eval.baseline show
+git add app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
+git commit -m "AIML-3152: the agent keeps the quote rule its baseline measured; the field bracket limit stated and tested"
+git push
+git log --oneline -3
 git status --short
 ```
 
-- The branch must be `feature/AIML-3152-extract-followup`.
-- `fp` must print, in order: `0658fa43a22c`, `ae5f8814aac0`, `606f941c1bf9`,
-  `d8a8cfbd7498`, `3de321722b68`, `f68059b96fa4`.
-- The HANDOFF line: either "HANDOFF.md is not in this repo" or a
-  fingerprint; send it either way (it decides whether HANDOFF.md goes in).
-- Tests: 426 passed, 1 xfailed, 0 failed (one new test). If the watchdog
-  timing test fails once, run the tests again.
-- `baseline show` prints the committed baseline's scores (numbers only); it
-  settles the baseline figures in the description.
-- `git status --short`: ` M` for the six files above (behavioral_rules.yaml
-  differs from the last commit, which had the wider rule), plus the two
-  untracked items.
+- `git status --short` afterwards: only the two untracked items.
 
-Send the whole output and wait; the commit comes after it.
+Send the output, then do Step 8.
 
 ## Step 8 -- after the commit: the reply and the description
 
