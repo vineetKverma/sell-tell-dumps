@@ -151,7 +151,7 @@ Send a screenshot of the created story (its key), and wait.
 Put the new story's key where it says AIML-XXXX, then send:
 
 ```text
-Not planned yet: AIML-2962 only moves the UI and WebSocket to the session contract and removes the WebSocket's query parameters. I've created AIML-XXXX for it: a return_fields query parameter on POST /api/sessions, false by default, kept in session state; when true, the must-capture fields go back to the caller with the record, and when false none do. It's on the session endpoint rather than the WebSocket because AIML-2962 removes the WebSocket's query parameters, and it needs extract() in the live flow (AIML-3116) first. OK with that, or would you rather have it on the WebSocket?
+Not planned yet: AIML-2962 only moves the UI and WebSocket to the session contract and removes the WebSocket's query parameters, and AIML-3196 changes the session's inputs (account, event, vertical, rep, topics), not what goes back to the caller. I've created AIML-XXXX for it, to follow AIML-3196 since both change POST /api/sessions: a return_fields query parameter on POST /api/sessions, false by default, kept in session state; when true, the must-capture fields go back to the caller with the record, and when false none do. It's on the session endpoint rather than the WebSocket because AIML-2962 removes the WebSocket's query parameters, and it needs extract() in the live flow (AIML-3116) first. OK with that, or would you rather have it on the WebSocket?
 ```
 
 Send a screenshot of the sent message, and later of his answer.
