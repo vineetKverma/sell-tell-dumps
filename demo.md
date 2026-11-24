@@ -8,6 +8,8 @@ that show it, then the reply to Suresh.
 
 ## Done
 
+- Final commits pushed to the PR: 56ef13e (Jeremy's quote answers in both
+  prompts) and 3ad03e5 (review fixes); 426 passed, 1 xfailed.
 - Jeremy answered 5-8; Suresh's quote cases read from the existing runs (the
   false code 1s came from the branch's own cue, all on quotes for other
   products; development had none).
@@ -34,44 +36,7 @@ that show it, then the reply to Suresh.
   92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
   the quick verdict.
 
-## Step 7 -- the commit
-
-Jeremy's quote answers stay in both prompts, as committed in 56ef13e (the
-agent's file is put back to that). The review's other fixes go in: the field
-limit stated and tested, two comments, the README.
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-git reset -q
-git checkout HEAD -- app/voice_notes_agent/resources/behavioral_rules.yaml
-foreach ($f in "app/voice_notes_agent/resources/dispositions.yaml", "evals/README.md", "tests/test_prompt_rules.py") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
-uv run pytest tests/ -q
-git status --short
-```
-
-- `fp` must print, in order: `0658fa43a22c`, `5d1931cc4086`, `d9f82fa9e4a0`,
-  `5cc7de2c4560`, `3de321722b68`, `2086020ef24f`.
-- Tests: 426 passed, 1 xfailed (if the watchdog timing test fails once, run
-  again).
-- `git status --short`: ` M` for extract.py, dispositions.yaml, README.md,
-  test_extraction.py and test_prompt_rules.py (not behavioral_rules.yaml),
-  plus the two untracked items.
-
-Only if all three match:
-
-```powershell
-git add app/extraction/extract.py app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
-git commit -m "AIML-3152: the field bracket limit stated and tested; comments and README brought up to date"
-git push
-git log --oneline -3
-```
-
-Send the output, then do Step 8.
-
-## Step 8 -- after the commit: the reply and the description
+## Step 8 -- the reply and the description
 
 ### The reply
 
