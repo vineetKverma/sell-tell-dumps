@@ -8,6 +8,8 @@ that show it, then the reply to Suresh.
 
 ## Done
 
+- Step 20: AIML-3362 created (return the must-capture fields to the caller,
+  off by default), under AIML-2904.
 - Step 17: the reply to Suresh's "all three are resolved"; all comments
   answered and the description updated.
 - Step 14: Suresh's fifth comment: README committed and pushed (b5d1f1e;
@@ -113,45 +115,12 @@ Hi Jeremy, two quick confirmations on outcome codes, following your quote answer
 
 Send a screenshot of the sent message, and later of his answer.
 
-## Step 20 -- new Jira story: the must-capture fields back to the caller
+## Step 21 -- tell Suresh about AIML-3362 (Teams)
 
-Suresh asked (Teams) whether returning the must-capture fields to the
-caller, behind a flag that is off by default, is a planned ticket. It is
-not: AIML-2962 only moves the UI and WebSocket to the session contract (and
-removes the WebSocket's query parameters). Create this story in Jira under
-AIML-2904 (Story, 3 points, Backlog, assignee you), and link it: "is
-blocked by" AIML-3116, "relates to" AIML-2962 and AIML-3196.
-
-Title:
+Send this as a reply to his message:
 
 ```text
-Return the must-capture fields to the caller when asked (off by default)
-```
-
-Description:
-
-```text
-extract() fills the must-capture fields for each visit (the fields in must-capture-fields.xlsx: the universal ones and the account vertical's). The caller gets none of them today. A caller that wants them asks when it creates the session: a query parameter on POST /api/sessions, return_fields, false by default, kept in session state with the other session inputs. On the session endpoint, not the WebSocket: AIML-2962 removes the WebSocket's query parameters. Needs AIML-3116 (extract() in the live flow): the fields exist in a live session only then.
-```
-
-Acceptance criteria:
-
-```text
-1. POST /api/sessions accepts the query parameter return_fields (true or false); missing means false; any other value gets a typed 4xx error.
-2. The value is kept in session state and survives a restart (test).
-3. With true, the record the caller receives carries the must-capture fields: field id to value, null when the rep did not state it. With false, no field value reaches the caller (a test for each).
-4. The WebSocket takes no new query parameter.
-5. The README states the parameter, its default and the fields' shape.
-```
-
-Send a screenshot of the created story (its key), and wait.
-
-## Step 21 -- the reply to Suresh (Teams), after Step 20
-
-Put the new story's key where it says AIML-XXXX, then send:
-
-```text
-Not planned yet: AIML-2962 only moves the UI and WebSocket to the session contract and removes the WebSocket's query parameters, and AIML-3196 changes the session's inputs (account, event, vertical, rep, topics), not what goes back to the caller. I've created AIML-XXXX for it, to follow AIML-3196 since both change POST /api/sessions: a return_fields query parameter on POST /api/sessions, false by default, kept in session state; when true, the must-capture fields go back to the caller with the record, and when false none do. It's on the session endpoint rather than the WebSocket because AIML-2962 removes the WebSocket's query parameters, and it needs extract() in the live flow (AIML-3116) first. OK with that, or would you rather have it on the WebSocket?
+Created AIML-3362 for it: a return_fields query parameter on POST /api/sessions, false by default; when true, the must-capture fields go back to the caller with the record. It needs extract() in the live flow (AIML-3116) first.
 ```
 
 Send a screenshot of the sent message, and later of his answer.
