@@ -8,6 +8,8 @@ that show it, then the reply to Suresh.
 
 ## Done
 
+- Step 17: the reply to Suresh's "all three are resolved"; all comments
+  answered and the description updated.
 - Step 14: Suresh's fifth comment: README committed and pushed (b5d1f1e;
   426 passed, 1 xfailed), reply posted, description replaced. Left
   unresolved until his "verified".
@@ -42,19 +44,6 @@ that show it, then the reply to Suresh.
   in the repo; 426 passed, 1 xfailed; `baseline show` confirms full 85.1 /
   92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
   the quick verdict.
-
-## Step 17 -- FIRST: reply to Suresh's "all three are resolved"
-
-Post this as a reply under his comment:
-
-```text
-Thanks. The baseline re-take is on AIML-3338's list in the description ("the re-runs and the agent baseline on the corrected key"). The precedence/no-products comment is answered on behavioral_rules.yaml: both are under Known limits and go to Jeremy first.
-```
-
-Then resolve that thread: "all three are resolved" is his verified for it.
-Leave the behavioral_rules.yaml thread open until he confirms it too.
-
-Send a screenshot of the posted reply and the resolved thread, and wait.
 
 ## Step 10 -- only after Suresh writes "verified" (or approves)
 
@@ -91,59 +80,37 @@ Done:
   "orders"/"approves" (7 notes); the rest read against the notes. Delete
   the output if still there: `Remove-Item C:/tmp/field_lenient.txt`
 
+Every other question is answered from our own sources (decisions D-102):
+the contact is the person the rep came for even when not reached (the
+field sheet's U-02); several next steps or outcomes are all recorded; a bare
+"Will follow up" is not a next step; the owner is "rep" when the rep does
+it; "Sending Q!" is a quote created; the scorer compares slot by slot; the
+corrected key is golden_v1.6, uploaded by you; AIML-3346 re-scores the agent
+baseline on it. Nothing goes to Suresh.
+
 The fixes start on a branch from development after AIML-3152 merges. Before
-that, three things to gather, in this order: Step 16 (Jeremy), Step 18
-(Suresh), Step 19 (the bucket). Step 17 and Step 10 (the PR) run alongside.
+that: Step 16 (Jeremy confirms two quote rules) and Step 19 (the bucket).
 
-## Step 16 -- four questions to Jeremy (Teams)
+## Step 16 -- two confirmations from Jeremy (Teams)
 
-His earlier answers covered topics, outcome codes and the event type. Two
-of these are about the fields (AIML-3346), two about quote cases his quote
-answers leave open (Suresh's fifth comment). Send this as it is:
-
-```text
-Hi Jeremy, four questions: two on the CRM fields we fill from a rep's note, two on quotes that your earlier answers leave open.
-
-1. Contact (name, role, whether they order or approve): sometimes the rep went to see someone but did not speak with them, e.g. "Stopped by for Dana, she was off today." Should Dana be recorded as the contact, or is the contact only someone the rep actually spoke with?
-
-2. Next step (action, owner, date) and commercial outcome: a note can have more than one, e.g. "I'll send the price list; she'll check with her manager by Friday", or "Entered an order; submitted a credit case for the missing item." Should we record all of them, or one? If one, which: for next steps the rep's own or the first mentioned; for outcomes, which wins?
-
-3. A quote together with another outcome on the same campaign, e.g. "Gave her a quote for the microwaves, she said it's too pricey", or "...and she ordered 4", or "asked for a quote, but they're contracted elsewhere". Which outcome do we record: Create Opportunity (the quote), or the other one (Pricing concerns, Order Placed, Contracted to a competitor)?
-
-4. A quote where no product is named, e.g. "She needs the quote updated to the new address." If nothing ties it to a planned campaign, should it count toward that campaign as Create Opportunity, or not at all?
-```
-
-Send a screenshot of the sent message, and later of his answer.
-
-## Step 18 -- our own decisions, to Suresh (Teams)
-
-These are technical choices, not business meaning, so they are his call. Each
-has a recommendation. Send this as it is:
+Our PR replies say these two quote cases go to Jeremy first, and Suresh
+called the second the business's call. Both have a planned answer, so this
+asks him to confirm, not to decide from scratch. Send this as it is:
 
 ```text
-Hi Suresh, AIML-3346 (must-capture field misses): the analysis is done on the last AIML-3152 run. Every one of the 144 wrong, missed or invented values of U-01, U-04, U-06, U-07 and U-09 has a cause: same information but a format or scorer mismatch 70, model 39, key 13, our two rule sets disagree 3, business questions 16 (sent to Jeremy), open 3. Before I start, seven decisions; my recommendation is in brackets.
+Hi Jeremy, two quick confirmations on outcome codes, following your quote answers:
 
-1. A bare "Will follow up" (no action, no date): a next step (U-09) or not? The key's labelling rule says not, extract()'s prompt says record it. [Not: the business's field sheet says only if explicitly stated.]
+1. A quote together with another outcome on the same campaign, e.g. "Gave her a quote for the microwaves, she said it's too pricey", "...and she ordered 4", or "asked for a quote, but they're contracted elsewhere". We plan to record the other outcome (Pricing concerns, Order Placed, Contracted to a competitor), not Create Opportunity. OK?
 
-2. Next-step owner when the rep is the unstated subject ("Will call credit"): empty or "rep"? The key does both today (7 rows). ["rep", the same rule in the key and the prompt.]
-
-3. U-04 for "Sending Q!": quote created, or not yet? [Quote created: the quote exists.]
-
-4. The scorer finds one text inside the other, so 19 U-01 values it scores right drop an "orders"/"approves" the note states. I would compare U-01, U-06 and U-09 slot by slot (and accept the rep's "me" as "rep"), each rule with a test that a truly different value still fails, and re-score development's run with it so both sides use one scorer. OK? [Yes.]
-
-5. Key corrections: rewrite golden_v1.5 in the bucket (the story says "inside v1.5"), or publish golden_v1.6 the way v1.2 to v1.5 were made? [v1.6, so v1.5 stays what the committed agent baseline was made on.]
-
-6. Any key change makes every agent run INVALID until the baseline is re-scored on that key (agent_eval/run.py checks the key's checksum). Re-score the five baseline runs and re-export in AIML-3346 (saved rows, no model calls), or leave agent runs INVALID until AIML-3338's re-export? [Re-score in AIML-3346.]
-
-7. Who uploads a new key to gs://sellntell-eval-np: can I, or should you?
+2. A quote where no product or campaign is named, e.g. "She needs the quote updated to the new address." We plan not to count it toward any planned campaign, since nothing ties it to one. OK?
 ```
 
 Send a screenshot of the sent message, and later of his answer.
 
 ## Step 19 -- what the eval bucket holds (read-only)
 
-Before deciding where the corrected key goes (Step 18, point 5): which key
-versions are in the bucket and their files. Read-only: it lists names,
+Before publishing golden_v1.6: which key versions are in the bucket and
+their files. Read-only: it lists names,
 sizes and dates, no file contents.
 
 ```powershell
