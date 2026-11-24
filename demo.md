@@ -57,3 +57,25 @@ AIML-3152: evidence by sentence number, the business rules in extract() and the 
 3. In Jira, move AIML-3152 to Done.
 
 Send a screenshot of the merged pull request.
+
+## Step 11 -- AIML-3346, the field-miss count (can run now, while Suresh reviews)
+
+Read-only: no model calls, no code change, no commit. It reads the last
+AIML-3152 run and the development run already on dev and prints, for U-01,
+U-04, U-06, U-07 and U-09, each miss as a class (missed, invented, which
+slot or category differs, how many words are shared), by case, with the same
+case on development. It prints case ids, field ids, classes and counts only,
+never a value.
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
+Invoke-WebRequest "$raw/tools/field_check.py" -OutFile C:/tmp/field_check.py -UseBasicParsing
+(Get-FileHash C:/tmp/field_check.py).Hash.Substring(0, 12)
+uv run python C:/tmp/field_check.py extract-20261124-010326 extract-20261116-230453 > C:/tmp/field_check.txt
+Get-Content C:/tmp/field_check.txt
+```
+
+- The hash must print `1EA7B95C53C3`.
+- The output is long: one block per field. Send screenshots of all of it
+  (scroll, or open `C:/tmp/field_check.txt` in Notepad), and wait.
