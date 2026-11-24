@@ -43,6 +43,19 @@ that show it, then the reply to Suresh.
   92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
   the quick verdict.
 
+## Step 17 -- FIRST: reply to Suresh's "all three are resolved"
+
+Post this as a reply under his comment:
+
+```text
+Thanks. The baseline re-take is on AIML-3338's list in the description ("the re-runs and the agent baseline on the corrected key"). The precedence/no-products comment is answered on behavioral_rules.yaml: both are under Known limits and go to Jeremy first.
+```
+
+Then resolve that thread: "all three are resolved" is his verified for it.
+Leave the behavioral_rules.yaml thread open until he confirms it too.
+
+Send a screenshot of the posted reply and the resolved thread, and wait.
+
 ## Step 10 -- only after Suresh writes "verified" (or approves)
 
 Nothing to do until then. If he asks for anything else, send a screenshot of
