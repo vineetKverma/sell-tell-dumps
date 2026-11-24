@@ -72,5 +72,43 @@ Done:
   C:/tmp/field_values.txt is still on dev, delete it:
   `Remove-Item C:/tmp/field_values.txt`
 
-Nothing to run for AIML-3346 now: the fixes start on a branch from
-development after AIML-3152 merges.
+The fixes start on a branch from development after AIML-3152 merges. Before
+that, two more things to gather: Step 14 and Step 15.
+
+## Step 14 -- which "right" values are right only loosely
+
+The scorer counts a value right when one text is inside the other, so a
+model value with the name only can pass against a key with name and role.
+Before the scorer changes, this counts those values. Read-only, no model
+calls, no commit.
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
+Invoke-WebRequest "$raw/tools/field_lenient.py" -OutFile C:/tmp/field_lenient.py -UseBasicParsing
+(Get-FileHash C:/tmp/field_lenient.py).Hash.Substring(0, 12)
+uv run python C:/tmp/field_lenient.py extract-20261124-010326 --values > C:/tmp/field_lenient.txt
+Get-Content C:/tmp/field_lenient.txt
+```
+
+- The hash must print `D7C978FF284D` (`C:/tmp/field_causes.py` from Step 12
+  must still be there).
+- The first block has ids and counts; the part after "values of the flagged
+  rows" prints values: screenshots only, do not paste it anywhere else.
+- Send screenshots of all of it, then delete the output:
+  `Remove-Item C:/tmp/field_lenient.txt`
+
+## Step 15 -- two questions to Jeremy (Teams)
+
+His earlier answers covered topics, outcome codes and the event type; these
+two are about the fields. Send this as it is:
+
+```text
+Hi Jeremy, two questions on the CRM fields we fill from a rep's note (separate from the outcome codes, which your earlier answers settled):
+
+1. Contact (name, role, whether they order or approve): sometimes the rep went to see someone but did not speak with them, e.g. "Stopped by for Dana, she was off today." Should Dana be recorded as the contact, or is the contact only someone the rep actually spoke with?
+
+2. Next step (action, owner, date): a note can have more than one, e.g. "I'll send the price list; she'll check with her manager by Friday." Should we record all of them, or one? If one, which: the rep's own, or the first mentioned?
+```
+
+Send a screenshot of the sent message, and later of his answer.
