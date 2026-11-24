@@ -62,8 +62,8 @@ The quote notes, per agent run:
 
 | Agent prompt | Runs | Code 1 where the key is not 1 | Key-1 topics right (of 2) |
 |---|---|---|---|
-| `development` (no quote rule) | 1 | 0 | 0 |
-| Quote cue, no rule | 3 | 1, 5, 5 | 2, 2, 2 |
+| `development` (no quote cue, no rule) | 1 | 0 | 0 |
+| Cues "gave a quote" and "quoted", no rule | 3 | 1, 5, 5 | 2, 2, 2 |
 | A quote given only (the baseline) | 5 | 0, 1, 1, 0, 1 | 1 in each |
 | The business's rule (shipped) | 2 | 2, 3 | 2, 2 |
 

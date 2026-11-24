@@ -18,8 +18,8 @@ dispositions:
   # has since answered that a quote for the topic's products is Create
   # Opportunity -- given, asked for, or to be sent -- until the list gets an
   # option of its own for it (AIML-3152). No cue word can hold a quote to the
-  # topic's products: with "gave a quote" as a cue and no rule in the prompt,
-  # the agent gave code 1 to quotes for other products. So the limit is in
+  # topic's products: with "gave a quote" and "quoted" as cues and no rule in
+  # the prompt, the agent gave code 1 to quotes for other products. So the limit is in
   # the prompts, and "gave a quote" stays as the cue for the case the
   # business answered first (a quote given); "send a quote" and the bare word
   # "quoted" stay out ("quoted" also fits a quote from another vendor: 2 of
