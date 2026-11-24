@@ -67,25 +67,10 @@ Done:
   of 42, U-09 48 of 101.
 - Step 12: the cause of each miss by fixed rules (field_causes.py); the
   missed and invented rows read against the note.
-
-## Step 13 -- the values of the rows no rule could decide
-
-Read-only: no model calls, no code change, no commit. For each case and
-field that Step 12 left as "needs reading", it prints the key's value and
-each model value with how many repeats gave it. This one prints values: for
-the screen and the screenshots only. Do not paste it anywhere else.
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-Invoke-WebRequest "$raw/tools/field_values.py" -OutFile C:/tmp/field_values.py -UseBasicParsing
-(Get-FileHash C:/tmp/field_values.py).Hash.Substring(0, 12)
-uv run python C:/tmp/field_values.py extract-20261124-010326 > C:/tmp/field_values.txt
-Get-Content C:/tmp/field_values.txt
-```
-
-- The hash must print `DFAB1A05D86A` (`C:/tmp/field_causes.py` from Step 12
-  must still be there).
-- The last line must say how many pairs and rows; I expect 88 rows.
-- Send screenshots of all of it, and wait. Afterwards delete the output:
+- Step 13: the 88 rows no rule decided (43 case and field pairs), read
+  against the notes. Every one of the 144 misses now has a cause. If
+  C:/tmp/field_values.txt is still on dev, delete it:
   `Remove-Item C:/tmp/field_values.txt`
+
+Nothing to run for AIML-3346 now: the fixes start on a branch from
+development after AIML-3152 merges.
