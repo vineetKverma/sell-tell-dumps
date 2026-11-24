@@ -69,8 +69,9 @@ baseline was measured on). The quote notes, per agent run:
 | The business's rule | 2 | 2, 3 | 2, 2 |
 
 With the business's rule the agent also gives code 1 to quotes for other
-products, so it keeps the narrower rule and misses a quote asked for or to
-be sent (HL-005) until `extract()` replaces it; `extract()` gets all of these
+products, so it keeps the narrower rule, on purpose against the business's
+answers 5 and 6: a quote asked for or to be sent saves as 99 (HL-005) until
+`extract()` replaces it; `extract()` gets all of these
 right. On the other rules the key scores the agent against rules it was not
 given.
 For event type the agent's prompt keeps its earlier rule -- "a person they met or spoke
