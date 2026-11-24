@@ -57,22 +57,20 @@ products, or asking for an order, is not. `extract()` states the topic rule
 and the quote rule; that another brand preferred is code 5 is stated in
 neither prompt (code 5's cues are about vendors): on the golden set
 `extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
-The agent's prompt states only a quote rule, and a narrower one: code 1 only
-for a quote the rep has already given for that topic's products (the rule its
-baseline was measured on). The quote notes, per agent run:
+The agent's prompt states only the quote rule, the same as `extract()`'s.
+The quote notes, per agent run:
 
 | Agent prompt | Runs | Code 1 where the key is not 1 | Key-1 topics right (of 2) |
 |---|---|---|---|
 | `development` (no quote rule) | 1 | 0 | 0 |
 | Quote cue, no rule | 3 | 1, 5, 5 | 2, 2, 2 |
-| Quote given only (shipped) | 5 | 0, 1, 1, 0, 1 | 1 in each |
-| The business's rule | 2 | 2, 3 | 2, 2 |
+| A quote given only (the baseline) | 5 | 0, 1, 1, 0, 1 | 1 in each |
+| The business's rule (shipped) | 2 | 2, 3 | 2, 2 |
 
-With the business's rule the agent also gives code 1 to quotes for other
-products, so it keeps the narrower rule, on purpose against the business's
-answers 5 and 6: a quote asked for or to be sent saves as 99 (HL-005) until
-`extract()` replaces it; `extract()` gets all of these
-right. On the other rules the key scores the agent against rules it was not
+With the business's rule the agent gets both key-1 topics right but also
+gives code 1 to 2-3 quotes for other products a run; `extract()` gets all of
+these right. The committed baseline was taken with the narrower rule; both
+runs with the business's rule were PASS against it. On the other rules the key scores the agent against rules it was not
 given.
 For event type the agent's prompt keeps its earlier rule -- "a person they met or spoke
 with, by name or by role" is a Meeting -- because every wording of the

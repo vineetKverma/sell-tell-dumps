@@ -1,4 +1,4 @@
-# AIML-3152 -- the quote rule: extract() follows answers 5 and 6, the agent keeps its baseline rule
+# AIML-3152 -- Jeremy's answers in both prompts, then close
 
 Jeremy answered: a quote the customer asks for, and a quote the rep will
 send, are both Create Opportunity. The branch's rule said the opposite ("a
@@ -36,28 +36,38 @@ that show it, then the reply to Suresh.
 
 ## Step 7 -- the commit
 
-The README changed once more (it now says plainly that the live agent saves
-a quote asked for or to be sent as 99). Fetch it, check it, then commit.
+Jeremy's quote answers stay in both prompts, as committed in 56ef13e (the
+agent's file is put back to that). The review's other fixes go in: the field
+limit stated and tested, two comments, the README.
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
 $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3152-extract-followup"
-Invoke-WebRequest "$raw/sell-n-tell/evals/README.md" -OutFile evals/README.md -UseBasicParsing
-fp evals/README.md
-```
-
-- `fp` must print `ccaa98720b6e`. Only then:
-
-```powershell
-git add app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
-git commit -m "AIML-3152: the agent keeps the quote rule its baseline measured; the field bracket limit stated and tested"
-git push
-git log --oneline -3
+git reset -q
+git checkout HEAD -- app/voice_notes_agent/resources/behavioral_rules.yaml
+foreach ($f in "app/voice_notes_agent/resources/dispositions.yaml", "evals/README.md", "tests/test_prompt_rules.py") { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp app/extraction/extract.py app/voice_notes_agent/resources/behavioral_rules.yaml app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
+uv run pytest tests/ -q
 git status --short
 ```
 
-- `git status --short` afterwards: only the two untracked items.
+- `fp` must print, in order: `0658fa43a22c`, `5d1931cc4086`, `d9f82fa9e4a0`,
+  `5cc7de2c4560`, `3de321722b68`, `2086020ef24f`.
+- Tests: 426 passed, 1 xfailed (if the watchdog timing test fails once, run
+  again).
+- `git status --short`: ` M` for extract.py, dispositions.yaml, README.md,
+  test_extraction.py and test_prompt_rules.py (not behavioral_rules.yaml),
+  plus the two untracked items.
+
+Only if all three match:
+
+```powershell
+git add app/extraction/extract.py app/voice_notes_agent/resources/dispositions.yaml evals/README.md tests/test_extraction.py tests/test_prompt_rules.py
+git commit -m "AIML-3152: the field bracket limit stated and tested; comments and README brought up to date"
+git push
+git log --oneline -3
+```
 
 Send the output, then do Step 8.
 
@@ -69,18 +79,10 @@ Under Suresh's comment on one development run against five, the missing
 false-positive side, and the description's quote rule:
 
 ```text
-All three in the description: "no detectable difference", a per-case table of every agent run on the quote notes, and each prompt's quote rule as it ships. extract() follows answers 5 and 6; the live agent keeps the quote-given rule its baseline measured (the wider rule gave it 2-3 false code 1s a run), so until extract() replaces it a quote asked for or to be sent saves as 99. OK to ship it that way?
+All three in the description: "no detectable difference", a per-case table of every agent run on the quote notes (false and true code 1s), and the rule as it ships. The product manager's answers 5 and 6 are now in both prompts; on the agent they get both key-1 quotes right and add 2-3 false code 1s a run, which extract() does not give.
 ```
 
 Do not resolve it: wait for Suresh's "verified".
-
-### To Jeremy (Teams, the chat with his answers)
-
-```text
-Hi Jeremy, one thing to confirm on answers 5 and 6. The new extraction follows them: a quote the customer asks for, or one the rep will send, on the campaign's products is Create Opportunity. Until it replaces the current voice agent, the agent keeps the narrower rule (only a quote already given is Create Opportunity), because with your wider rule it also marked quotes for unrelated products as Create Opportunity in tests. So for now those two cases save as "needs manual review" (99) in production. Is that OK until the switch?
-```
-
-Wait for both Suresh's and Jeremy's OK before merging.
 
 ### The PR description
 
@@ -103,8 +105,8 @@ Paste the text inside the box below over it, then save. The title stays.
 
 **This PR changes the live agent in production.** It reads the same outcome list and its own prompt:
 - `dispositions.yaml`: code 1 is also cued by "gave a quote". "Send a quote", "interested" and the bare "quoted" stay out: "quoted" also fits a vendor's quote or a quote for other products (2 of the 3 golden notes with it).
-- `behavioral_rules.yaml`: a narrower quote rule than `extract()`'s: code 1 only for a quote the rep has already given for that topic's products; a quote to be sent ("will email quote"), a quote for other products, or asking the customer to order is not code 1, and its worked example gives 99 to "interested and asked for a quote". The business also counts a quote asked for or to be sent (its answers 5 and 6); tried on the agent, that rule also gave code 1 to 2-3 quotes for other products a run, so the agent keeps the rule its baseline measured until `extract()` replaces it (quote table below).
-- Measured below: no detectable difference in the agent's disposition between `development` (one run) and this branch.
+- `behavioral_rules.yaml`: the same quote rule as `extract()` (the product manager's answers 2, 5 and 6). Its worked example now gives 99 to interest alone, with no quote and no order.
+- Measured below: no detectable difference in the agent's disposition between `development` (one run) and this branch. With the rule the agent gets both quotes the key codes 1 right, and gives code 1 to 2-3 quotes for other products a run (quote table below).
 
 **Answer key v1.5** (`gs://sellntell-eval-np/golden_v1.5/`): two topics where material was left with no one spoken to are now not discussed. 28 topics scored, was 30.
 
@@ -130,18 +132,18 @@ Paste the text inside the box below over it, then save. The title stays.
 
 By topic the two differ on 1, not significant (p = 1.0): the branch gets MH-006 (a quote given, code 1). 3 of 28 topics change between repeats, on both. Topic status: IN-013 over-claimed in 3 of 3 (the product manager's answer 8 makes it discussed; AIML-3338), IS-002 and IS-010 missed in 1 of 3 (a borderline mention; a no-contact note AIML-3338 corrects).
 
-The agent on key v1.5: `development` one full run, this branch five (the baseline, with the shipped prompt).
+The agent on key v1.5: `development` one full run; this branch five runs with a narrower quote rule (a quote given only; the committed baseline) and two with the rule it ships.
 
-| | `development` | This branch |
-|---|---|---|
-| Disposition, topics right of 28 | 24 | 24, 24, 24, 21, 24 |
-| MH-006 (a quote given, key code 1) | wrong | right in 5 of 5 |
+| | `development` | Baseline runs | Shipped rule |
+|---|---|---|---|
+| Disposition, topics right of 28 | 24 | 24, 24, 24, 21, 24 | 24, 25 |
+| Verdict against the baseline | | | PASS, PASS |
 
-Paired with `development`'s run, the branch's first run differs on 3 topics each way (p = 1.0); one `development` run cannot show a rate, so this is no detectable difference, not "the same". The 21 of 28 run lost one case's three topics to the harness's coverage reply (see the limits).
+Paired with `development`'s run by majority, the two shipped-rule runs differ on 3 topics each way (p = 1.0): this branch gets HL-005, HL-008 and MH-006; `development` gets HL-002 (the harness's coverage reply, see the limits), IS-001 (code 1 for a quote on other products, below) and MH-002 (AIML-3338 changes its key from 7 to 5, the product manager's answer 7). One `development` run cannot show a rate, so this is no detectable difference, not "the same". The 21 of 28 run lost one case's three topics to the harness's coverage reply (see the limits).
 
-**The quote notes, every agent run** (golden notes that mention a quote; rows where the key is 1 or some run gave code 1; ND = not discussed). "Business rule" is two trial runs of the agent with the business's rule, not shipped.
+**The quote notes, every agent run** (golden notes that mention a quote; rows where the key is 1 or some run gave code 1; ND = not discussed). "Narrower rule" is the five baseline runs (a quote given only); "shipped rule" is the two runs with the product manager's answers.
 
-| Case | The quote | Key | `development` | Shipped rule, 5 runs | Business rule, 2 runs | `extract()`, 3 repeats |
+| Case | The quote | Key | `development` | Narrower rule, 5 runs | Shipped rule, 2 runs | `extract()`, 3 repeats |
 |---|---|---|---|---|---|---|
 | MH-006 | given, on the topic's products | 1 | 99 | 1, 1, 1, 1, 1 | 1, 1 | right 3 of 3 |
 | HL-005 | asked for, on the topic's products | 1 | 99 | 99 in all 5 | 1, 1 | right 3 of 3 |
@@ -151,9 +153,9 @@ Paired with `development`'s run, the branch's first run differs on 3 topics each
 | IS-013 | on products outside both topics | ND | ND | ND in all 5 | 1, ND | right 3 of 3 |
 | MH-003 | another vendor's, on other products | ND | 99 | 99 in all 5 | ND, 1 | right 3 of 3 |
 
-Code 1 where the key is not 1, per run: `development` 0; shipped rule 0, 1, 1, 0, 1; business rule 2, 3. Code 1 where the key is 1 (of 2): `development` 0; shipped rule 1 in every run; business rule 2, 2. With the quote cue and no rule (three earlier runs) the agent gave 1, 5 and 5. Both business-rule runs were PASS against the baseline. `extract()` with the business's rule, in a focused probe (5 repeats per case, golden and written notes): every quote case right, a quote asked for or to be sent on the topic's products code 1, the same on other products not code 1.
+Code 1 where the key is not 1, per run: `development` 0; narrower rule 0, 1, 1, 0, 1; shipped rule 2, 3. Code 1 where the key is 1 (of 2): `development` 0; narrower rule 1 in every run; shipped rule 2, 2. With the quote cue and no rule (three earlier runs) the agent gave 1, 5 and 5. Both shipped-rule runs were PASS against the baseline. `extract()` with the business's rule, in a focused probe (5 repeats per case, golden and written notes): every quote case right, a quote asked for or to be sent on the topic's products code 1, the same on other products not code 1.
 
-The agent baseline (five full runs of this branch, the shipped prompt):
+The agent baseline (five full runs of this branch, the narrower quote rule):
 
 | Score | Mean | Range |
 |---|---|---|
@@ -171,7 +173,7 @@ Full disposition's limit is 14.4 points: a run at 19 of 28 or below is a REGRESS
   - **Disposition:** no detectable difference from `development` (81 vs 80 of 84, p = 1.0); the gain is against the agent (83.6%).
   - **What it brings:** evidence that cannot be misquoted, the business rules in the prompt, event type +4 points.
   - **Trade-off:** over-claimed 0 → 1.0%: IN-013's topic in 3 of 3 repeats, which the product manager's answer 8 makes right once AIML-3338 corrects the key.
-- **The quote rule on the live agent, on purpose against the business's answers 5 and 6**: the agent keeps "a quote already given", so until `extract()` replaces it, a quote the customer asked for or the rep will send saves as 99 in production (HL-005: 99 in all 5 baseline runs). `extract()` and the agent share `dispositions.yaml` but their prompts state different quote rules, by design. To be accepted by the reviewer and the product manager before merge. The business's rule on the agent gets HL-005 right but gives code 1 to 2-3 quotes for other products a run (table above); `extract()` gets both right.
+- **The quote rule on the live agent**: with the product manager's answers the agent gets HL-005 and MH-006 right, but also gives code 1 to 2-3 quotes for other products a run (0-1 with the narrower rule, 0 on `development`); `extract()` gives none. The committed baseline was taken with the narrower rule; the shipped rule's two runs were PASS against it. The business's rule on the agent gets HL-005 right but gives code 1 to 2-3 quotes for other products a run (table above); `extract()` gets both right.
 - **IN-008** (an order placed, no quote; key code 2): `extract()` gives code 2 in 2 of 3 repeats (code 10 once). A focused probe put it at code 2 in 9 of 9 under `extract()`'s earlier rule ("only when the rep has already given a quote") and 7 of 10 under its final one: counting quotes still to be sent makes the model less sure of an order already placed next to work still to come. Keeping answer 6 means keeping this.
 - **IS-010** ("Revisit <campaign>" with no conversation about it stated; key: discussed, code 3): on the edge (2 of 3 repeats); by the business's rule on material left, the key's "discussed" is the one to correct (AIML-3338).
 - **AIML-3338:** the product manager's answers 3, 7 and 8 in the prompts, the label corrections in key v1.5, the causes of the summaries the judge flags in every repeat (IS-005, IS-007, MH-014, TR-007), the re-runs, and a paired `extract()`-against-agent comparison report.

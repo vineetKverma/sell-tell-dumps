@@ -23,10 +23,7 @@ dispositions:
   # the prompts, and "gave a quote" stays as the cue for the case the
   # business answered first (a quote given); "send a quote" and the bare word
   # "quoted" stay out ("quoted" also fits a quote from another vendor: 2 of
-  # the 3 golden notes with it). The agent's prompt keeps the rule its
-  # baseline was measured on (a quote already given): with the business's
-  # wider rule it gave code 1 to 2-3 quotes for other products a run.
-  # extract() states the business's rule.
+  # the 3 golden notes with it). Both prompts state the business's rule.
   - name: CREATE_OPPORTUNITY
     code: 1
     label: "Create Opportunity"
