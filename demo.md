@@ -1,60 +1,22 @@
-# AIML-3152 -- Jeremy's answers in both prompts, then close
+# AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Jeremy answered: a quote the customer asks for, and a quote the rep will
-send, are both Create Opportunity. The branch's rule said the opposite ("a
-quote to be sent later is not code 1"), in the live agent's prompt too. This
-is the last change on the branch: the rule in both prompts, then the runs
-that show it, then the reply to Suresh.
+AIML-3152 is approved; it merges once the build check is back (Step 10).
+AIML-3346 starts now on its own branch, made from the AIML-3152 branch (the
+same code that merges). Nothing is committed on it until AIML-3152 has
+merged; then it moves onto `development` (Step 22 says how).
 
 ## Done
 
-- Step 20: AIML-3362 created (return the must-capture fields to the caller,
-  off by default), under AIML-2904.
-- Step 17: the reply to Suresh's "all three are resolved"; all comments
-  answered and the description updated.
-- Step 14: Suresh's fifth comment: README committed and pushed (b5d1f1e;
-  426 passed, 1 xfailed), reply posted, description replaced. Left
-  unresolved until his "verified".
-- Step 9: the reply to Suresh's fourth comment posted and the description
-  replaced.
-- Last commit pushed: bccbfe3 (the quote cues named correctly); 426 passed,
-  1 xfailed. The code for AIML-3152 is complete.
-- Final commits pushed to the PR: 56ef13e (Jeremy's quote answers in both
-  prompts) and 3ad03e5 (review fixes); 426 passed, 1 xfailed.
-- Jeremy answered 5-8; Suresh's quote cases read from the existing runs (the
-  false code 1s came from the branch's own cue, all on quotes for other
-  products; development had none).
-- Step 1: the six files (fingerprints matched), 425 passed, 1 xfailed; the
-  quote probe (probe-20261123-225611) right in 80 of 80.
-- Step 3: the new wording moved IN-008 (code 2 in 9 of 9 with the old rule,
-  4 of 10 with the new one).
-- Step 2, extract() part: extract-20261123-225849, disposition 27 of 28 by
-  majority (development 27), HL-005 now right, IN-008 the one miss.
-- Step 4: the same rule in the old "only when" frame: IN-008 code 2 in 7 of
-  10 (5 of 10 with the wording now), every quote case right in both; 122 of
-  125 against 120 of 125. extract() takes the "only when" frame.
-- Step 5: the two files (fingerprints matched), 425 passed, 1 xfailed;
-  extract-20261124-010326, disposition 28 of 28 by majority (development 27),
-  IN-008 right 2 of 3.
-- Step 2 and Step 6: both agent runs PASS (full-20261123-230355,
-  full-20261124-014538); HL-005 and MH-006 right in both; code 1 on 2 and 3
-  quotes for other products.
-- Step 7: committed and pushed on the branch (56ef13e); 425 passed, 1
-  xfailed (a first run had the watchdog timing test fail once; it is not one
-  of the six files and passed on the re-run).
-- Step 7 (local review fixes): six fingerprints matched; HANDOFF.md is not
-  in the repo; 426 passed, 1 xfailed; `baseline show` confirms full 85.1 /
-  92.0 / 7.8 / 83.6 / 77.3 (5 runs), quick disposition 44.4-77.8 and out of
-  the quick verdict.
+- AIML-3152: Suresh approved. Jeremy's quote question (Step 16) sent; his
+  answer only affects AIML-3338.
+- AIML-3346 analysis (Steps 11-15, 19): every one of the 144 field misses
+  on extract-20261124-010326 has a cause; 19 U-01 values scored right drop a
+  stated "orders"/"approves"; the bucket has golden_v1 to golden_v1.5.
+- AIML-3362 created (return the must-capture fields to the caller).
 
-## Step 10 -- only after Suresh writes "verified" (or approves)
+## Step 10 -- merge AIML-3152 (once the build check is back)
 
-Nothing to do until then. If he asks for anything else, send a screenshot of
-his comment first.
-
-When he has verified:
-
-1. Resolve each of his comment threads on the pull request.
+1. Resolve each of Suresh's comment threads on the pull request.
 2. Click Merge, choose "Squash", and use this commit message:
 
 ```text
@@ -65,67 +27,80 @@ AIML-3152: evidence by sentence number, the business rules in extract() and the 
 
 Send a screenshot of the merged pull request.
 
-## AIML-3346 (while Suresh reviews; nothing here touches the branch)
-
-Done:
-
-- Step 11: the field-miss count on extract-20261124-010326 against
-  development: U-01 145 right of 192, U-04 57 of 73, U-06 5 of 18, U-07 27
-  of 42, U-09 48 of 101.
-- Step 12: the cause of each miss by fixed rules (field_causes.py); the
-  missed and invented rows read against the note.
-- Step 13: the 88 rows no rule decided (43 case and field pairs), read
-  against the notes. Every one of the 144 misses now has a cause. If
-  C:/tmp/field_values.txt is still on dev, delete it:
-  `Remove-Item C:/tmp/field_values.txt`
-- Step 15: the loose matches: 19 U-01 values scored right drop a stated
-  "orders"/"approves" (7 notes); the rest read against the notes. Delete
-  the output if still there: `Remove-Item C:/tmp/field_lenient.txt`
-- Step 19: the bucket holds golden_v1, golden_v1.2 to golden_v1.5,
-  reference, review, synthetic, topup; no golden_v1.6 yet. golden_v1.5 has
-  four files: golden_v1.5.manifest.json, golden_v1.evalset.json,
-  universal_fields.csv, vertical_fields.csv. golden_v1.6 follows the same
-  layout.
-
-Every other question is answered from our own sources (decisions D-102):
-the contact is the person the rep came for even when not reached (the
-field sheet's U-02); several next steps or outcomes are all recorded; a bare
-"Will follow up" is not a next step; the owner is "rep" when the rep does
-it; "Sending Q!" is a quote created; the scorer compares slot by slot; the
-corrected key is golden_v1.6, uploaded by you; AIML-3346 re-scores the agent
-baseline on it. Nothing goes to Suresh.
-
-The fixes start on a branch from development after AIML-3152 merges. Before
-that: Step 16 (Jeremy confirms one quote rule; AIML-3338 needs it, not
-AIML-3346).
-
-## Step 16 -- one confirmation from Jeremy (Teams)
-
-Which outcome wins when a quote comes with another one is the business's
-choice, and none of our data shows it (no golden case; the source export has
-no outcome column). The other quote case, a quote with no product named, is
-decided by the topic rule (decisions D-104), so it is not asked. This asks
-him to confirm a planned answer. Send this as it is:
-
-```text
-Hi Jeremy, one quick confirmation about quotes. Your earlier answers made a quote for a campaign's products "Create Opportunity". This case isn't covered by them, and we have a planned answer; a yes or no is enough.
-
-A quote plus another outcome in the same conversation
-Each campaign gets one outcome. Sometimes the note has a quote and something else:
-- "Gave her a quote for the microwaves; she said it's too pricey."
-- "Gave her a quote for the microwaves, and she ordered 4."
-- "She asked for a quote, but they're under contract with another supplier."
-Our plan: record the other outcome (Pricing concerns, Order Placed, Contracted to buy from competitor) instead of Create Opportunity, because it says more about where the deal stands. Is that right? If not, which should win?
-```
-
-Send a screenshot of the sent message, and later of his answer.
-
-## Step 21 -- tell Suresh about AIML-3362 (Teams)
-
-Send this as a reply to his message:
+## Step 21 -- tell Suresh about AIML-3362 (Teams), if not sent yet
 
 ```text
 Created AIML-3362 for it: a return_fields query parameter on POST /api/sessions, false by default; when true, the must-capture fields go back to the caller with the record. It needs extract() in the live flow (AIML-3116) first.
 ```
 
-Send a screenshot of the sent message, and later of his answer.
+## Step 22 -- AIML-3346: the branch, six files, the tests
+
+What changes (six files):
+
+- `app/extraction/extract.py`: the prompt gives each field its format.
+  - U-01 "name | role | authority": the contact is the person the rep came
+    for, even when not reached; authority only when said.
+  - U-06 "competitor | objection".
+  - U-04 is one of its categories or "none"; a quote the customer only asks
+    for is not "quote created".
+  - U-09: the owner is "rep" when the rep does the step; a bare "follow up"
+    is not a next step.
+  - When the note has several outcomes or next steps, all are recorded,
+    "; " between them.
+- `evals/agent_eval/score.py`: U-01, U-06 and U-09 are compared part by
+  part, so a part the key has can't be dropped. U-04 and U-09 can hold
+  several items.
+- `evals/dataset/fix_field_values.py`: answer key v1.5 -> v1.6 (seven
+  values the analysis found wrong in the key; run in a later step).
+- Three test files.
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git status --short
+git branch --show-current
+git checkout -b feature/AIML-3346-field-values
+function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/sell-n-tell"
+$files = "app/extraction/extract.py", "evals/agent_eval/score.py", "evals/dataset/fix_field_values.py", "tests/test_agent_eval_score.py", "tests/test_extraction.py", "tests/test_dataset_fix_field_values.py"
+foreach ($f in $files) { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
+fp @files
+uv run pytest tests/ -q
+git status --short
+```
+
+Check before running the rest:
+
+- The first `git status --short` shows only the two untracked items it
+  showed before. `git branch --show-current` prints
+  `feature/AIML-3152-extract-followup`.
+
+Expected:
+
+- `fp` prints:
+  - `606b26433566 app/extraction/extract.py`
+  - `3c9639d01ecf evals/agent_eval/score.py`
+  - `0ea14c89f18a evals/dataset/fix_field_values.py`
+  - `bceb4f272156 tests/test_agent_eval_score.py`
+  - `79fb66939058 tests/test_extraction.py`
+  - `7fc744892308 tests/test_dataset_fix_field_values.py`
+- Tests: 472 passed, 1 xfailed (426 before, plus 46 new). If the watchdog
+  timing test fails once, run again.
+- The last `git status --short`: the five changed files (` M`), the new
+  ones (`??`: fix_field_values.py and test_dataset_fix_field_values.py),
+  plus the two untracked items.
+
+Don't commit. After AIML-3152 merges, the branch is made again from
+`development` with these files carried over (a later step).
+
+Send a screenshot of the output and wait.
+
+## After Step 22 (written one at a time, after each output)
+
+- Key v1.6: run the script on golden_v1.5, check its output, upload it to
+  `gs://sellntell-eval-np/golden_v1.6/`.
+- Re-score from saved rows (no model calls), all on v1.6 with the new
+  scorer: development's extract run (extract-20261116-230453), the last
+  AIML-3152 run (extract-20261124-010326), and the five agent baseline runs
+  (then the baseline is exported again).
+- One golden run of extract() with the new prompt, compared with
+  development's run, field by field.
