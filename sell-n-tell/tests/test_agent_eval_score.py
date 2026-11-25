@@ -319,6 +319,61 @@ def test_value_agrees(expected, actual, ok):
     assert value_agrees(expected, actual) is ok
 
 
+@pytest.mark.parametrize("field,expected,actual,ok", [
+    # U-01 "name | role | authority", part by part
+    ("U-01", "Frank | GM | unknown", "Frank | GM | unknown", True),
+    ("U-01", "Frank | GM | unknown", "Frank, GM", True),                 # not in parts: each part anywhere
+    ("U-01", "Frank | GM | unknown", "Frank | general manager | unknown", False),   # a two-letter role is still compared
+    ("U-01", "Frank | | unknown", "Frank | maintenance | unknown", True),           # a part the key leaves empty
+    ("U-01", "Frank | | orders", "Frank", False),                       # the stated authority dropped
+    ("U-01", "Frank | | orders", "Frank | | orders", True),
+    ("U-01", "Frank | | orders", "Frank, who orders the fridges", True),
+    ("U-01", "Ron | | approves", "Ron | | orders", False),
+    ("U-01", "Ron | | approves", "Ron (approved the quote)", True),
+    ("U-01", "Frank | | unknown", "Frank | | orders", False),            # authority the note does not state
+    ("U-01", "Frank | | unknown", "Frank | not stated | neither stated", True),   # empty, written out
+    ("U-01", "Frank | | unknown", "Frank | null | null", True),
+    ("U-01", "Frank | | neither", "Frank | | unknown", False),
+    ("U-01", "Frank | | unknown", "Bob | | unknown", False),
+    ("U-01", "Frank | GM | unknown", "Frank | | unknown", False),          # the key's role dropped
+    # U-06 "competitor | objection"
+    ("U-06", "Acme | price", "Acme | price", True),
+    ("U-06", "Acme | price", "Acme: price", True),                        # not in parts
+    ("U-06", "Acme | price", "Acme | delivery", False),
+    ("U-06", "Acme | price", "Acme", False),                              # the objection dropped
+    ("U-06", "Acme", "Acme | price", True),                               # the key has one part
+    # U-09 "action | owner | date", several items
+    ("U-09", "call credit | rep |", "call credit | rep |", True),
+    ("U-09", "call credit | rep |", "call credit | me |", True),          # the rep, however written
+    ("U-09", "call credit | we |", "call credit | rep |", True),
+    ("U-09", "call credit | rep |", "call credit | | ", False),           # the owner dropped
+    ("U-09", "call credit | rep |", "call credit | Frank |", False),
+    ("U-09", "check sizes | Frank |", "check sizes | rep |", False),      # the customer's step is not the rep's
+    ("U-09", "check sizes | Frank | Friday", "check sizes | Frank | Monday", False),
+    ("U-09", "check on the garbage disposals | Frank | Friday", "check garbage disposals | Frank | Friday", True),
+    ("U-09", "check on the garbage disposals | Frank |", "check the faucets | Frank |", False),
+    ("U-09", "send quote | rep |", "follow up | rep |", False),
+    ("U-09", "send quote | rep |; check sizes | Frank |", "check sizes | Frank |; send quote | rep |", True),
+    ("U-09", "send quote | rep |; check sizes | Frank |", "send quote | rep |", False),   # a step missing
+    ("U-09", "send quote | rep |", "send quote | rep |; check sizes | Frank |", True),   # an extra step
+    # U-04 categories, several items
+    ("U-04", "order placed", "order placed: PO received", True),
+    ("U-04", "quote created: $3000", "quote created: 10 microwaves, $3,000", True),
+    ("U-04", "quote created: $3000", "quote created: $300", False),
+    ("U-04", "quote created: $3000", "order placed: $3000", False),
+    ("U-04", "order placed; return/credit", "return/credit: case filed; order placed: rest of order", True),
+    ("U-04", "order placed; return/credit", "order placed: rest of order", False),
+    ("U-04", "order placed", "quote created: microwaves", False),
+    # U-07 category and detail
+    ("U-07", "backorder: thermostat", "backorder: thermostat due next week", True),
+    ("U-07", "backorder: thermostat", "backorder: faucet", False),
+    ("U-07", "missing item", "missing item: 2 doors", True),
+])
+def test_field_values_compared_part_by_part(field, expected, actual, ok):
+    from evals.agent_eval.score import field_value_agrees
+    assert field_value_agrees(field, expected, actual) is ok
+
+
 # --- rollups -----------------------------------------------------------------
 
 def test_rollup_by_vertical_and_priority():

@@ -165,15 +165,32 @@ Rules:
 - Must-capture fields: fill a field only when the rep states it. Never infer, guess or
   pad; null is the normal answer. Store dimensions like 4x4, keeping the rep's unit if
   given. In Trades, trucks count the way units or properties do in other verticals.
+- Contact (U-01): "name | role | authority". The contact is the customer person the rep
+  talked business with -- or, when the rep came for someone who was not reached ("Lendy
+  was off today"), that person. Leave name or role empty when the rep does not say it
+  ("Frank | | unknown", "| maintenance supervisor | unknown"). Authority is "orders" or
+  "approves" only when the rep says that person orders or approves ("the microwaves he
+  orders", "sent to Ron for approval"), "neither" when the rep says they do neither,
+  otherwise "unknown": a job title is not buying authority.
 - Commercial outcome (U-04) and service issue (U-07) are categories. Start the value with
   the category, in these words -- U-04: order placed, quote created, quote pending approval
   or return/credit; U-07: backorder, mispick, damage, missing item, ETA request or warranty
   -- then the detail after a colon ("order placed: PO received", "mispick: wrong keypad
-  sent"). If no category fits what the rep said, describe it without one.
+  sent"). U-04 is one of its categories, or "none" when the rep says nothing was ordered
+  or quoted; a quote the customer only asks for is not "quote created", a quote the rep
+  gave or is sending is. For U-07, if no category fits what the rep said, describe it
+  without one. When the rep states several outcomes, record each, "; " between them
+  ("order placed: PO received; return/credit: damaged door").
+- Objection and competitor (U-06): "competitor | objection", leaving either side empty
+  when the rep does not say it ("Home Depot | price", "| strict management rules").
 - Next step (U-09): when the rep says what will happen next, record it as
   "action | owner | date", leaving owner or date empty when the rep does not say them
-  ("email quote | |", "follow up | | next week"). Record the action even with no owner
-  or date; never invent an owner, a date or an action.
+  ("email quote | rep |", "follow up | | next week"). The owner is "rep" when the rep
+  will do it, whether said ("I will", "we will") or left out ("Will call credit" ->
+  "call credit | rep |"). Record the action even with no owner or date, but a bare
+  "follow up" with no action or date ("Will follow up.") is not a next step. When the
+  rep states several next steps -- the rep's and the customer's -- record each, "; "
+  between them. Never invent an owner, a date or an action.
 - Summaries say only what the rep said. Do not add reasons, outcomes, names or numbers
   the rep did not give.
 """

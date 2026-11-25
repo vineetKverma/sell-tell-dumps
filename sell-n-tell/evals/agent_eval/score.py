@@ -101,7 +101,10 @@ def _spoke_with(value: str) -> str | None:
 
 
 def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
-    """value_agrees, plus one field rule: for U-02 (contact outcome) a KEY of
+    """value_agrees, plus field rules. U-04 and U-09 hold several items, "; "
+    between them: every item of the key must be in the answer. U-01, U-06 and
+    U-09 are compared part by part (_parts_agree), U-04 and U-07 category and
+    detail. And for U-02 (contact outcome) a KEY of
     "spoke with contact" -- a conversation is clear from the note but not
     whether it was the target or an alternate -- accepts any answer that says
     the rep spoke with someone -- but not the front desk or a gatekeeper. A key
@@ -113,7 +116,122 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
             if {"gatekeeper", "nobody"} & {e, a}:
                 return e == a
             return e == "someone" or e == a
+    if field_id in _SEVERAL:
+        # Every item the key has must be in the answer; an extra item is not
+        # held against it (as a longer answer is not, in value_agrees).
+        got = _items(actual)
+        return all(any(_item_agrees(field_id, e, a) for a in got) for e in _items(expected))
+    return _item_agrees(field_id, expected, actual)
+
+
+# Fields that hold every item the note states, "; " between them.
+_SEVERAL = frozenset({"U-04", "U-09"})
+# Fields written in parts: U-01 "name | role | authority", U-06 "competitor |
+# objection", U-09 "action | owner | date". Compared part by part, so a part
+# the key has cannot be dropped and a part cannot be matched against another.
+_PARTS = {"U-01": 3, "U-06": 2, "U-09": 3}
+# Categories with a detail after a colon ("order placed: $400").
+_CATEGORIES = frozenset({"U-04", "U-07"})
+# A part left empty, however it is written.
+_EMPTY = ("", "not stated", "null", "none", "n/a", "unknown", "unspecified", "not specified")
+# The rep as owner of a next step, however it is written.
+_REP = frozenset({"rep", "the rep", "me", "i", "we", "us", "myself", "sales rep"})
+_STOP = frozenset({"a", "an", "the", "to", "and", "on", "of", "for", "with", "in", "at", "if", "that",
+                   "this", "it", "them", "her", "him", "his", "their", "any", "some", "up"})
+
+
+def _items(value: str) -> list[str]:
+    return [p for p in (x.strip() for x in str(value or "").split(";")) if p] or [""]
+
+
+def _clean(text: str) -> str:
+    a = _same_number(_DIMENSION.sub(r"\1x", norm(text)))
+    return re.sub(r"[^\w$%./-]+", " ", a).strip()
+
+
+def _empty(part: str) -> bool:
+    return _clean(part) in _EMPTY
+
+
+def _part_agrees(expected: str, actual: str) -> bool:
+    """value_agrees for one part: a role can be two letters ("GM", "FD")."""
+    a, b = _clean(expected), _clean(actual)
+    return a == b or (min(len(a), len(b)) >= 2 and (_within(a, b) or _within(b, a)))
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _clean(text).split() if w not in _STOP}
+
+
+def _action_agrees(expected: str, actual: str) -> bool:
+    """A next step's action: the same words in another order or with filler
+    dropped ("check garbage disposals" for "check on the garbage disposals");
+    one side's words all in the other's, the shorter side two words or more."""
+    if _part_agrees(expected, actual):
+        return True
+    e, a = _words(expected), _words(actual)
+    small, big = (e, a) if len(e) <= len(a) else (a, e)
+    return len(small) >= 2 and small <= big
+
+
+_AUTHORITY_WORDS = {"orders": {"orders", "order", "ordered", "orderer"},
+                    "approves": {"approves", "approve", "approved", "approver", "approval"},
+                    "neither": {"neither"}}
+# "neither stated" / "not stated" say nothing about authority.
+_NOT_SAID = re.compile(r"\b(?:neither|not|none) (?:stated|specified|given|mentioned|said)\b")
+
+
+def _authority(text: str) -> str:
+    """orders / approves / neither as said in the text, or "" (none or several)."""
+    ws = set(_NOT_SAID.sub(" ", _clean(text)).split())
+    found = [k for k, forms in _AUTHORITY_WORDS.items() if forms & ws]
+    return found[0] if len(found) == 1 else ""
+
+
+def _owner(part: str) -> str:
+    p = _clean(part)
+    return "rep" if p in _REP else p
+
+
+def _item_agrees(field_id: str, expected: str, actual: str) -> bool:
+    if field_id in _PARTS and "|" in expected:
+        return _parts_agree(field_id, expected, actual)
+    if field_id in _CATEGORIES and ":" in expected:
+        cat, det = expected.split(":", 1)
+        mcat, mdet = actual.split(":", 1) if ":" in actual else (actual, actual)
+        return value_agrees(cat, mcat) and (_empty(det) or _part_agrees(det, mdet) or _part_agrees(det, actual))
     return value_agrees(expected, actual)
+
+
+def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
+    """Each part the key fills must be in the answer's part at the same place
+    -- or anywhere in the answer when it is not written in parts. A part the
+    key leaves empty does not count against the answer, except U-01's
+    authority: "unknown" in the key means the note does not say it, so an
+    answer that says orders, approves or neither is wrong."""
+    n = _PARTS[field_id]
+    want = [p.strip() for p in expected.split("|")]
+    got = [p.strip() for p in actual.split("|")] if actual.count("|") == n - 1 else None
+    for i, part in enumerate(want[:n]):
+        theirs = got[i] if got else actual
+        if field_id == "U-01" and i == 2:
+            key = _authority(part)
+            if _authority(theirs) != key:
+                return False
+            continue
+        if _empty(part):
+            continue
+        if field_id == "U-09" and i == 0:
+            ok = _action_agrees(part, theirs) if got else _part_agrees(part, theirs)
+        elif field_id == "U-09" and i == 1 and _owner(part) == "rep":
+            ok = (_owner(theirs) == "rep") if got else bool(_REP & set(_clean(theirs).split()))
+        elif field_id == "U-09" and i == 1 and got and _owner(theirs) == "rep":
+            ok = False                     # the key names someone else
+        else:
+            ok = _part_agrees(part, theirs)
+        if not ok:
+            return False
+    return True
 
 
 def value_agrees(expected: str, actual: str) -> bool:

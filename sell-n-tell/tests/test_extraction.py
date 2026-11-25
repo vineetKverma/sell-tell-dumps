@@ -305,6 +305,12 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert "verbatim" not in p                                                   # the model no longer copies words
     assert "4x4" in p and "trucks" in p                                          # approved field rules
     assert '"action | owner | date"' in p and "Record the action even with no owner" in p   # next step (U-09)
+    assert '"Will follow up.") is not a next step' in p and '"call credit | rep |"' in p
+    assert '"name | role | authority"' in p and "a job title is not buying authority" in p   # contact (U-01)
+    assert "when the rep came for someone who was not reached" in p
+    assert '"competitor | objection"' in p                                       # U-06
+    assert 'a quote the customer only asks for is not "quote created"' in p     # U-04
+    assert p.count('record each, "; "') == 2                                   # several outcomes / next steps
     assert f"label: {PLANNED[0]}\n   about: Compact fridges and countertop microwaves." in p
     assert f"label: {PLANNED[1]}\n   about: (no description; judge by the label)" in p
     assert "never the description" in p
