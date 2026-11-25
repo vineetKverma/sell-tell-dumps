@@ -15,6 +15,10 @@ against its note. Most were the model's or the scorer's; these are the key's:
 - HL-015, MH-011 U-04: the note states two outcomes; the field holds both,
   "; " between them.
 
+HL-004, IS-009 and TR-008 state more than one next step; the key keeps the
+one it has, and the scorer does not hold extra steps against an answer, so
+the other steps are not checked on these three notes.
+
 Only the listed part of each value changes, and only from the value it was
 reviewed with: a key that differs is refused before anything is written. No
 other case, field or part moves.
