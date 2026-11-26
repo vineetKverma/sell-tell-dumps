@@ -1,11 +1,10 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Commit 51100de (scorer, baseline on v1.6, README) is pushed. The example
-names in the prompt and scorer tests are replaced with names in no note
-(downloaded, 492 passed, not committed), and the golden run is made again
-on that prompt (extract-20261126-185411): every field over 80%; the
-judge's faithfulness flags read. Jeremy's open quote question only affects
-AIML-3338.
+Commits 51100de and 51a4ceb are pushed; `development` has not moved. The
+golden run on the final prompt (extract-20261126-185411) has every field
+over 80%. Left: update the story's Description and Acceptance Criteria
+(below), open the PR, post the Jira lines. Jeremy's open quote question
+only affects AIML-3338.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -18,22 +17,50 @@ $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/A
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
 ```
 
+## Story text (paste over AIML-3346's Description and Acceptance Criteria)
+
+**Description**
+
+The live flow will save extract()'s must-capture fields to the CRM (the
+agent saves none today). On the golden run before this story (3 repeats,
+key v1.5) five universal fields carried most of the misses (development
+missed them as much or more):
+
+- U-09 next step: 39 wrong values and 9 missed, 45 right
+- U-01 contact identity: 31 wrong values and 18 missed, 143 right
+- U-06 objection and competitor: 11 wrong values and 3 missed, 4 right
+- U-07 service issue: 11 wrong values, 28 right
+- U-04 commercial outcome: 10 wrong values and 3 missed, 56 right
+
+Some "wrong values" were the scorer's wording rules, some the key's, some
+the model's. This story finds which, case by case, and fixes each where it
+belongs.
+
+1. For each of the five fields, every miss classified: the prompt's format,
+   the model's own miss, the key's value, or the scorer not matching two
+   equal values.
+2. Fixes: the prompt's field formats for model errors; key corrections in a
+   new key version (v1.6, with a manifest of each edit, v1.5 left as it
+   was); scorer rules for matching errors, each with a unit test. The agent
+   baseline is re-scored on v1.6 from its saved runs.
+3. One extract() golden run against development after the fixes, both
+   scored on v1.6 with the same scorer.
+
+**Acceptance Criteria**
+
+1. Every wrong or missed value of U-01, U-04, U-06, U-07 and U-09 in the
+   last golden run has a written cause (prompt, model, key or scorer).
+2. Each fix has a unit test; key corrections are in key v1.6 with a
+   manifest, and the agent baseline is re-scored on it.
+3. The golden run after the fixes reports each field's value accuracy
+   against development; any field still below 80% right has its remaining
+   cause written down. Key fixes found but not made are listed for
+   AIML-3338.
+
 ## Step 30 -- commit, pull request, Jira
 
-```powershell
-git add app/extraction/extract.py tests/test_agent_eval_score.py
-git status --short
-git commit -m "Example names in the prompt and scorer tests"
-git push
-git fetch
-git log --oneline HEAD..origin/development
-git log --oneline -4
-```
-
-Expected: the two files committed and pushed; the `HEAD..origin/development`
-line prints nothing (if it prints commits, stop and send the screenshot).
-Then open the pull request from `feature/AIML-3346-field-values` into
-`development`.
+The commit and push are done (51a4ceb). Open the pull request from
+`feature/AIML-3346-field-values` into `development`.
 
 **Title**
 
@@ -86,14 +113,17 @@ Acceptance criteria
 1. Every wrong or missed U-01/04/06/07/09 value of the last golden run has
    a cause: prompt format, scorer, key, or the model's own miss.
 2. Each fix has a unit test (`test_extraction.py` for the prompt,
-   `test_agent_eval_score.py` for the scorer).
+   `test_agent_eval_score.py` for the scorer); key corrections are in v1.6
+   with a manifest; the agent baseline is re-scored on it.
 3. The golden run above reports per-field value accuracy against
-   `development`; no field is under 80%.
+   `development`; no field is under 80%; key fixes not made are listed
+   below for AIML-3338.
 
 Notes and known limits
 
-- The criteria say key corrections inside v1.5; they went into v1.6, so the
-  committed baseline names the key it is scored on.
+- Key corrections go into a new version, v1.6, as v1.2-v1.5 were made, so
+  v1.5 stays what earlier runs were scored on and the committed baseline
+  names the key it is scored on.
 - Quotes: a customer asking for a quote is Create Opportunity on its topic
   (the business's answer), and no U-04 value -- U-04's "quote created"
   means a quote exists (the field sheet). Which code wins when a quote
