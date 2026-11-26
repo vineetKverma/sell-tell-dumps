@@ -23,7 +23,10 @@ nothing here waits on it.
   field scorer on `development` (the confirmation work does not).
 - Step 24c: v1.6 in the bucket (four files) and in evals/v1 (id
   `sellntell_golden_v1.6`); 472 passed, 1 xfailed; the C:/tmp copy deleted.
-  Next: Step 25.
+- Step 25: the five agent runs re-scored on v1.6 and the baseline
+  exported; every number unchanged (full 85.1 / 92.0 / 7.8 / 83.6 / 77.3,
+  quick 89.4 / 89.6 / 7.8 / 71.1 / 91.1); `golden_v1.json` modified, not
+  committed. Next: Step 26.
 
 ## What is left, in order
 
