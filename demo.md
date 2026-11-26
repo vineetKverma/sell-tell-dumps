@@ -15,33 +15,26 @@ git branch --show-current          # feature/AIML-3346-field-values
 $dev = "extract-20261116-230453"; $last = "extract-20261124-010326"
 ```
 
-## Step 27b -- the one topic code missed 3 of 3, and U-09's causes
+## Step 27c -- the values of U-09's misses and U-06's new ones (screen only)
 
-The golden run (extract-20261126-181651) is read: no INVALID; value
-accuracy P1 87.2 (the 3152 run 80.0). Two things left before the PR:
-disposition is 27 of 28 in every repeat (81/84 overall, as on the 3152
-run, but the same topic each time, so 27 of 28 by majority where the 3152
-run had 28), and U-09 is 78.8% right, under the story's 80%.
+Run extract-20261126-181651 is read: value accuracy P1 87.2 (the 3152 run
+80.0); disposition's one topic missed 3 of 3 is IS-002 "not discussed"
+(the borderline mention the 3152 run missed 1 of 3). U-09 is 78.8%, under
+the story's 80%, and field_causes leaves most of its 28 misses "needs
+reading"; U-06's 7 invented values are new with this prompt. This prints
+those rows' values, sorted by case. The screenshot is for reading, then
+deleted; nothing is saved.
 
 ```powershell
 $new = "extract-20261126-181651"
-$dp = "import json,sys; [print(s['id'],'r'+str(k+1),'key',t.get('expected_code'),'model',t.get('actual_code'),t.get('actual')) for k,rep in enumerate(json.load(open(sys.argv[1],encoding='utf-8'))['cases']) for s in rep if s for t in s.get('topics') or [] if 'code_ok' in t and not t['code_ok']]"
-"-- new run"; uv run python -c $dp "evals/runs/$new/scores_golden.json"
-"-- 3152 run"; uv run python -c $dp "evals/runs/$last/scores_golden.json"
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/tools"
-Invoke-WebRequest "$raw/field_causes.py" -OutFile C:/tmp/field_causes.py -UseBasicParsing; "$((Get-FileHash C:/tmp/field_causes.py).Hash.Substring(0,12))"
-uv run python C:/tmp/field_causes.py $new
+$bad = "import json,sys; fs=set(sys.argv[2].split(',')); rows=[(s['id'],f['field'],'r'+str(k+1),f['outcome'],'| key:',str(f.get('expected')),'| model:',str(f.get('actual'))) for k,rep in enumerate(json.load(open(sys.argv[1],encoding='utf-8'))['cases']) for s in rep if s for f in s.get('fields') or [] if f['field'] in fs and f['outcome'] in ('TP','FN','FP') and not (f['outcome']=='TP' and f.get('value_ok'))]; [print(*r) for r in sorted(rows)]"
+uv run python -c $bad "evals/runs/$new/scores_golden.json" "U-09"
+uv run python -c $bad "evals/runs/$new/scores_golden.json" "U-06"
 ```
 
-Expected:
-
-- The two disposition lists: ids, repeat, the key's code and the model's
-  (no text). The new run: one id in r1, r2 and r3, plus whichever others.
-- The hash `7F0D70A71F8C`.
-- `field_causes.py`: per field, each miss's case id and a rule name from its
-  fixed list (no values). U-09 is the one to read.
-
-Send screenshots and wait.
+Expected: 28 U-09 lines and 9 U-06 lines, `id field rN outcome | key: ...
+| model: ...` (`TP` = both have a value, scored wrong; `FN` missed; `FP`
+invented). Send the screenshots and wait.
 
 ## Step 28 -- the pull request
 
