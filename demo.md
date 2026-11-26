@@ -4,7 +4,7 @@ Key v1.6 is in the bucket and in evals/v1; the agent baseline is re-scored
 on it (numbers unchanged, `golden_v1.json` modified, not committed); both
 extract() runs are re-scored as `-v16` copies, every changed verdict read;
 two scorer fixes (score.py and its test downloaded, 482 passed, not
-committed). Jeremy's quote answer only affects AIML-3338.
+committed); one golden run with the new prompt done. Jeremy's quote answer only affects AIML-3338.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -15,32 +15,33 @@ git branch --show-current          # feature/AIML-3346-field-values
 $dev = "extract-20261116-230453"; $last = "extract-20261124-010326"
 ```
 
-## Step 27 -- one golden extract() run with the new prompt (model calls)
+## Step 27b -- the one topic code missed 3 of 3, and U-09's causes
 
-The same settings as AIML-3152's runs, on v1.6 with the new scorer:
+The golden run (extract-20261126-181651) is read: no INVALID; value
+accuracy P1 87.2 (the 3152 run 80.0). Two things left before the PR:
+disposition is 27 of 28 in every repeat (81/84 overall, as on the 3152
+run, but the same topic each time, so 27 of 28 by majority where the 3152
+run had 28), and U-09 is 78.8% right, under the story's 80%.
 
 ```powershell
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Where-Object { $_.Name -notlike "*-v16" } | Sort-Object Name | Select-Object -Last 1).Name
-$new
-Select-String -Path "evals/runs/$new/scorecard_golden.md" -Pattern "Disposition by|Cost:|^\| all|^\| event_type|^\| topic_status|^\| over_claimed|^\| disposition|^\| faithfulness|golden set differs|INVALID"
-(Get-Content "evals/runs/$new/summary.json" -Raw | ConvertFrom-Json).sets.golden.value_accuracy
-uv run python C:/tmp/field_check.py $new "$dev-v16"
+$new = "extract-20261126-181651"
+$dp = "import json,sys; [print(s['id'],'r'+str(k+1),'key',t.get('expected_code'),'model',t.get('actual_code'),t.get('actual')) for k,rep in enumerate(json.load(open(sys.argv[1],encoding='utf-8'))['cases']) for s in rep if s for t in s.get('topics') or [] if 'code_ok' in t and not t['code_ok']]"
+"-- new run"; uv run python -c $dp "evals/runs/$new/scores_golden.json"
+"-- 3152 run"; uv run python -c $dp "evals/runs/$last/scores_golden.json"
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/tools"
+Invoke-WebRequest "$raw/field_causes.py" -OutFile C:/tmp/field_causes.py -UseBasicParsing; "$((Get-FileHash C:/tmp/field_causes.py).Hash.Substring(0,12))"
+uv run python C:/tmp/field_causes.py $new
 ```
 
 Expected:
 
-- No INVALID, and no "golden set differs" (the baseline is on v1.6).
-- Event type, topic status and disposition about where AIML-3152 left them
-  (disposition 28 of 28 by majority on its last run). A drop there means
-  the field rules disturbed something else; send the screenshot and stop.
-- `field_check.py` prints each field's counts on the new run, next to
-  development's.
+- The two disposition lists: ids, repeat, the key's code and the model's
+  (no text). The new run: one id in r1, r2 and r3, plus whichever others.
+- The hash `7F0D70A71F8C`.
+- `field_causes.py`: per field, each miss's case id and a rule name from its
+  fixed list (no values). U-09 is the one to read.
 
-Send screenshots of all of it and wait. Then, for every field below 80%
-right (the story's bar), the misses left get their cause in writing with
-`field_causes.py` (ids and rule names only); `field_values.py` on screen
-only if a row can't be decided without its values.
+Send screenshots and wait.
 
 ## Step 28 -- the pull request
 
