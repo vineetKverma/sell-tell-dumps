@@ -20,7 +20,10 @@ nothing here waits on it.
   matched, 472 passed, 1 xfailed): 8 values, sha256 1e05cca8019b...; four
   files in C:/tmp/golden_v1.6.
 - Step 24b: no code outside extract() and the evals reads the fields or the
-  field scorer on `development` (the confirmation work does not). Next: 24c.
+  field scorer on `development` (the confirmation work does not).
+- Step 24c: v1.6 in the bucket (four files) and in evals/v1 (id
+  `sellntell_golden_v1.6`); 472 passed, 1 xfailed; the C:/tmp copy deleted.
+  Next: Step 25.
 
 ## What is left, in order
 
