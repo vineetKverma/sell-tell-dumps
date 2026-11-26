@@ -82,7 +82,33 @@ Expected:
 
 Send a screenshot and wait.
 
-### 24b -- upload it, then use it here
+### 24b -- first: who else reads the fields or the scorer
+
+`development` has code this story's files were not checked against (the
+confirmation classifier and its eval came with the pull). If any of it
+reads the must-capture fields or the field scorer, the new formats reach it
+too. This lists every file that does (paths only):
+
+```powershell
+Get-ChildItem -Recurse -Include *.py app, evals, scripts | Select-String -Pattern "field_value_agrees|value_agrees|from evals\.agent_eval\.score import|evals\.agent_eval import score|must_capture" -List | ForEach-Object { $_.Path.Replace((Get-Location).Path + '\', '') } | Sort-Object
+```
+
+Expected, exactly these (the `evals\dataset` ones are untracked here):
+
+- `app\extraction\extract.py`
+- `evals\adk_eval\metrics.py`
+- `evals\agent_eval\baseline.py`, `cases.py`, `drive.py`, `run.py`,
+  `score.py`
+- `evals\dataset\export_adk.py`, `fix_contact_outcome.py`,
+  `fix_field_values.py`, `fix_left_material.py`, `profile_source.py`
+- `evals\extract_eval\run.py`
+
+The `evals\dataset` lines may differ (that folder is not in git). Any other
+file outside `evals\dataset` (for example under `app\voice_notes_agent` or
+`evals\confirmation_eval`): stop and send the screenshot; it is read before
+the key goes up. Send the screenshot either way.
+
+### 24c -- upload it, then use it here
 
 ```powershell
 gcloud storage cp "C:/tmp/golden_v1.6/*" gs://sellntell-eval-np/golden_v1.6/
@@ -203,6 +229,9 @@ only if a row can't be decided without its values.
 
 Written once Step 27 is read. It will hold:
 
+- First a fingerprint check of dev's `evals/README.md` against the version
+  the edit is made on (as in Step 22), since others' work came with
+  `development`.
 - `evals/README.md`: the three places that name v1.5 move to v1.6 (the
   committed baseline, the 28 scored topics, the fetch command and the
   INVALID note); a short paragraph on how field values are scored (part by
