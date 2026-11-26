@@ -19,21 +19,23 @@ $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/A
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
 ```
 
-## Step 29b -- which summaries the judge flagged, three runs side by side
+## Step 29c -- the judge's reasons for the new run's flags (screen only)
 
-Step 29's run (extract-20261126-185411) has every field over 80% (U-01
-88.0, U-04 95.6, U-06 86.7, U-07 82.1, U-09 90.9; P1 89.2) and disposition
-98.8. Faithfulness is 83.3 (82.2-84.4) against 88.5 on the run before and
-89.3 on the 3152 run: the ranges do not overlap, so its cause is read
-before the pull request. This prints, per run, the ids the judge flagged
-and in how many repeats (ids and counts only).
+Step 29b: 45 flags on the new run against 31 and 29. The same three notes
+are flagged 3 of 3 in every run (IS-007, MH-014, TR-007); the rest spread
+over 22 notes, most 1 or 2 of 3, eight of them never flagged before
+(HL-011, HS-007, IN-005, IN-011, IS-003, IS-013, MH-013, TR-014). The only
+prompt change was three names in two U-01 examples, which summaries do
+not use. To tell a judge's swing from a real fault, this prints the
+claims the judge called unsupported, for every flag but those three
+notes. It prints summary text: the screenshot is for reading, then
+deleted; nothing is saved.
 
 ```powershell
-$new = "extract-20261126-181651"; $new2 = "extract-20261126-185411"
-$ff = "import json,sys,collections; c=collections.Counter(s['id'] for rep in json.load(open(sys.argv[1],encoding='utf-8'))['cases'] for s in rep if s and s.get('faithful') is False); print(sys.argv[1].split('/')[-2], sum(c.values()), ' '.join(f'{k}x{v}' for k,v in sorted(c.items())))"
-foreach ($r in $new2, $new, $last) { uv run python -c $ff "evals/runs/$r/scores_golden.json" }
+$new2 = "extract-20261126-185411"
+$fr = "import json,sys; skip=set(sys.argv[2].split(',')); rows=sorted((s['id'],k+1,str(s.get('unsupported'))) for k,rep in enumerate(json.load(open(sys.argv[1],encoding='utf-8'))['cases']) for s in rep if s and s.get('faithful') is False and s['id'] not in skip); [print(f'{i} r{k}: {u}') for i,k,u in rows]"
+uv run python -c $fr "evals/runs/$new2/scores_golden.json" "IS-007,MH-014,TR-007"
 ```
 
-Expected: three lines, `<run> <flags> <id>x<repeats> ...`; the new run
-about 45 flags (83.3% of 270), the others about 31 and 29. Send the
-screenshot and wait.
+Expected: 36 lines `<id> r<n>: [<the claims>]`. Send the screenshot and
+wait.
