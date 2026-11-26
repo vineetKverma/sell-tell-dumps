@@ -144,8 +144,13 @@ def _items(value: str) -> list[str]:
     return [p for p in (x.strip() for x in str(value or "").split(";")) if p] or [""]
 
 
+# One spelling of a category written as one word or two ("back order",
+# "back-order"): the key and the answer use either.
+_ONE_WORD = re.compile(r"\bback[\s-]+order")
+
+
 def _clean(text: str) -> str:
-    a = _same_number(_DIMENSION.sub(r"\1x", norm(text)))
+    a = _same_number(_DIMENSION.sub(r"\1x", _ONE_WORD.sub("backorder", norm(text))))
     return re.sub(r"[^\w$%./-]+", " ", a).strip()
 
 
@@ -163,10 +168,12 @@ def _words(text: str) -> set[str]:
     return {w for w in _clean(text).split() if w not in _STOP}
 
 
-def _action_agrees(expected: str, actual: str) -> bool:
-    """A next step's action: the same words in another order or with filler
-    dropped ("check garbage disposals" for "check on the garbage disposals");
-    one side's words all in the other's, the shorter side two words or more."""
+def _wording_agrees(expected: str, actual: str) -> bool:
+    """A next step's action or an objection: the same words in another order
+    or with filler dropped or added ("check garbage disposals" for "check on
+    the garbage disposals", "buys from a set vendor" for "buys tools from a
+    set vendor"); one side's words all in the other's, the shorter side two
+    words or more."""
     if _part_agrees(expected, actual):
         return True
     e, a = _words(expected), _words(actual)
@@ -196,6 +203,8 @@ def _owner(part: str) -> str:
 def _item_agrees(field_id: str, expected: str, actual: str) -> bool:
     if field_id in _PARTS and "|" in expected:
         return _parts_agree(field_id, expected, actual)
+    if field_id == "U-06":                 # an objection the key keeps without the "|"
+        return _wording_agrees(expected, actual)
     if field_id in _CATEGORIES and ":" in expected:
         cat, det = expected.split(":", 1)
         mcat, mdet = actual.split(":", 1) if ":" in actual else (actual, actual)
@@ -222,7 +231,9 @@ def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
         if _empty(part):
             continue
         if field_id == "U-09" and i == 0:
-            ok = _action_agrees(part, theirs) if got else _part_agrees(part, theirs)
+            ok = _wording_agrees(part, theirs) if got else _part_agrees(part, theirs)
+        elif field_id == "U-06" and i == 1:
+            ok = _wording_agrees(part, theirs)     # the objection; anywhere in an answer without parts
         elif field_id == "U-09" and i == 1 and _owner(part) == "rep":
             ok = (_owner(theirs) == "rep") if got else bool(_REP & set(_clean(theirs).split()))
         elif field_id == "U-09" and i == 1 and got and _owner(theirs) == "rep":
@@ -238,8 +249,7 @@ def value_agrees(expected: str, actual: str) -> bool:
     """Same after normalising, or one contains the other ("12 units" and
     "12 units a month") -- the rule the two answer-key builds were compared
     with, so the agent is held to the same bar as the key itself."""
-    a, b = (_same_number(_DIMENSION.sub(r"\1x", norm(x))) for x in (expected, actual))
-    a, b = re.sub(r"[^\w$%./-]+", " ", a).strip(), re.sub(r"[^\w$%./-]+", " ", b).strip()
+    a, b = _clean(expected), _clean(actual)
     # containment on word edges: "12 units" is in "12 units a month", not in
     # "112 units"; "$100" is not in "$100.50" or "$100,000"
     return a == b or (min(len(a), len(b)) >= 3 and (_within(a, b) or _within(b, a)))

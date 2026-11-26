@@ -342,6 +342,12 @@ def test_value_agrees(expected, actual, ok):
     ("U-06", "Acme | price", "Acme | delivery", False),
     ("U-06", "Acme | price", "Acme", False),                              # the objection dropped
     ("U-06", "Acme", "Acme | price", True),                               # the key has one part
+    ("U-06", "| buys from a set vendor", "| buys tools from a set vendor", True),     # a word added
+    ("U-06", "| buys from a set vendor", "Acme | buys tools from a set vendor", True),
+    ("U-06", "buys from a set vendor", "Dana buys tools from a set vendor", True),    # key without "|"
+    ("U-06", "buys from a set vendor", "Dana buys tools from a set vendour", False),  # a word not there
+    ("U-06", "| buys from a set vendor", "| price", False),
+    ("U-06", "| buys from a set vendor", "| sells to a set vendor", False),
     # U-09 "action | owner | date", several items
     ("U-09", "call credit | rep |", "call credit | rep |", True),
     ("U-09", "call credit | rep |", "call credit | me |", True),          # the rep, however written
@@ -368,6 +374,10 @@ def test_value_agrees(expected, actual, ok):
     ("U-07", "backorder: thermostat", "backorder: thermostat due next week", True),
     ("U-07", "backorder: thermostat", "backorder: faucet", False),
     ("U-07", "missing item", "missing item: 2 doors", True),
+    ("U-07", "backorder", "fridges on back order; due Friday", True),     # one word or two
+    ("U-07", "backorder", "fridges on back-order", True),
+    ("U-07", "back order: thermostat", "backorder: thermostat", True),
+    ("U-07", "backorder", "fridges sent back; order again", False),
 ])
 def test_field_values_compared_part_by_part(field, expected, actual, ok):
     from evals.agent_eval.score import field_value_agrees
