@@ -26,7 +26,10 @@ nothing here waits on it.
 - Step 25: the five agent runs re-scored on v1.6 and the baseline
   exported; every number unchanged (full 85.1 / 92.0 / 7.8 / 83.6 / 77.3,
   quick 89.4 / 89.6 / 7.8 / 71.1 / 91.1); `golden_v1.json` modified, not
-  committed. Next: Step 26.
+  committed.
+- Step 26: both runs copied to `-v16` and re-scored on v1.6 (3 repeats
+  each, no INVALID); field_check printed. verdict_changes stopped at its
+  guard (a tool bug, fixed). Next: 26b.
 
 ## What is left, in order
 
@@ -189,7 +192,7 @@ uv run python C:/tmp/field_check.py "$dev-v16"
 
 Expected:
 
-- The hashes: `32B26EDC4C00 verdict_changes.py`, `1EA7B95C53C3
+- The hashes: `1B876B4F554C verdict_changes.py`, `1EA7B95C53C3
   field_check.py`.
 - Each re-score prints `re-scoring run 1/3` to `3/3` and no INVALID.
 - `verdict_changes.py` lists, per field, the rows that changed verdict
@@ -204,6 +207,24 @@ Expected:
 Send screenshots of all of it and wait. If a change is not one of the
 expected kinds, the next command is the same tool with `--values` (screen
 only, to read the values; never saved or sent anywhere).
+
+### 26b -- verdict_changes again (the copies and re-scores are done)
+
+The first `verdict_changes.py` stopped at its own guard on both runs: the
+copy's name holds the original's, and the shorter name was stripped first,
+leaving `-v16`. It now strips the longer name first.
+
+```powershell
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/tools"
+Invoke-WebRequest "$raw/verdict_changes.py" -OutFile C:/tmp/verdict_changes.py -UseBasicParsing; "$((Get-FileHash C:/tmp/verdict_changes.py).Hash.Substring(0,12))"
+$dev = "extract-20261116-230453"; $last = "extract-20261124-010326"
+uv run python C:/tmp/verdict_changes.py "evals/runs/$dev" "evals/runs/$dev-v16"
+uv run python C:/tmp/verdict_changes.py "evals/runs/$last" "evals/runs/$last-v16"
+```
+
+Expected: the hash `1B876B4F554C`; each prints `before ..., after ...: 3
+repeats`, then per field the rows that changed verdict (ids and counts
+only). Send screenshots and wait.
 
 ## Step 27 -- one golden extract() run with the new prompt (model calls)
 
