@@ -19,39 +19,21 @@ $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/A
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
 ```
 
-## Step 29 -- names out of the prompt and tests, one more golden run
+## Step 29b -- which summaries the judge flagged, three runs side by side
+
+Step 29's run (extract-20261126-185411) has every field over 80% (U-01
+88.0, U-04 95.6, U-06 86.7, U-07 82.1, U-09 90.9; P1 89.2) and disposition
+98.8. Faithfulness is 83.3 (82.2-84.4) against 88.5 on the run before and
+89.3 on the 3152 run: the ranges do not overlap, so its cause is read
+before the pull request. This prints, per run, the ids the judge flagged
+and in how many repeats (ids and counts only).
 
 ```powershell
-fp app/extraction/extract.py tests/test_agent_eval_score.py
+$new = "extract-20261126-181651"; $new2 = "extract-20261126-185411"
+$ff = "import json,sys,collections; c=collections.Counter(s['id'] for rep in json.load(open(sys.argv[1],encoding='utf-8'))['cases'] for s in rep if s and s.get('faithful') is False); print(sys.argv[1].split('/')[-2], sum(c.values()), ' '.join(f'{k}x{v}' for k,v in sorted(c.items())))"
+foreach ($r in $new2, $new, $last) { uv run python -c $ff "evals/runs/$r/scores_golden.json" }
 ```
 
-Expected `606b26433566 app/extraction/extract.py`, `d7476dc3fafc
-tests/test_agent_eval_score.py`. Anything else: stop and send the
-screenshot. If both match:
-
-```powershell
-foreach ($f in "app/extraction/extract.py", "tests/test_agent_eval_score.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py tests/test_agent_eval_score.py
-uv run pytest tests/ -q
-git diff --stat
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-$new2 = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Where-Object { $_.Name -notlike "*-v16" } | Sort-Object Name | Select-Object -Last 1).Name
-$new2
-Select-String -Path "evals/runs/$new2/scorecard_golden.md" -Pattern "Disposition by|Cost:|^\| all|^\| event_type|^\| topic_status|^\| over_claimed|^\| disposition|^\| faithfulness|^\| field_|golden set differs|INVALID"
-(Get-Content "evals/runs/$new2/summary.json" -Raw | ConvertFrom-Json).sets.golden.value_accuracy
-uv run python C:/tmp/field_check.py $new2 "$dev-v16" | Select-String -Pattern "^== "
-```
-
-Expected:
-
-- `fp` after the download: `78eac4848ab4 app/extraction/extract.py`,
-  `b5f8690ea070 tests/test_agent_eval_score.py`.
-- Tests: 492 passed, 1 xfailed.
-- `git diff --stat`: these two files only (4 lines in extract.py: three
-  names in two examples).
-- The run: no INVALID, no "golden set differs"; numbers near the last run
-  (U-01 88.0, U-04 95.3, U-06 88.9, U-07 84.6, U-09 91.8; P1 89.0). A field
-  under 80% or a headline drop: stop and send the screenshot.
-
-Send screenshots of all of it and wait. Don't commit yet; the pull request
-text follows with this run's numbers.
+Expected: three lines, `<run> <flags> <id>x<repeats> ...`; the new run
+about 45 flags (83.3% of 270), the others about 31 and 29. Send the
+screenshot and wait.
