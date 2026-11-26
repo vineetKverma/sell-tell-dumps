@@ -321,21 +321,21 @@ def test_value_agrees(expected, actual, ok):
 
 @pytest.mark.parametrize("field,expected,actual,ok", [
     # U-01 "name | role | authority", part by part
-    ("U-01", "Frank | GM | unknown", "Frank | GM | unknown", True),
-    ("U-01", "Frank | GM | unknown", "Frank, GM", True),                 # not in parts: each part anywhere
-    ("U-01", "Frank | GM | unknown", "Frank | general manager | unknown", False),   # a two-letter role is still compared
-    ("U-01", "Frank | | unknown", "Frank | maintenance | unknown", True),           # a part the key leaves empty
-    ("U-01", "Frank | | orders", "Frank", False),                       # the stated authority dropped
-    ("U-01", "Frank | | orders", "Frank | | orders", True),
-    ("U-01", "Frank | | orders", "Frank, who orders the fridges", True),
-    ("U-01", "Ron | | approves", "Ron | | orders", False),
-    ("U-01", "Ron | | approves", "Ron (approved the quote)", True),
-    ("U-01", "Frank | | unknown", "Frank | | orders", False),            # authority the note does not state
-    ("U-01", "Frank | | unknown", "Frank | not stated | neither stated", True),   # empty, written out
-    ("U-01", "Frank | | unknown", "Frank | null | null", True),
-    ("U-01", "Frank | | neither", "Frank | | unknown", False),
-    ("U-01", "Frank | | unknown", "Bob | | unknown", False),
-    ("U-01", "Frank | GM | unknown", "Frank | | unknown", False),          # the key's role dropped
+    ("U-01", "Alex | GM | unknown", "Alex | GM | unknown", True),
+    ("U-01", "Alex | GM | unknown", "Alex, GM", True),                 # not in parts: each part anywhere
+    ("U-01", "Alex | GM | unknown", "Alex | general manager | unknown", False),   # a two-letter role is still compared
+    ("U-01", "Alex | | unknown", "Alex | maintenance | unknown", True),           # a part the key leaves empty
+    ("U-01", "Alex | | orders", "Alex", False),                       # the stated authority dropped
+    ("U-01", "Alex | | orders", "Alex | | orders", True),
+    ("U-01", "Alex | | orders", "Alex, who orders the fridges", True),
+    ("U-01", "Pat | | approves", "Pat | | orders", False),
+    ("U-01", "Pat | | approves", "Pat (approved the quote)", True),
+    ("U-01", "Alex | | unknown", "Alex | | orders", False),            # authority the note does not state
+    ("U-01", "Alex | | unknown", "Alex | not stated | neither stated", True),   # empty, written out
+    ("U-01", "Alex | | unknown", "Alex | null | null", True),
+    ("U-01", "Alex | | neither", "Alex | | unknown", False),
+    ("U-01", "Alex | | unknown", "Jordan | | unknown", False),
+    ("U-01", "Alex | GM | unknown", "Alex | | unknown", False),          # the key's role dropped
     # U-06 "competitor | objection"
     ("U-06", "Acme | price", "Acme | price", True),
     ("U-06", "Acme | price", "Acme: price", True),                        # not in parts
@@ -355,15 +355,15 @@ def test_value_agrees(expected, actual, ok):
     ("U-09", "call credit | rep |", "call credit | me |", True),          # the rep, however written
     ("U-09", "call credit | we |", "call credit | rep |", True),
     ("U-09", "call credit | rep |", "call credit | | ", False),           # the owner dropped
-    ("U-09", "call credit | rep |", "call credit | Frank |", False),
-    ("U-09", "check sizes | Frank |", "check sizes | rep |", False),      # the customer's step is not the rep's
-    ("U-09", "check sizes | Frank | Friday", "check sizes | Frank | Monday", False),
-    ("U-09", "check on the garbage disposals | Frank | Friday", "check garbage disposals | Frank | Friday", True),
-    ("U-09", "check on the garbage disposals | Frank |", "check the faucets | Frank |", False),
+    ("U-09", "call credit | rep |", "call credit | Alex |", False),
+    ("U-09", "check sizes | Alex |", "check sizes | rep |", False),      # the customer's step is not the rep's
+    ("U-09", "check sizes | Alex | Friday", "check sizes | Alex | Monday", False),
+    ("U-09", "check on the garbage disposals | Alex | Friday", "check garbage disposals | Alex | Friday", True),
+    ("U-09", "check on the garbage disposals | Alex |", "check the faucets | Alex |", False),
     ("U-09", "send quote | rep |", "follow up | rep |", False),
-    ("U-09", "send quote | rep |; check sizes | Frank |", "check sizes | Frank |; send quote | rep |", True),
-    ("U-09", "send quote | rep |; check sizes | Frank |", "send quote | rep |", False),   # a step missing
-    ("U-09", "send quote | rep |", "send quote | rep |; check sizes | Frank |", True),   # an extra step
+    ("U-09", "send quote | rep |; check sizes | Alex |", "check sizes | Alex |; send quote | rep |", True),
+    ("U-09", "send quote | rep |; check sizes | Alex |", "send quote | rep |", False),   # a step missing
+    ("U-09", "send quote | rep |", "send quote | rep |; check sizes | Alex |", True),   # an extra step
     ("U-09", "ask the owner and let me know | Dana |", "ask the owner and let rep know | Dana |", True),  # me = rep
     ("U-09", "ask the owner and then let me know | Dana |", "ask owner and let rep know | Dana |", True),
     ("U-09", "sending the price list | rep |", "send price list | rep |", True),          # verb form

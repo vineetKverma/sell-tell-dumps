@@ -166,11 +166,11 @@ Rules:
   pad; null is the normal answer. Store dimensions like 4x4, keeping the rep's unit if
   given. In Trades, trucks count the way units or properties do in other verticals.
 - Contact (U-01): "name | role | authority". The contact is the customer person the rep
-  talked business with -- or, when the rep came for someone who was not reached ("Lendy
-  was off today"), that person. Leave name or role empty when the rep does not say it
-  ("Frank | | unknown", "| maintenance supervisor | unknown"). Authority is "orders" or
+  talked business with -- or, when the rep came for someone who was not reached ("Dana
+  was out today"), that person. Leave name or role empty when the rep does not say it
+  ("Alex | | unknown", "| maintenance supervisor | unknown"). Authority is "orders" or
   "approves" only when the rep says that person orders or approves ("the microwaves he
-  orders", "sent to Ron for approval"), "neither" when the rep says they do neither,
+  orders", "sent to Pat for approval"), "neither" when the rep says they do neither,
   otherwise "unknown": a job title is not buying authority.
 - Commercial outcome (U-04) and service issue (U-07) are categories. Start the value with
   the category, in these words -- U-04: order placed, quote created, quote pending approval
