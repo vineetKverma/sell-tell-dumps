@@ -32,6 +32,7 @@ def _cases():
         _case("HS-009", {"U-07": "thermostat on backorder", "U-09": "discuss | Kim |"}),
         _case("HL-015", {"U-04": "order placed", "U-07": "missing item"}),
         _case("MH-011", {"U-04": "order placed", "U-01": "Sam | | unknown"}),
+        _case("HS-005", {"U-06": "buys from a prefered supplier", "U-07": "mispick"}),
         _case("TR-001", {"U-04": "order placed", "U-09": "training | we | next week"}),
     ]
 
@@ -53,6 +54,7 @@ def test_the_listed_parts_change_and_nothing_else():
     assert out["HS-009"]["U-07"] == "backorder: thermostat"
     assert out["HL-015"]["U-04"] == "order placed; return/credit"
     assert out["MH-011"]["U-04"] == "order placed; quote created"
+    assert out["HS-005"]["U-06"] == "buys from a preferred supplier"         # one word, the rest kept
     edited = {(cid, field) for cid, field, *_ in EDITS}
     for cid, fields in was.items():                                          # every other value as it was
         for field, value in fields.items():
@@ -71,6 +73,10 @@ def test_only_v15_and_only_with_the_reviewed_values():
     stage_args(whole[5])["must_capture"]["U-04"] = "order placed: PO"
     with pytest.raises(SystemExit, match="HL-015 U-04: not the reviewed value"):
         apply(_set(whole))
+    word = _cases()
+    stage_args(word[7])["must_capture"]["U-06"] = "buys from a preferred supplier"     # already spelled right
+    with pytest.raises(SystemExit, match="HS-005 U-06: the reviewed word is not in the value once"):
+        apply(_set(word))
     with pytest.raises(SystemExit, match="HL-010: not in the set"):
         apply(_set([c for c in _cases() if c["eval_id"] != "HL-010"]))
     gone = _cases()

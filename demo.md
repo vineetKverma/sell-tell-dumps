@@ -40,9 +40,20 @@ git branch --show-current          # feature/AIML-3346-field-values
 
 ## Step 24 -- answer key v1.6
 
-### 24a -- make it from v1.5
+### 24a -- make it from v1.5 (again: the script now makes 8 edits)
+
+The audit before the upload found one more key value: HS-005's U-06 keeps
+the note's misspelling ("prefered") and the model spells it right, so the
+same objection never matched. The first v1.6 (7 edits, sha256 351219a7...)
+was not uploaded; it is deleted and made again with the updated script.
 
 ```powershell
+Remove-Item -Recurse C:/tmp/golden_v1.6
+function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/sell-n-tell"
+foreach ($f in "evals/dataset/fix_field_values.py", "tests/test_dataset_fix_field_values.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
+fp evals/dataset/fix_field_values.py tests/test_dataset_fix_field_values.py
+uv run pytest tests/ -q
 Select-String -Path evals/v1/golden_v1.evalset.json -Pattern '"eval_set_id": "[^"]*"' | Select-Object -First 1 | ForEach-Object { $_.Matches[0].Value }
 uv run python -m evals.dataset.fix_field_values evals/v1/golden_v1.evalset.json C:/tmp/golden_v1.6
 Copy-Item evals/v1/universal_fields.csv, evals/v1/vertical_fields.csv C:/tmp/golden_v1.6/
@@ -51,11 +62,15 @@ Get-ChildItem C:/tmp/golden_v1.6 | Select-Object Name, Length
 
 Expected:
 
-- The first line prints `"eval_set_id": "sellntell_golden_v1.5"`. If it
+- `fp` prints `829df971726b evals/dataset/fix_field_values.py` and
+  `554470bb197b tests/test_dataset_fix_field_values.py`.
+- Tests: 472 passed, 1 xfailed.
+- The `eval_set_id` line prints `"eval_set_id": "sellntell_golden_v1.5"`. If it
   prints anything else, stop: fetch v1.5 first
   (`gcloud storage cp "gs://sellntell-eval-np/golden_v1.5/*" evals/v1/`).
-- The script prints `written: ... (7 values: HS-007 U-01, HL-003 U-09,
-  HS-015 U-09, HL-010 U-07, HS-009 U-07, HL-015 U-04, MH-011 U-04)` and a
+- The script prints `written: ... (8 values: HS-007 U-01, HL-003 U-09,
+  HS-015 U-09, HL-010 U-07, HS-009 U-07, HL-015 U-04, MH-011 U-04, HS-005
+  U-06)` and a
   `sha256` line. If it prints `not applied:` instead, stop and send the
   screenshot (it lists ids only).
 - `C:/tmp/golden_v1.6` holds four files: `golden_v1.evalset.json`,
@@ -142,7 +157,8 @@ Expected:
 - Each re-score prints `re-scoring run 1/3` to `3/3` and no INVALID.
 - `verdict_changes.py` lists, per field, the rows that changed verdict
   (ids and counts only). The expected kinds: format and scorer misses turn
-  right (U-01, U-06, U-09; the seven corrected key values), and on the last
+  right (U-01, U-06, U-09; the eight corrected key values, HS-005's U-06
+  among them), and on the last
   run the U-01 values that drop a stated "orders"/"approves" turn wrong
   (HL-005, HL-009, HS-011, IS-001, MH-010, TR-013, MH-002).
 - `field_check.py` prints each field's right / missed / invented / wrong,
@@ -182,6 +198,14 @@ only if a row can't be decided without its values.
 
 ## Step 28 -- the pull request
 
-Written once Step 27 is read: the README's answer key section moves to
-golden_v1.6; the baseline file and README are committed with the branch;
-the title, description and dev commands come here.
+Written once Step 27 is read. It will hold:
+
+- `evals/README.md`: the three places that name v1.5 move to v1.6 (the
+  committed baseline, the 28 scored topics, the fetch command and the
+  INVALID note); a short paragraph on how field values are scored (part by
+  part, several items, "rep").
+- The commit: `evals/baselines/golden_v1.json` (Step 25) and the README.
+- The pull request title and description, with Step 26 and 27's numbers,
+  and the known limits: the three notes with several next steps keep one;
+  the story's AC2 says "inside v1.5", the key is v1.6 so the committed
+  baseline keeps its key.

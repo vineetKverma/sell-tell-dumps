@@ -14,6 +14,8 @@ against its note. Most were the model's or the scorer's; these are the key's:
 - HL-010, HS-009 U-07: the category in its own word, the detail after a colon.
 - HL-015, MH-011 U-04: the note states two outcomes; the field holds both,
   "; " between them.
+- HS-005 U-06: the key kept the note's misspelling ("prefered"); the model
+  writes the word spelled right, so the same objection never matched.
 
 HL-004, IS-009 and TR-008 state more than one next step; the key keeps the
 one it has, and the scorer does not hold extra steps against an answer, so
@@ -29,6 +31,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,7 +40,9 @@ from evals.dataset.fix_event_types import stage_args
 SOURCE_SET_ID = "sellntell_golden_v1.5"
 VERSION = "v1.6"
 # (id, field, part, was, becomes, why). part: the index of a "|"-separated
-# part, or None for the whole value.
+# part, None for the whole value, or WORD for one word inside the value (it
+# must occur exactly once; the rest of the value is not stored here).
+WORD = "word"
 EDITS = [
     ("HS-007", "U-01", 1, "FD", "CE", "the role given was the front desk's, not the contact's"),
     ("HL-003", "U-09", 1, "", "rep", "the rep does it, the subject left out"),
@@ -46,6 +51,7 @@ EDITS = [
     ("HS-009", "U-07", None, "thermostat on backorder", "backorder: thermostat", "the category, then the detail"),
     ("HL-015", "U-04", None, "order placed", "order placed; return/credit", "the note states both outcomes"),
     ("MH-011", "U-04", None, "order placed", "order placed; quote created", "the note states both outcomes"),
+    ("HS-005", "U-06", WORD, "prefered", "preferred", "the word's spelling; the model writes it spelled right"),
 ]
 RULE = ("U-01 is 'name | role | authority', U-06 'competitor | objection', U-09 'action | owner | date' with the "
         "owner 'rep' when the rep does it; U-04 and U-07 start with the category; several outcomes or next steps "
@@ -54,6 +60,11 @@ RULE = ("U-01 is 'name | role | authority', U-06 'competitor | objection', U-09 
 
 def _norm_sha(raw: bytes) -> str:
     return hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _word(word: str) -> str:
+    """The word on its own, not inside a longer word."""
+    return r"(?<!\w)" + re.escape(word) + r"(?!\w)"
 
 
 def _parts(value: str) -> list[str]:
@@ -72,9 +83,11 @@ def apply(data: dict) -> dict:
         value = (stage_args(by_id[cid]).get("must_capture") or {}).get(field)
         if not isinstance(value, str):
             problems.append(f"{cid} {field}: no value")
+        elif part == WORD and len(re.findall(_word(was), value)) != 1:
+            problems.append(f"{cid} {field}: the reviewed word is not in the value once")
         elif part is None and value != was:
             problems.append(f"{cid} {field}: not the reviewed value")
-        elif part is not None and (len(_parts(value)) != 3 or _parts(value)[part] != was):
+        elif isinstance(part, int) and (len(_parts(value)) != 3 or _parts(value)[part] != was):
             problems.append(f"{cid} {field}: part {part} is not the reviewed value")
     if problems:
         raise SystemExit("not applied:\n  " + "\n  ".join(problems))
@@ -82,6 +95,8 @@ def apply(data: dict) -> dict:
         fields = stage_args(by_id[cid])["must_capture"]
         if part is None:
             fields[field] = new
+        elif part == WORD:
+            fields[field] = re.sub(_word(_was), new, fields[field])
         else:
             parts = _parts(fields[field])
             parts[part] = new
