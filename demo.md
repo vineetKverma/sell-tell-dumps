@@ -16,6 +16,9 @@ nothing here waits on it.
   (0018bf4); the four tracked files committed and pushed (604f849); the key
   script and its test untracked on dev; 472 passed, 1 xfailed.
 - Step 23: Jira comment posted on AIML-3346.
+- Step 24a: v1.6 made from v1.5 with the updated script (fingerprints
+  matched, 472 passed, 1 xfailed): 8 values, sha256 1e05cca8019b...; four
+  files in C:/tmp/golden_v1.6. Next: 24b.
 
 ## What is left, in order
 
