@@ -137,7 +137,7 @@ _EMPTY = ("", "not stated", "null", "none", "n/a", "unknown", "unspecified", "no
 # The rep as owner of a next step, however it is written.
 _REP = frozenset({"rep", "the rep", "me", "i", "we", "us", "myself", "sales rep"})
 _STOP = frozenset({"a", "an", "the", "to", "and", "on", "of", "for", "with", "in", "at", "if", "that",
-                   "this", "it", "them", "her", "him", "his", "their", "any", "some", "up"})
+                   "this", "it", "them", "her", "him", "his", "their", "any", "some", "up", "then"})
 
 
 def _items(value: str) -> list[str]:
@@ -151,6 +151,7 @@ _ONE_WORD = re.compile(r"\bback[\s-]+order")
 
 def _clean(text: str) -> str:
     a = _same_number(_DIMENSION.sub(r"\1x", _ONE_WORD.sub("backorder", norm(text))))
+    a = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", a)      # a full stop is not part of a word; "5.5" keeps its point
     return re.sub(r"[^\w$%./-]+", " ", a).strip()
 
 
@@ -168,15 +169,37 @@ def _words(text: str) -> set[str]:
     return {w for w in _clean(text).split() if w not in _STOP}
 
 
+def _stem(word: str) -> str:
+    """A light stem: "sending" -> "send", "putting" -> "put", "called" ->
+    "call", "needs" -> "need"; "business" kept."""
+    if word in _REP:
+        return "rep"
+    if len(word) > 4 and word.endswith("ing"):
+        word = word[:-3]
+    elif len(word) > 3 and word.endswith("ed"):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]
+    if len(word) > 2 and word[-1] == word[-2] and word[-1] not in "aeiouls":
+        word = word[:-1]
+    return word
+
+
+def _stems(text: str) -> set[str]:
+    return {_stem(w) for w in _words(text)}
+
+
 def _wording_agrees(expected: str, actual: str) -> bool:
     """A next step's action or an objection: the same words in another order
     or with filler dropped or added ("check garbage disposals" for "check on
     the garbage disposals", "buys from a set vendor" for "buys tools from a
     set vendor"); one side's words all in the other's, the shorter side two
-    words or more."""
+    words or more. The rep however written ("let me know" = "let rep know":
+    the owner rule has the model write "rep") and a verb in any form
+    ("sending" = "send", "putting" = "put") are the same word."""
     if _part_agrees(expected, actual):
         return True
-    e, a = _words(expected), _words(actual)
+    e, a = _stems(expected), _stems(actual)
     small, big = (e, a) if len(e) <= len(a) else (a, e)
     return len(small) >= 2 and small <= big
 

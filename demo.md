@@ -15,26 +15,38 @@ git branch --show-current          # feature/AIML-3346-field-values
 $dev = "extract-20261116-230453"; $last = "extract-20261124-010326"
 ```
 
-## Step 27c -- the values of U-09's misses and U-06's new ones (screen only)
+## Step 27d -- the U-09 scorer fix, then the runs re-scored (no model calls)
 
-Run extract-20261126-181651 is read: value accuracy P1 87.2 (the 3152 run
-80.0); disposition's one topic missed 3 of 3 is IS-002 "not discussed"
-(the borderline mention the 3152 run missed 1 of 3). U-09 is 78.8%, under
-the story's 80%, and field_causes leaves most of its 28 misses "needs
-reading"; U-06's 7 invented values are new with this prompt. This prints
-those rows' values, sorted by case. The screenshot is for reading, then
-deleted; nothing is saved.
+The values read in 27c: 11 of U-09's 28 misses were the same next step
+scored wrong -- the key's "let me know" against the model's "let rep know"
+(the owner rule has the model write "rep"), and a verb in another form
+("sending"/"send", "putting"/"put"). Fixed in `evals/agent_eval/score.py`
+with 12 new test cases; a full stop at the end of a word no longer counts
+either. The golden run and development's copy are re-scored.
 
 ```powershell
 $new = "extract-20261126-181651"
-$bad = "import json,sys; fs=set(sys.argv[2].split(',')); rows=[(s['id'],f['field'],'r'+str(k+1),f['outcome'],'| key:',str(f.get('expected')),'| model:',str(f.get('actual'))) for k,rep in enumerate(json.load(open(sys.argv[1],encoding='utf-8'))['cases']) for s in rep if s for f in s.get('fields') or [] if f['field'] in fs and f['outcome'] in ('TP','FN','FP') and not (f['outcome']=='TP' and f.get('value_ok'))]; [print(*r) for r in sorted(rows)]"
-uv run python -c $bad "evals/runs/$new/scores_golden.json" "U-09"
-uv run python -c $bad "evals/runs/$new/scores_golden.json" "U-06"
+function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/sell-n-tell"
+foreach ($f in "evals/agent_eval/score.py", "tests/test_agent_eval_score.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
+fp evals/agent_eval/score.py tests/test_agent_eval_score.py
+uv run pytest tests/ -q
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
+(Get-Content "evals/runs/$new/summary.json" -Raw | ConvertFrom-Json).sets.golden.value_accuracy
+uv run python C:/tmp/field_check.py $new "$dev-v16" | Select-String -Pattern "^== "
 ```
 
-Expected: 28 U-09 lines and 9 U-06 lines, `id field rN outcome | key: ...
-| model: ...` (`TP` = both have a value, scored wrong; `FN` missed; `FP`
-invented). Send the screenshots and wait.
+Expected:
+
+- `fp`: `7387c17806cb evals/agent_eval/score.py`, `d7476dc3fafc
+  tests/test_agent_eval_score.py`.
+- Tests: 492 passed, 1 xfailed.
+- Each re-score prints `re-scoring run 1/3` to `3/3` and no INVALID.
+- `field_check` prints one `==` line per field; U-09 about right 78, wrong
+  7 (was 67 / 18). The other fields as before or a row or two better (the
+  full stop).
+
+Send the screenshot and wait.
 
 ## Step 28 -- the pull request
 

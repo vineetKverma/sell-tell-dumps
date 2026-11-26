@@ -348,6 +348,8 @@ def test_value_agrees(expected, actual, ok):
     ("U-06", "buys from a set vendor", "Dana buys tools from a set vendour", False),  # a word not there
     ("U-06", "| buys from a set vendor", "| price", False),
     ("U-06", "| buys from a set vendor", "| sells to a set vendor", False),
+    ("U-06", "Acme | strict rules", "Acme | strict rules.", True),                 # a full stop
+    ("U-04", "quote created: $5.50", "quote created: $5", False),                 # a decimal point kept
     # U-09 "action | owner | date", several items
     ("U-09", "call credit | rep |", "call credit | rep |", True),
     ("U-09", "call credit | rep |", "call credit | me |", True),          # the rep, however written
@@ -362,6 +364,14 @@ def test_value_agrees(expected, actual, ok):
     ("U-09", "send quote | rep |; check sizes | Frank |", "check sizes | Frank |; send quote | rep |", True),
     ("U-09", "send quote | rep |; check sizes | Frank |", "send quote | rep |", False),   # a step missing
     ("U-09", "send quote | rep |", "send quote | rep |; check sizes | Frank |", True),   # an extra step
+    ("U-09", "ask the owner and let me know | Dana |", "ask the owner and let rep know | Dana |", True),  # me = rep
+    ("U-09", "ask the owner and then let me know | Dana |", "ask owner and let rep know | Dana |", True),
+    ("U-09", "sending the price list | rep |", "send price list | rep |", True),          # verb form
+    ("U-09", "putting together a quote | rep |", "put together a quote for parts | rep |", True),
+    ("U-09", "getting back to me on sizes | |", "get back regarding sizes | Dana |", False),   # "to me" dropped
+    ("U-09", "follow up | | next week", "try back | rep | next week", False),       # another verb
+    ("U-09", "send price list | rep |", "send price list. | rep |", True),          # a full stop
+    ("U-09", "check sizes | Dana |", "check sizes | me |", False),                  # the rep is not Dana
     # U-04 categories, several items
     ("U-04", "order placed", "order placed: PO received", True),
     ("U-04", "quote created: $3000", "quote created: 10 microwaves, $3,000", True),
