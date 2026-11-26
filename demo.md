@@ -1,6 +1,6 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-AIML-3152 is merged. AIML-3346 now gets its own branch from `development`.
+AIML-3152 is merged. AIML-3346 has its own branch from `development`.
 Jeremy's quote answer is still pending; it only affects AIML-3338, so
 nothing here waits on it.
 
@@ -15,25 +15,173 @@ nothing here waits on it.
 - Step 22: branch feature/AIML-3346-field-values from development
   (0018bf4); the four tracked files committed and pushed (604f849); the key
   script and its test untracked on dev; 472 passed, 1 xfailed.
+- Step 23: Jira comment posted on AIML-3346.
 
-## Step 23 -- the Jira update on AIML-3346 (a comment)
+## What is left, in order
 
-Paste this as a comment on AIML-3346:
+Each step ends with a screenshot; wait for the check before the next one.
 
-```text
-Analysis done: all 144 must-capture misses of the last extract() run have a cause (70 format or scorer, 39 model, 13 answer key, 22 business-rule questions answered from the field sheet and our labelling rules).
-Code pushed on feature/AIML-3346-field-values: each field's format in extract()'s prompt, and a part-by-part scorer; next: answer key v1.6, re-score, one golden run, then the PR.
+- Step 24: answer key v1.6 made from v1.5, uploaded, and put in place.
+- Step 25: the agent baseline re-scored on v1.6 and exported (no model
+  calls).
+- Step 26: development's extract() run and the last AIML-3152 run
+  re-scored on v1.6 with the new scorer; every value whose verdict changes
+  is listed and checked.
+- Step 27: one golden extract() run with the new prompt, compared with
+  development field by field; the cause of every miss left.
+- Step 28: the pull request (written once 27 is read).
+
+Every step runs on the branch, from this folder:
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git branch --show-current          # feature/AIML-3346-field-values
 ```
 
-Send a screenshot of the posted comment.
+## Step 24 -- answer key v1.6
 
-## After Step 23 (written one at a time, after each output)
+### 24a -- make it from v1.5
 
-- Step 24: key v1.6: run the script on golden_v1.5, check its output, upload
-  it to `gs://sellntell-eval-np/golden_v1.6/`.
-- Step 25: re-score from saved rows (no model calls), all on v1.6 with the
-  new scorer: development's extract run (extract-20261116-230453), the last
-  AIML-3152 run (extract-20261124-010326), and the five agent baseline runs
-  (then the baseline is exported again).
-- Step 26: one golden run of extract() with the new prompt, compared with
-  development's run, field by field.
+```powershell
+Select-String -Path evals/v1/golden_v1.evalset.json -Pattern '"eval_set_id": "[^"]*"' | Select-Object -First 1 | ForEach-Object { $_.Matches[0].Value }
+uv run python -m evals.dataset.fix_field_values evals/v1/golden_v1.evalset.json C:/tmp/golden_v1.6
+Copy-Item evals/v1/universal_fields.csv, evals/v1/vertical_fields.csv C:/tmp/golden_v1.6/
+Get-ChildItem C:/tmp/golden_v1.6 | Select-Object Name, Length
+```
+
+Expected:
+
+- The first line prints `"eval_set_id": "sellntell_golden_v1.5"`. If it
+  prints anything else, stop: fetch v1.5 first
+  (`gcloud storage cp "gs://sellntell-eval-np/golden_v1.5/*" evals/v1/`).
+- The script prints `written: ... (7 values: HS-007 U-01, HL-003 U-09,
+  HS-015 U-09, HL-010 U-07, HS-009 U-07, HL-015 U-04, MH-011 U-04)` and a
+  `sha256` line. If it prints `not applied:` instead, stop and send the
+  screenshot (it lists ids only).
+- `C:/tmp/golden_v1.6` holds four files: `golden_v1.evalset.json`,
+  `golden_v1.6.manifest.json`, `universal_fields.csv`,
+  `vertical_fields.csv` (the same layout as golden_v1.5 in the bucket).
+
+Send a screenshot and wait.
+
+### 24b -- upload it, then use it here
+
+```powershell
+gcloud storage cp "C:/tmp/golden_v1.6/*" gs://sellntell-eval-np/golden_v1.6/
+gcloud storage ls gs://sellntell-eval-np/golden_v1.6/
+Copy-Item C:/tmp/golden_v1.6/golden_v1.evalset.json, C:/tmp/golden_v1.6/golden_v1.6.manifest.json evals/v1/ -Force
+Select-String -Path evals/v1/golden_v1.evalset.json -Pattern '"eval_set_id": "[^"]*"' | Select-Object -First 1 | ForEach-Object { $_.Matches[0].Value }
+uv run pytest tests/ -q
+Remove-Item -Recurse C:/tmp/golden_v1.6
+```
+
+Expected:
+
+- The bucket lists the four files under `golden_v1.6/`.
+- The id is now `sellntell_golden_v1.6`.
+- Tests: 472 passed, 1 xfailed (the tests that read the key pass on v1.6
+  too).
+- The copy in C:/tmp is deleted: the key holds customer notes, and the
+  bucket and evals/v1 are its only places.
+
+Send a screenshot and wait.
+
+## Step 25 -- the agent baseline on v1.6 (no model calls)
+
+The committed baseline was made on v1.5; with v1.6 every agent run would
+end INVALID. Its five runs are re-scored from their saved rows and the
+baseline is exported again. The agent fills no must-capture fields and v1.6
+changes only field values, so every number should stay what it was (full
+85.1 / 92.0 / 7.8 / 83.6 / 77.3); only the key's checksum changes.
+
+```powershell
+uv run python -m evals.agent_eval.baseline show
+$runs = (Get-Content evals/baselines/golden_v1.json -Raw | ConvertFrom-Json).source_run -split ", " | ForEach-Object { ($_ -split "/")[0] }
+$runs
+foreach ($r in $runs) { uv run python -m evals.agent_eval.run full --rescore "evals/runs/$r" | Select-String -Pattern "VERDICT|scoring:" }
+uv run python -m evals.agent_eval.baseline export ($runs | ForEach-Object { "evals/runs/$_/rescore-full" }) --allow-noisy quick:disposition
+uv run python -m evals.agent_eval.baseline show
+git status --short
+```
+
+Expected:
+
+- `$runs` prints five run names.
+- Each re-score prints a `scoring:` line and a VERDICT line. `scoring: 0
+  summaries to judge` is normal (the verdicts are saved with the run); a
+  number above 0 means the judge model is called for those, which is fine
+  on this machine.
+- The export prints `written: ...golden_v1.json`.
+- The second `baseline show` prints the same numbers as the first.
+- `git status --short`: ` M evals/baselines/golden_v1.json` plus the three
+  `??` items. Don't commit yet (Step 28).
+
+Send a screenshot of both `baseline show` outputs and wait.
+
+## Step 26 -- the two extract() runs re-scored on v1.6 (no model calls)
+
+A re-score writes over the run's scores, so each run is copied first and
+the copy is re-scored; the original keeps its v1.5 scores for the
+comparison.
+
+```powershell
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/tools"
+foreach ($t in "verdict_changes.py", "field_check.py") { Invoke-WebRequest "$raw/$t" -OutFile "C:/tmp/$t" -UseBasicParsing; "$((Get-FileHash C:/tmp/$t).Hash.Substring(0,12)) $t" }
+$dev = "extract-20261116-230453"; $last = "extract-20261124-010326"
+foreach ($r in $dev, $last) { Copy-Item -Recurse "evals/runs/$r" "evals/runs/$r-v16"; uv run python -m evals.extract_eval.run --rescore "evals/runs/$r-v16" | Select-String -Pattern "re-scoring|INVALID|written" }
+uv run python C:/tmp/verdict_changes.py "evals/runs/$dev" "evals/runs/$dev-v16"
+uv run python C:/tmp/verdict_changes.py "evals/runs/$last" "evals/runs/$last-v16"
+uv run python C:/tmp/field_check.py "$last-v16" "$dev-v16"
+uv run python C:/tmp/field_check.py "$dev-v16"
+```
+
+Expected:
+
+- The hashes: `32B26EDC4C00 verdict_changes.py`, `1EA7B95C53C3
+  field_check.py`.
+- Each re-score prints `re-scoring run 1/3` to `3/3` and no INVALID.
+- `verdict_changes.py` lists, per field, the rows that changed verdict
+  (ids and counts only). The expected kinds: format and scorer misses turn
+  right (U-01, U-06, U-09; the seven corrected key values), and on the last
+  run the U-01 values that drop a stated "orders"/"approves" turn wrong
+  (HL-005, HL-009, HS-011, IS-001, MH-010, TR-013, MH-002).
+- `field_check.py` prints each field's right / missed / invented / wrong,
+  the last run next to development's, then development's alone.
+
+Send screenshots of all of it and wait. If a change is not one of the
+expected kinds, the next command is the same tool with `--values` (screen
+only, to read the values; never saved or sent anywhere).
+
+## Step 27 -- one golden extract() run with the new prompt (model calls)
+
+The same settings as AIML-3152's runs, on v1.6 with the new scorer:
+
+```powershell
+uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
+$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Where-Object { $_.Name -notlike "*-v16" } | Sort-Object Name | Select-Object -Last 1).Name
+$new
+Select-String -Path "evals/runs/$new/scorecard_golden.md" -Pattern "Disposition by|Cost:|^\| all|^\| event_type|^\| topic_status|^\| over_claimed|^\| disposition|^\| faithfulness|golden set differs|INVALID"
+(Get-Content "evals/runs/$new/summary.json" -Raw | ConvertFrom-Json).sets.golden.value_accuracy
+uv run python C:/tmp/field_check.py $new "$dev-v16"
+```
+
+Expected:
+
+- No INVALID, and no "golden set differs" (the baseline is on v1.6 after
+  Step 25).
+- Event type, topic status and disposition about where AIML-3152 left them
+  (disposition 28 of 28 by majority on its last run). A drop there means
+  the field rules disturbed something else; send the screenshot and stop.
+- `field_check.py` prints each field's counts on the new run, next to
+  development's.
+
+Send screenshots of all of it and wait. Then, for every field below 80%
+right (the story's bar), the misses left get their cause in writing with
+`field_causes.py` (ids and rule names only); `field_values.py` on screen
+only if a row can't be decided without its values.
+
+## Step 28 -- the pull request
+
+Written once Step 27 is read: the README's answer key section moves to
+golden_v1.6; the baseline file and README are committed with the branch;
+the title, description and dev commands come here.
