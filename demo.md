@@ -18,7 +18,9 @@ nothing here waits on it.
 - Step 23: Jira comment posted on AIML-3346.
 - Step 24a: v1.6 made from v1.5 with the updated script (fingerprints
   matched, 472 passed, 1 xfailed): 8 values, sha256 1e05cca8019b...; four
-  files in C:/tmp/golden_v1.6. Next: 24b.
+  files in C:/tmp/golden_v1.6.
+- Step 24b: no code outside extract() and the evals reads the fields or the
+  field scorer on `development` (the confirmation work does not). Next: 24c.
 
 ## What is left, in order
 
