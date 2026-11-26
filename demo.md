@@ -12,9 +12,49 @@ merged; then it moves onto `development` (Step 22 says how).
 - AIML-3346 analysis (Steps 11-15, 19): every one of the 144 field misses
   on extract-20261124-010326 has a cause; 19 U-01 values scored right drop a
   stated "orders"/"approves"; the bucket has golden_v1 to golden_v1.5.
-- AIML-3362 created (return the must-capture fields to the caller).
+- AIML-3362 created (return the must-capture fields to the caller); Suresh
+  told (Step 21).
 
-## Step 10 -- merge AIML-3152 (once the build check is back)
+## Step 10 -- bring development into AIML-3152, then merge
+
+The pull request is 3 commits behind `development` (Dharun's Cloud Build
+file, which fixes the build check). Sync on dev rather than with "Sync now",
+so the tests run on the merged code first.
+
+### 10a -- the sync
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git checkout feature/AIML-3152-extract-followup
+git status --short
+git fetch origin
+git log --oneline HEAD..origin/development
+git diff --stat HEAD...origin/development
+git merge origin/development -m "Merge development into feature/AIML-3152-extract-followup"
+uv run pytest tests/ -q
+git status --short
+```
+
+Expected:
+
+- `git status --short` (both times): only the two untracked items.
+- `git log`: the 3 commits from development.
+- The merge finishes with no conflict. If it reports a conflict, stop there
+  and send a screenshot (do not push).
+- Tests: 426 passed, 1 xfailed, unless development's commits add tests (then
+  more; nothing failed).
+
+Only if all of these match:
+
+```powershell
+git push
+git log --oneline -3
+```
+
+Send a screenshot of the output. On the pull request, wait for the build
+check on the new commit ("1+ build passed" green).
+
+### 10b -- the merge (once the build check is green)
 
 1. Resolve each of Suresh's comment threads on the pull request.
 2. Click Merge, choose "Squash", and use this commit message:
@@ -27,13 +67,7 @@ AIML-3152: evidence by sentence number, the business rules in extract() and the 
 
 Send a screenshot of the merged pull request.
 
-## Step 21 -- tell Suresh about AIML-3362 (Teams), if not sent yet
-
-```text
-Created AIML-3362 for it: a return_fields query parameter on POST /api/sessions, false by default; when true, the must-capture fields go back to the caller with the record. It needs extract() in the live flow (AIML-3116) first.
-```
-
-## Step 22 -- AIML-3346: the branch, six files, the tests
+## Step 22 -- AIML-3346: the branch, six files, the tests (after Step 10a)
 
 What changes (six files):
 
@@ -83,7 +117,8 @@ Expected:
   - `bceb4f272156 tests/test_agent_eval_score.py`
   - `79fb66939058 tests/test_extraction.py`
   - `7fc744892308 tests/test_dataset_fix_field_values.py`
-- Tests: 472 passed, 1 xfailed (426 before, plus 46 new). If the watchdog
+- Tests: Step 10a's count plus 46 new (472 passed, 1 xfailed if 10a gave
+  426). If the watchdog
   timing test fails once, run again.
 - The last `git status --short`: the five changed files (` M`), the new
   ones (`??`: fix_field_values.py and test_dataset_fix_field_values.py),
