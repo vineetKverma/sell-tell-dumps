@@ -47,6 +47,22 @@ git log --oneline -1
 git checkout -b feature/AIML-3346-field-values
 git branch --show-current
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+fp app/extraction/extract.py evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extraction.py
+```
+
+STOP here and check: this `fp` must print the versions our changes were
+made on:
+
+- `0658fa43a22c app/extraction/extract.py`
+- `c98de1ff9f72 evals/agent_eval/score.py`
+- `9d334aa61ab4 tests/test_agent_eval_score.py`
+- `3de321722b68 tests/test_extraction.py`
+
+If any differs, someone else changed that file on `development`:
+downloading would undo their change. Send a screenshot and don't run the
+rest. If all four match:
+
+```powershell
 $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/sell-n-tell"
 $files = "app/extraction/extract.py", "evals/agent_eval/score.py", "evals/dataset/fix_field_values.py", "tests/test_agent_eval_score.py", "tests/test_extraction.py", "tests/test_dataset_fix_field_values.py"
 foreach ($f in $files) { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
