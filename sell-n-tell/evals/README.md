@@ -116,7 +116,8 @@ rep spoke only to the front desk (the key says On-site visit). `extract()`
   the baseline is refused. Every limit is also at least one item's worth, so
   a single flipped item is never a regression on its own.
 - **The committed baseline** is five full runs of the AIML-3152 branch on key
-  v1.5, after the review fixes. Quick-mode disposition is left out of the
+  v1.5, after the review fixes, re-scored on key v1.6 (which changes only
+  must-capture field values, so every number held). Quick-mode disposition is left out of the
   quick verdict: 9 topics, so one topic moves it 11 points, and it ranged
   44.4-77.8 over the five runs. Full disposition is 83.6% (21 to 24 of 28
   topics; stdev 4.8), so its limit is 14.4 points: a run at 19 of 28 or
@@ -215,8 +216,23 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   says 99 and where it says a real code, what answering 99 every time would
   score, and how many kept codes rest on the same sentences as the topic's
   evidence (one sentence can state both). The golden set scores 28 topics
-  (key v1.5); three repeats at temperature 0 are near-identical, so read
+  (key v1.6); three repeats at temperature 0 are near-identical, so read
   disposition as about 28 results, not 84.
+- Field values are compared by what each field holds, not as one string
+  (`field_value_agrees` in `evals/agent_eval/score.py`). U-01 "name | role |
+  authority", U-06 "competitor | objection" and U-09 "action | owner | date"
+  are compared part by part: a part the key fills must be in the answer's
+  part (or anywhere in it when the answer has no parts); U-01's authority by
+  its word, and the key's "unknown" fails an answer that says orders,
+  approves or neither. U-04 and U-07 start with a category; when the key
+  has a detail after the colon, the category must be the same and the detail
+  in the answer. U-04 and U-09 hold every item the note states, "; " between
+  them: each key item must be matched, an extra item is not held against the
+  answer. A next step's action and an objection agree when one side's words
+  are all in the other's (filler words dropped, verbs by their stem, the rep
+  however written: "let me know" = "let rep know"); the owner is "rep" when
+  the rep does it. "Back order" is "backorder", and a full stop is not part of
+  a word.
 - A run saves each settled record, not the model's raw reply; next to it,
   `rejected` keeps the sentence numbers and code the model gave for each
   check that failed, so a miss can be traced. `--rescore`
@@ -250,10 +266,10 @@ point `SELLNTELL_EVAL_DATA` at it:
 
 ```powershell
 New-Item -ItemType Directory -Force evals/v1 | Out-Null   # gcloud needs the folder to exist
-gcloud storage cp "gs://sellntell-eval-np/golden_v1.5/*" evals/v1/
+gcloud storage cp "gs://sellntell-eval-np/golden_v1.6/*" evals/v1/
 ```
 
-`golden_v1.5` is the answer key the committed baseline was made on; with any
+`golden_v1.6` is the answer key the committed baseline is scored on; with any
 other version a run ends INVALID ("the golden set differs from the one the
 baseline was made on").
 
