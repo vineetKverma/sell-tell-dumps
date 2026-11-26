@@ -1,9 +1,8 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
 AIML-3152 is approved; it merges once the build check is back (Step 10).
-AIML-3346 starts now on its own branch, made from the AIML-3152 branch (the
-same code that merges). Nothing is committed on it until AIML-3152 has
-merged; then it moves onto `development` (Step 22 says how).
+AIML-3346's branch is made from `development` once AIML-3152 has merged
+(Step 22).
 
 ## Done
 
@@ -67,7 +66,7 @@ AIML-3152: evidence by sentence number, the business rules in extract() and the 
 
 Send a screenshot of the merged pull request.
 
-## Step 22 -- AIML-3346: the branch, six files, the tests (after Step 10a)
+## Step 22 -- AIML-3346: the branch, six files, the tests (after Step 10b)
 
 What changes (six files):
 
@@ -91,8 +90,11 @@ What changes (six files):
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
 git status --short
-git branch --show-current
+git checkout development
+git pull
+git log --oneline -1
 git checkout -b feature/AIML-3346-field-values
+git branch --show-current
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
 $raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/sell-n-tell"
 $files = "app/extraction/extract.py", "evals/agent_eval/score.py", "evals/dataset/fix_field_values.py", "tests/test_agent_eval_score.py", "tests/test_extraction.py", "tests/test_dataset_fix_field_values.py"
@@ -104,9 +106,10 @@ git status --short
 
 Check before running the rest:
 
-- The first `git status --short` shows only the two untracked items it
-  showed before. `git branch --show-current` prints
-  `feature/AIML-3152-extract-followup`.
+- The first `git status --short` shows only the two untracked items.
+- `git log --oneline -1` shows the AIML-3152 squash commit ("AIML-3152:
+  evidence by sentence number, ...") on `development`.
+- `git branch --show-current` prints `feature/AIML-3346-field-values`.
 
 Expected:
 
@@ -124,8 +127,7 @@ Expected:
   ones (`??`: fix_field_values.py and test_dataset_fix_field_values.py),
   plus the two untracked items.
 
-Don't commit. After AIML-3152 merges, the branch is made again from
-`development` with these files carried over (a later step).
+Don't commit yet: the commit and push come once the runs are done.
 
 Send a screenshot of the output and wait.
 
