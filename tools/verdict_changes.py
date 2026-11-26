@@ -61,7 +61,7 @@ def rows(reps) -> dict[tuple[int, str, str], dict]:
 
 def _safe(text: str, names: tuple[str, ...]) -> str:
     rest = text
-    for n in names:
+    for n in sorted(names, key=len, reverse=True):     # the longer name first: "<run>-v16" holds "<run>"
         rest = rest.replace(n, " ")
     for w in sorted(WORDS, key=len, reverse=True):
         rest = rest.replace(w, " ")
