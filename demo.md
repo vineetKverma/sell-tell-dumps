@@ -2,8 +2,10 @@
 
 Every commit so far is pushed and `development` has not moved. The review
 fixes ran on dev: run extract-20261127-163227, development re-scored on the
-same key and scorer. U-06 is under 80%, with its causes below (the story's
-third criterion allows that). Left: Step 33.
+same key and scorer. The second review round changed the scorer and tests
+only (no prompt change, so no new run): Step 32c takes them and re-scores
+both runs; the PR numbers are then checked against it. Left: Step 32c,
+Step 33.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -56,6 +58,30 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
+## Step 32c -- take the round-2 scorer and tests, re-score both runs
+
+```powershell
+$new = "extract-20261127-163227"
+git status --short
+fp evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py
+foreach ($f in "evals/agent_eval/score.py", "tests/test_extraction.py", "tests/test_agent_eval_score.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
+fp app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
+uv run pytest tests -q | Select-Object -Last 1
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
+uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
+uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
+```
+
+Expected: `git status` shows the five modified files from Step 31 and the
+untracked dataset scripts. Before the download: `728b2cb440fe` score.py,
+`1304bc063ed9` test_extraction.py, `b20cee96a547` test_agent_eval_score.py.
+After: `516412611008` extract.py (unchanged), `71baa4a5cb37` score.py,
+`85394da11d94` test_extraction.py, `6dc4a2200853` test_agent_eval_score.py,
+`4d0e9f1e8980` README.md. Tests: 521 passed. Both re-scores written;
+`compare` and `field_check` numbers only. Send the screenshots; the PR's
+tables are checked against them before Step 33.
+
 ## Step 33 -- commit, pull request, Jira
 
 ```powershell
@@ -88,16 +114,22 @@ What changed
   objection", U-09 "action | owner | date" with the owner "rep" when the rep
   does it; U-04 and U-07 start with their category; several outcomes or next
   steps are all recorded, "; " between them; a bare "follow up" is not a next
-  step; a quote the customer only asks for is not "quote created"; U-04 is
-  null when nothing was ordered (postprocess drops "none"). No example in
-  the prompt is a golden key value or a golden note's wording (beyond
-  everyday words such as "I will").
+  step; a quote the customer only asks for is not "quote created"; the U-04
+  rule says null when nothing was ordered or quoted. The U-04 field
+  description the model also sees (from the field sheet) still ends "or
+  none"; postprocess turns "none" into null (tested), so the record is null
+  either way. No example in the prompt, the scorer or the tests this PR
+  touches (`test_agent_eval_score.py`, `test_extraction.py`) is a golden
+  key value or a golden note's wording, beyond everyday words ("I will",
+  "a quote for the") and the catalog's own labels.
 - Scorer (`field_value_agrees`): the parts compared one by one; U-01's
   authority by its word (an added one not held against it; the role not
-  read as one), "GM" = "general manager"; U-04/U-07 category, then detail;
-  every item of the key matched in U-04/U-09; a next step's action and an
-  objection: every key word in the answer, or a shorter answer of two words
-  or more, all the key's; filler dropped, regular word forms the same,
+  read as one, and the key's name taken out only as a whole word), "GM" or
+  "the GM" = "general manager"; U-04/U-07 category, then detail; every item
+  of the key matched in U-04/U-09; a next step's action and an objection:
+  every key word in the answer, or a shorter answer of two words or more,
+  all the key's; filler dropped, a light stem for regular forms (-s, -es,
+  -ies, -ing, -ed, a final e: "speeds" = "speed", "using" = "use"),
   "me"/"we" = "rep"; a negation on one side only fails; "back order" =
   "backorder"; a full stop is not part of a word.
 - Answer key v1.6 (bucket `golden_v1.6`, with a manifest listing each edit):
@@ -135,9 +167,11 @@ scored, over the 3 repeats.
 | value accuracy P1 | 90.3 | 86.2 |
 | cost per 1,000 notes | $4.13 | $3.60 |
 
-Faithfulness is 2.2 lower and cost 15% higher (input tokens 2,836 -> 3,547:
-the field rules and their examples). Topic status (-0.8) and over-claimed
-(one topic in 102) are within the runs' spread.
+Three drops against development: U-06 is 0.8 lower than development (71.4
+against 72.2; causes below), faithfulness 2.2 lower, and cost 15% higher
+(input tokens 2,836 -> 3,547: the field rules and their examples). Topic
+status (-0.8) and over-claimed (one topic in 102) are within the runs'
+spread.
 
 Acceptance criteria
 
@@ -147,10 +181,11 @@ Acceptance criteria
    `test_agent_eval_score.py` for the scorer); key corrections are in v1.6
    with a manifest; the agent baseline is re-scored on it.
 3. The golden run above reports per-field value accuracy against
-   `development`. U-06 is under 80%; its causes are below. Key fixes not
-   made are listed below for AIML-3338.
+   `development`. U-06 is under 80% and slightly below development; its
+   causes are below. Key fixes not made are listed below for AIML-3338.
 
-U-06 under 80% (10 of 14; 4 wrong, 4 missed, 2 invented), by case:
+U-06 under 80% and 0.8 below development (10 of 14; 4 wrong, 4 missed, 2
+invented), by case:
 
 - IS-014, 3 wrong: the key misspells a word of the objection; the model
   spells it right. With the key spelled right, U-06 is 13/14. Key fix for
@@ -184,8 +219,11 @@ Notes and known limits
   TR-001's date is relative.
 - U-01: on 7 notes the key gives an authority the model does not; not read
   value by value here.
-- The word comparison is light: a verb with another root ("check back" for
-  "follow up") or an irregular form ("sent" for "send") still fails.
+- The word comparison is a light stem, not a full one: a verb with another
+  root ("check back" for "follow up"), an irregular form ("sent" for
+  "send"), and an "-ed" after "ee" ("agreed" for "agree", which cannot be
+  told from "need") still fail; other regular forms outside the tested ones
+  may too.
 - U-04: the record cannot tell "nothing ordered" from "not stated" (null
   for both, as the key scores them); whether the CRM needs the difference
   is a product question.
@@ -194,10 +232,12 @@ Notes and known limits
   were read: most are the judge's (claims the note states); the rest are
   small summary overreaches, none about these fields. They go with the
   flagged summaries in AIML-3338.
-- An older test fixture (test_extraction.py) still quotes a note; a cleanup
-  for later.
+- Golden wording was checked in the prompt, the scorer and the two test
+  files this PR touches (every quoted string against every note and v1.6
+  key value, plus 4-word runs); test files this PR does not touch were not
+  checked.
 
 **Jira (AIML-3346), two lines**
 
-Done: review fixes (golden examples out of the prompt and tests, scorer gaps closed, U-04 null); golden run against development: U-01/04/07/09 over 80%, U-06 71.4% with causes written (key spelling for AIML-3338); PR raised.
+Done: review fixes (golden values and note wording out of the prompt, scorer and both test files; scorer negation, word-form and authority gaps closed); golden run against development: U-01/04/07/09 over 80%, U-06 71.4% (development 72.2%) with causes written (key spelling for AIML-3338); PR raised.
 Next: review.

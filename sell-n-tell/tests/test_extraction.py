@@ -24,16 +24,16 @@ CATALOG = [Field("U-01", "Contact identity", "Name and role.", 1),
            Field("U-04", "Commercial outcome", "Order or quote.", 1),
            Field("MH-01", "Turns per month", "Units turning.", 1),
            Field("HS-01", "Department and role", "Which department.", 1)]
-NOTE = "Shared mini fridge pricing with Frank. He wants a quote for 6 units."     # sentences [1] and [2]
+NOTE = "Went over mini fridge prices with Lee. He wants a quote for 6 units."     # sentences [1] and [2]
 PLANNED = ["2026 Q2 Compact Appliances Hospitality", "MF Pools 26"]
 
 
 def raw(**over):
-    base = {"event_type": "Meeting", "executive_summary": "Shared fridge pricing with Frank.",
+    base = {"event_type": "Meeting", "executive_summary": "Went over fridge prices with Lee.",
             "topics": [{"topic": PLANNED[0], "status": "discussed",
                         "evidence_lines": [1], "summary": "Pricing shared."},
                        {"topic": PLANNED[1], "status": "not_discussed", "evidence_lines": [], "summary": ""}],
-            "must_capture": {"U_01": "Frank", "U_04": "not stated", "HS_01": None}}
+            "must_capture": {"U_01": "Lee", "U_04": "not stated", "HS_01": None}}
     base.update(over)
     return base
 
@@ -73,12 +73,12 @@ def test_schema_fixes_the_shape_and_every_field_is_optional():
 
 # --- evidence by sentence number ------------------------------------------------
 
-BULLETS = "- Met Frank\n\n- Shared mini fridge pricing. He wants 6 units!  Any discount?\r\n- Will call back"
+BULLETS = "- Met Lee\n\n- Went over mini fridge prices. He wants 6 units!  Any discount?\r\n- Will call back"
 
 
 def test_the_dictation_is_split_into_lines_and_sentences():
-    assert sentences(NOTE) == ["Shared mini fridge pricing with Frank.", "He wants a quote for 6 units."]
-    assert sentences(BULLETS) == ["- Met Frank", "- Shared mini fridge pricing.", "He wants 6 units!",
+    assert sentences(NOTE) == ["Went over mini fridge prices with Lee.", "He wants a quote for 6 units."]
+    assert sentences(BULLETS) == ["- Met Lee", "- Went over mini fridge prices.", "He wants 6 units!",
                                   "Any discount?", "- Will call back"]
     assert sentences("3.5 tons, approx. 40 units") == ["3.5 tons, approx. 40 units"]     # neither an abbreviation nor a decimal splits
     assert sentences("Met Mr. Lee at 3 p.m. Wants e.g. Carrier. Dr. Ames vs. Mrs. Ruiz, i.e. Ms. Ko.") == [
@@ -107,11 +107,11 @@ def test_the_prompt_numbers_the_same_sentences_the_record_is_built_from():
 
 
 @pytest.mark.parametrize("lines,ids,text", [
-    ([1], [1], "- Met Frank"),
-    ([2, 3], [2, 3], "- Shared mini fridge pricing. He wants 6 units!"),        # neighbours: a space
-    ([5, 1, 3], [1, 3, 5], "- Met Frank ... He wants 6 units! ... - Will call back"),   # in the note's order, gaps marked
+    ([1], [1], "- Met Lee"),
+    ([2, 3], [2, 3], "- Went over mini fridge prices. He wants 6 units!"),        # neighbours: a space
+    ([5, 1, 3], [1, 3, 5], "- Met Lee ... He wants 6 units! ... - Will call back"),   # in the note's order, gaps marked
     ([3, 3, 3], [3], "He wants 6 units!"),                                       # each sentence once
-    ([0, 6, -1, 99, 2], [2], "- Shared mini fridge pricing."),                   # not a sentence of the note: ignored
+    ([0, 6, -1, 99, 2], [2], "- Went over mini fridge prices."),                   # not a sentence of the note: ignored
     ([True, "2", 2.0, None], [], ""),                                            # only whole numbers count
     ([], [], ""), (None, [], ""), ("12", [], ""),
 ])
@@ -136,14 +136,14 @@ def test_the_model_cannot_put_its_own_words_in_the_evidence():
                          "outcome_lines": [1], "disposition_code": "2"}])
     t = postprocess(typed, NOTE, PLANNED, [1, 2, 99]).record["topics"][0]
     assert t["evidence"] == "He wants a quote for 6 units." and t["evidence_lines"] == [2]
-    assert t["outcome_evidence"] == "Shared mini fridge pricing with Frank." and t["outcome_lines"] == [1]
+    assert t["outcome_evidence"] == "Went over mini fridge prices with Lee." and t["outcome_lines"] == [1]
     model = record_model(fields_for(CATALOG, "HS"), PLANNED, [1, 2, 99])
     names = list(model.model_fields["topics"].annotation.__args__[0].model_fields)
     assert "evidence" not in names and "outcome_evidence" not in names           # the schema has no text field for it
     with pytest.raises(Exception):                                               # and takes numbers only
         model.model_validate({"event_type": "Meeting", "executive_summary": "s", "must_capture": {},
                               "topics": [{"topic": PLANNED[0], "status": "discussed",
-                                          "evidence_lines": ["mini fridge pricing"]}]})
+                                          "evidence_lines": ["mini fridge prices"]}]})
 
 
 # --- settling the record --------------------------------------------------------
@@ -153,7 +153,7 @@ def test_a_discussed_topic_keeps_its_status_only_with_real_evidence():
     assert [t["status"] for t in r.record["topics"]] == [DISCUSSED, NOT_DISCUSSED]
     assert r.unconfirmed == []
 
-    assert r.record["topics"][0]["evidence"] == "Shared mini fridge pricing with Frank."   # the rep's sentence, copied
+    assert r.record["topics"][0]["evidence"] == "Went over mini fridge prices with Lee."   # the rep's sentence, copied
     assert r.record["topics"][0]["evidence_lines"] == [1]
     assert r.record["topics"][1]["evidence"] == "" and r.record["topics"][1]["evidence_lines"] == []
 
@@ -198,8 +198,8 @@ def test_labels_match_ignoring_case_and_duplicates_do_not_add_rows():
 
 
 def test_a_count_with_no_number_is_dropped():
-    r = postprocess(raw(must_capture={"U_10": "turns", "U_01": "Frank"}), NOTE, PLANNED)
-    assert r.record["must_capture"]["U-10"] is None and r.record["must_capture"]["U-01"] == "Frank"
+    r = postprocess(raw(must_capture={"U_10": "turns", "U_01": "Lee"}), NOTE, PLANNED)
+    assert r.record["must_capture"]["U-10"] is None and r.record["must_capture"]["U-01"] == "Lee"
     r = postprocess(raw(must_capture={"U_10": "2-4/month stackables"}), NOTE, PLANNED)
     assert r.record["must_capture"]["U-10"] == "2-4/month stackables"
     for spelled in ("twelve units", "a dozen keys", "Two hundred beds"):       # a number in words counts
@@ -221,7 +221,10 @@ def test_a_bad_setup_is_an_error_result_not_a_crash():
 
 def test_not_stated_values_become_null_and_ids_get_their_dashes_back():
     fields = postprocess(raw(), NOTE, PLANNED).record["must_capture"]
-    assert fields == {"U-01": "Frank", "U-04": None, "HS-01": None}
+    assert fields == {"U-01": "Lee", "U-04": None, "HS-01": None}
+    # the field sheet's U-04 description ends "or none"; the record holds null
+    for nothing in ("none", "None", " NONE "):
+        assert postprocess(raw(must_capture={"U_04": nothing}), NOTE, PLANNED).record["must_capture"]["U-04"] is None
 
 
 # --- the call -----------------------------------------------------------------
@@ -315,7 +318,7 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert f"label: {PLANNED[0]}\n   about: Compact fridges and countertop microwaves." in p
     assert f"label: {PLANNED[1]}\n   about: (no description; judge by the label)" in p
     assert "never the description" in p
-    assert "[1] Shared mini fridge pricing with Frank. [2] He wants a quote for 6 units.\n>>>" in p
+    assert "[1] Went over mini fridge prices with Lee. [2] He wants a quote for 6 units.\n>>>" in p
     assert "Start the value with\n  the category" in p and "U-07: backorder, mispick" in p      # U-04 / U-07 categories
     assert "Account vertical: HS" in p
 
@@ -329,7 +332,7 @@ def test_only_a_confirmed_discussed_topic_scores_as_discussed():
                       NOTE, PLANNED).record
     args = to_scorer_args(rec)
     assert [t["discussed"] for t in args["topics"]] == [False, False]    # unconfirmed is not discussed
-    assert args["must_capture"]["U-01"] == "Frank" and to_scorer_args(None) is None
+    assert args["must_capture"]["U-01"] == "Lee" and to_scorer_args(None) is None
 
 
 def test_the_labelling_models_are_refused():
@@ -386,7 +389,7 @@ def test_two_titles_that_differ_only_in_case_keep_their_own_status():
 
 # --- evidence, prompt markers, note length, counts --------------------------------
 
-POOLS_NOTE = "Shared mini fridge pricing with Frank. He wants a quote for 6 units. Nothing on pools."
+POOLS_NOTE = "Went over mini fridge prices with Lee. He wants a quote for 6 units. Nothing on pools."
 
 
 def test_one_word_is_not_evidence():
@@ -408,7 +411,7 @@ def test_one_word_is_not_evidence():
 
 def test_a_note_with_no_sentence_end_is_one_unit_so_citing_it_cites_the_whole_note():
     # The limit, pinned: evidence can be no finer than a sentence.
-    note = "shared mini fridge pricing with Frank and nothing on pools"
+    note = "went over mini fridge prices with Lee and nothing on pools"
     both = raw(topics=[{"topic": PLANNED[0], "status": "discussed", "evidence_lines": [1], "summary": "s"},
                        {"topic": PLANNED[1], "status": "discussed", "evidence_lines": [1], "summary": "s"}])
     assert [t["evidence"] for t in postprocess(both, note, PLANNED).record["topics"]] == [note, note]
@@ -481,7 +484,7 @@ def test_a_count_with_no_number_in_it_is_dropped_even_one_off(vague):
 CODES = {1: "Create Opportunity", 2: "Order Placed", 8: "Pricing concerns", 99: "Outcome not covered"}
 # A clear buying intent, the registry's own cue for code 1. (A quote for the topic's
 # products is code 1 too, by the business's answers; the prompt states it, the cues don't.)
-CODE_NOTE = "Shared mini fridge pricing with Frank. He wants to buy 6 units."
+CODE_NOTE = "Went over mini fridge prices with Lee. He wants to buy 6 units."
 BUYS = [2]                          # the sentence that states it
 
 
@@ -507,7 +510,7 @@ def test_the_code_check_reads_the_words_not_their_meaning():
     # The limit, pinned: the check proves the outcome sentences are the rep's, not
     # that they state that outcome for that topic. Whether the code is right
     # stays the model's call; the eval measures it as disposition.
-    note = ("Shared mini fridge pricing with Frank. He did not place an order. "
+    note = ("Went over mini fridge prices with Lee. He did not place an order. "
             "For pool heaters they placed an order for 12 heaters.")
     for lines in ([2],                                         # the rep said the opposite
                   [3],                                         # another topic's outcome
@@ -635,16 +638,16 @@ def test_the_prompt_limits_code_1_to_a_quote_for_that_topic():
 def test_sentence_numbers_never_reach_the_record():
     # The summaries are the model's prose: every bracketed number goes, glued to a word
     # ("shared[1]", the usual citation shape) or out of range ("[7]" in a 2-sentence note).
-    leaked = raw(executive_summary="Met Frank [1]. Pricing shared[1]. Quote asked [7]; order pending[2, 9].",
+    leaked = raw(executive_summary="Met Lee [1]. Pricing shared[1]. Quote asked [7]; order pending[2, 9].",
                  topics=[{"topic": PLANNED[0], "status": "discussed", "evidence_lines": [1],
                           "summary": "Pricing shared [1]; quote asked[1-2]."},
                          {"topic": PLANNED[1], "status": "not_discussed", "evidence_lines": [], "summary": ""}],
-                 must_capture={"U_01": "Frank [1]", "U_04": "[2]", "U_10": "[2]", "HS_01": "Rooms [pending]"})
+                 must_capture={"U_01": "Lee [1]", "U_04": "[2]", "U_10": "[2]", "HS_01": "Rooms [pending]"})
     rec = postprocess(leaked, NOTE, PLANNED).record
-    assert rec["executive_summary"] == "Met Frank. Pricing shared. Quote asked; order pending."
+    assert rec["executive_summary"] == "Met Lee. Pricing shared. Quote asked; order pending."
     assert rec["topics"][0]["summary"] == "Pricing shared; quote asked."
     # a value that was only a number is empty, so null; a count left with no number is dropped
-    assert rec["must_capture"] == {"U-01": "Frank", "U-04": None, "U-10": None, "HS-01": "Rooms [pending]"}
+    assert rec["must_capture"] == {"U-01": "Lee", "U-04": None, "U-10": None, "HS-01": "Rooms [pending]"}
 
 
 def test_a_bracketed_number_in_a_field_that_is_not_a_sentence_stays():
@@ -667,15 +670,15 @@ def test_in_a_long_note_a_bracket_within_the_sentence_count_is_lost():
 
 def test_one_word_in_each_of_two_sentences_far_apart_is_not_evidence():
     from app.extraction.extract import grounded
-    units = ["Frank.", "Called back today.", "Pools.", "Interested."]
-    assert grounded([1, 3], units) is False           # "Frank. ... Pools."
+    units = ["Lee.", "Called back today.", "Pools.", "Interested."]
+    assert grounded([1, 3], units) is False           # "Lee. ... Pools."
     assert grounded([3, 4], units) is True            # "Pools. Interested.": neighbours, terse notes need it
     assert grounded([1, 2], units) is True and grounded([2], units) is True
     assert grounded([], units) is False
 
 
 def test_a_topic_and_a_code_on_sentences_far_apart_are_not_kept():
-    note = "Frank. Called back today. Pools. Interested."
+    note = "Lee. Called back today. Pools. Interested."
     far = raw(topics=[{"topic": PLANNED[0], "status": "discussed", "evidence_lines": [1, 3], "summary": "s"},
                       {"topic": PLANNED[1], "status": "discussed", "evidence_lines": [3, 4], "summary": "s",
                        "disposition_code": "1", "outcome_lines": [1, 4]}])

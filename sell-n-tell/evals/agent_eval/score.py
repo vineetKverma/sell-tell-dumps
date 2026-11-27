@@ -130,7 +130,7 @@ _SEVERAL = frozenset({"U-04", "U-09"})
 # objection", U-09 "action | owner | date". Compared part by part, so a part
 # the key has cannot be dropped and a part cannot be matched against another.
 _PARTS = {"U-01": 3, "U-06": 2, "U-09": 3}
-# Categories with a detail after a colon ("order placed: $400").
+# Categories with a detail after a colon ("order placed: $450").
 _CATEGORIES = frozenset({"U-04", "U-07"})
 # A part left empty, however it is written.
 _EMPTY = ("", "not stated", "null", "none", "n/a", "unknown", "unspecified", "not specified")
@@ -170,23 +170,30 @@ def _words(text: str) -> set[str]:
 
 
 def _stem(word: str) -> str:
-    """A light stem for the regular forms of a word: "sending" -> "send",
-    "putting" -> "put", "called" -> "call", "needs"/"need", "making"/"make",
-    "scheduling"/"schedule", "boxes"/"box", "statuses"/"status"; "business"
-    kept. An irregular form ("sent", "bought") is another word."""
+    """A light stem for the regular forms of a word: the plural or "-s"
+    first, then "-ing" / "-ed" (not the "eed" of "need", "speed"), a doubled
+    last consonant, a final "e": "sending" -> "send", "putting" -> "put",
+    "needs"/"need"/"needed", "speeds"/"speed", "proceeds"/"proceed",
+    "making"/"make", "using"/"use"/"used", "boxes"/"box",
+    "statuses"/"status", "pricing"/"price", "replies"/"reply"; "business"
+    kept. An irregular form ("sent", "bought") is another word, and so is a
+    word whose "-ed" follows "ee" ("agreed" is not "agree": it cannot be told
+    from "need")."""
     if word in _REP:
         return "rep"
-    if len(word) > 4 and word.endswith("ing"):
-        word = word[:-3]
-    elif len(word) > 4 and word.endswith("ed"):
-        word = word[:-2]
+    if len(word) > 4 and word.endswith(("ies", "ied")):     # "replies", "replied" -> "reply"
+        word = word[:-3] + "y"
     elif len(word) > 4 and word.endswith("es") and (word[-3] in "sxz" or word[-4:-2] in ("ch", "sh")):
         word = word[:-2]
     elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         word = word[:-1]
+    if len(word) > 4 and word.endswith("ing"):
+        word = word[:-3]
+    elif len(word) > 3 and word.endswith("ed") and not word.endswith("eed"):
+        word = word[:-2]
     if len(word) > 2 and word[-1] == word[-2] and word[-1] not in "aeiouls":
         word = word[:-1]
-    if len(word) > 3 and word.endswith("e"):
+    if len(word) > 2 and word.endswith("e") and not word.endswith("ee"):
         word = word[:-1]
     return word
 
@@ -232,13 +239,21 @@ def _authority(text: str) -> frozenset[str]:
     return frozenset(k for k, forms in _AUTHORITY_WORDS.items() if forms & ws)
 
 
-# A role written two ways.
-_SAME_ROLE = {"gm": "general manager"}
+# A role written two ways ("GM", "the GM's" = "general manager").
+_SAME_ROLE = ((re.compile(r"\bgm\b"), "general manager"),)
 
 
 def _role(part: str) -> str:
     p = _clean(part)
-    return _SAME_ROLE.get(p, p)
+    for short, full in _SAME_ROLE:
+        p = short.sub(full, p)
+    return p
+
+
+def _drop_words(text: str, words: str) -> str:
+    """``text`` without ``words`` where they stand as whole words ("Al" leaves
+    "approval" as it is)."""
+    return re.sub(r"(?<!\w)" + re.escape(words) + r"(?!\w)", " ", text)
 
 
 def _owner(part: str) -> str:
@@ -274,7 +289,7 @@ def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
                 theirs = _clean(actual)
                 for p in want[:2]:
                     if not _empty(p):
-                        theirs = theirs.replace(_clean(p), " ")
+                        theirs = _drop_words(theirs, _clean(p))
             key, said = _authority(part), _authority(theirs)
             # the key's authority must be said (an added one is not held
             # against it); "unknown" in the key means none may be said

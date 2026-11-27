@@ -30,12 +30,12 @@ PRIO = {"U-01": 1, "U-02": 1, "U-04": 2, "MH-01": 3}
 
 def make_case(**kw) -> Case:
     base = dict(
-        id="MH-001", vertical="MH", note="Met Bill. Quoted $3000 on ranges.",
+        id="MH-001", vertical="MH", note="Met Kim. Quoted $2500 on ranges.",
         planned_topics=["Ranges", "Q3 Paint, Primer"],
         event_type="Meeting",
         topics=[{"topic": "Ranges", "discussed": True, "disposition_code": 1},
                 {"topic": "Q3 Paint, Primer", "discussed": False, "disposition_code": None}],
-        fields={"U-01": "Bill | | unknown", "U-02": None, "U-04": "quote created: $3000",
+        fields={"U-01": "Kim | | unknown", "U-02": None, "U-04": "quote created: $2500",
                 "MH-01": None, "U-03": "Ranges: 1"},
         contested=frozenset(),
     )
@@ -292,8 +292,8 @@ def test_contact_outcome_accepts_target_or_alternate_against_spoke_with_contact(
 
 @pytest.mark.parametrize("expected,actual,ok", [
     ("12 units", "12 units a month", True),
-    ("Quote created: $3000", "quote created $3000", True),
-    ("Bill", "Bob", False),
+    ("Quote created: $2500", "quote created $2500", True),
+    ("Kim", "Pat", False),
     ("a", "ab", False),  # too short to count as containment
     ("4 by 4 ft", "4x4 ft", True),  # approved: dimensions stored like 4x4
     ("36 X 48 in", "36x48 in", True),
@@ -325,6 +325,9 @@ def test_value_agrees(expected, actual, ok):
     ("U-01", "Alex | GM | unknown", "Alex, GM", True),                 # not in parts: each part anywhere
     ("U-01", "Alex | GM | unknown", "Alex | general manager | unknown", True),    # GM written out
     ("U-01", "Alex | GM | unknown", "Alex | buyer | unknown", False),             # a two-letter role is still compared
+    ("U-01", "Alex | GM | unknown", "Alex | the GM | unknown", True),
+    ("U-01", "Al | | approves", "Al sent it for approval", True),          # a short name is taken out as a word
+    ("U-01", "Al | | unknown", "Al sent it for approval", False),
     ("U-01", "Alex | buyer | orders", "Alex | buyer | orders and approves", True),   # an added authority
     ("U-01", "Alex | buyer | approves", "Alex | buyer | orders", False),
     ("U-01", "Alex | order desk clerk | unknown", "Alex order desk clerk", True),   # a role is not an authority
@@ -390,6 +393,12 @@ def test_value_agrees(expected, actual, ok):
     ("U-09", "send boxes | rep |", "send box | rep |", True),
     ("U-09", "check order status | rep |", "check order statuses | rep |", True),
     ("U-09", "send boxes | rep |", "send bags | rep |", False),
+    ("U-06", "| delivery speed", "| delivery speeds", True),                    # "eed" is not "-ed"
+    ("U-09", "proceed with order | rep |", "proceeds with order | rep |", True),
+    ("U-09", "use new form | rep |", "using new form | rep |", True),
+    ("U-09", "use new form | rep |", "used new form | rep |", True),
+    ("U-09", "reply to Kim | rep |", "replied to Kim | rep |", True),
+    ("U-09", "need samples | rep |", "seed samples | rep |", False),
     ("U-09", "send price list | rep |", "send price list. | rep |", True),          # a full stop
     ("U-09", "check sizes | Dana |", "check sizes | me |", False),                  # the rep is not Dana
     # U-04 categories, several items
@@ -547,8 +556,8 @@ def _judge_replying(text_or_exc):
 
 def test_judge_reads_a_verdict_and_never_guesses_on_a_bad_reply():
     staged = perfect(make_case())
-    ok = _judge_replying('{"faithful": false, "unsupported": ["due to time constraints"]}')
-    assert ok.check("note", staged) == {"faithful": False, "unsupported": ["due to time constraints"]}
+    ok = _judge_replying('{"faithful": false, "unsupported": ["due to the weather"]}')
+    assert ok.check("note", staged) == {"faithful": False, "unsupported": ["due to the weather"]}
     for bad in ("not json", '{"unsupported": []}', TimeoutError("connect timeout")):
         v = _judge_replying(bad).check("note", staged)
         assert v["faithful"] is None and v["error"], bad   # "not judged", never a verdict
@@ -556,11 +565,11 @@ def test_judge_reads_a_verdict_and_never_guesses_on_a_bad_reply():
 
 def test_judge_sees_every_summary():
     from evals.agent_eval.judge import summaries_of
-    staged = {"executive_summary": "Met Bill.",
-              "topics": [{"topic": "Ranges", "executive_summary": "Quoted $3000."},
+    staged = {"executive_summary": "Met Kim.",
+              "topics": [{"topic": "Ranges", "executive_summary": "Quoted $2500."},
                          {"topic": "Paint", "executive_summary": ""}]}
     text = summaries_of(staged)
-    assert "Call summary: Met Bill." in text and 'Topic "Ranges": Quoted $3000.' in text
+    assert "Call summary: Met Kim." in text and 'Topic "Ranges": Quoted $2500.' in text
     assert "Paint" not in text                                          # empty summary: nothing to judge
 
 
@@ -575,7 +584,7 @@ def test_transcript_keeps_the_last_stage_call_commit_and_tool_errors():
 
     tx = Transcript()
     for evt in (
-        {"inputTranscription": {"text": "Met Bill"}},
+        {"inputTranscription": {"text": "Met Kim"}},
         call("stage_visit_notes", {"event_type": "Phone Call"}),
         {"content": {"parts": [{"functionResponse": {"name": "stage_visit_notes",
                                                      "response": {"status": "incomplete", "missing": ["x"]}}}]}},
@@ -588,7 +597,7 @@ def test_transcript_keeps_the_last_stage_call_commit_and_tool_errors():
     assert tx.final == {"event_type": "Meeting"}                        # the record the rep confirmed
     assert len(tx.stage_calls) == 2 and tx.committed
     assert tx.tool_errors == [{"tool": "stage_visit_notes", "status": "incomplete", "missing": ["x"]}]
-    assert tx.lines == [("rep", "Met Bill"), ("agent", "Anything on paint?")]
+    assert tx.lines == [("rep", "Met Kim"), ("agent", "Anything on paint?")]
     assert Transcript().final is None and not Transcript().committed     # nothing staged
 
 
