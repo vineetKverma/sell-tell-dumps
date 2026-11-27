@@ -91,9 +91,38 @@ the new run): numbers only, including faithfulness and cost; `field_check`
 prints one `==` line per field for each run (counts only). Send the
 screenshots; the PR's table and notes are written from them.
 
+**Good to raise the PR when all of these hold** (checked from the
+screenshots before Step 33):
+
+1. Step 31: the five fingerprints match and 512 passed.
+2. Step 32: the run is not INVALID, with 0 errors and the v1.6 key on both
+   rows of `compare`.
+3. Every field's value accuracy is 80% or more on the new run.
+4. Event type, topic status, over-claimed and disposition hold against
+   development. Any drop in faithfulness, invented fields or cost is
+   written in the PR with its size.
+5. The PR text has no "TO FILL" left.
+
+If one fails, we read the cause first; the PR waits.
+
 ## Step 33 -- commit, pull request, Jira (after Step 32's numbers)
 
 The PR text below is updated with Step 32's numbers before this step.
+
+```powershell
+git add app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
+git status --short
+git commit -m "Prompt examples, scorer negation and word forms, U-04 null"
+git push
+git fetch
+git log --oneline HEAD..origin/development
+git log --oneline -3
+```
+
+Expected: the five files committed and pushed; `HEAD..origin/development`
+prints nothing. Then open the PR into `development` with the title and
+description below, post the Jira lines and the reviewer replies, and send
+the screenshots.
 
 **Title**
 
