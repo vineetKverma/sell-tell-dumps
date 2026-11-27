@@ -202,10 +202,12 @@ Tried and dropped (two more golden runs, numbers only):
   ones. The key gives no U-04 for three orders placed before the visit yet
   "order placed" for IN-008's, so no rule can match both (AIML-3338).
 - U-06 rule -- "the competitor is whoever the customer buys from instead,
-  recorded even with no reason": 12/16 on the first run, 11/14 on the
-  second with IN-009 still missed 3/3 and one new invented value. Not kept.
+  recorded even with no reason": 12/16 = 75.0% and 11/14 = 78.6% against
+  the shipped 10/14 = 71.4%. Dropped anyway: it did not fix its target
+  (IN-009 still missed 3/3 on the second run), it added a new invented
+  value, and the gap is within the runs' spread below.
 - The three runs of near-identical prompts show the spread to expect: U-01
-  right 167-178 of 192, U-04 missed 3-7, disposition 94.0-100.0.
+  right 174/192, 178/192 and 167/192, U-04 missed 3-7, disposition 94.0-100.0.
 
 Notes and known limits
 
