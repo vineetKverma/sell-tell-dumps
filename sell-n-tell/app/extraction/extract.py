@@ -178,9 +178,7 @@ Rules:
   -- then the detail after a colon ("order placed: PO received", "mispick: wrong keypad
   sent"). U-04 is one of its categories, and null when the rep says nothing was ordered
   or quoted; a quote the customer only asks for is not "quote created", a quote the rep
-  gave or is sending is. A quote already given or awaiting approval keeps its category
-  when the customer asks for changes to it, and an order the rep says was placed counts
-  even when it was placed before the visit. For U-07, if no category fits what the rep said, describe it
+  gave or is sending is. For U-07, if no category fits what the rep said, describe it
   without one. When the rep states several outcomes, record each, "; " between them
   ("order placed: PO received; return/credit: damaged door").
 - Objection and competitor (U-06): "competitor | objection", leaving either side empty
