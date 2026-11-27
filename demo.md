@@ -1,7 +1,9 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Commit 72144c4 is pushed on dev and `development` has not moved. U-04's
-missed values are read and named in the PR text below. Left: open the PR.
+Commit 72144c4 is pushed on dev and `development` has not moved. Three of
+the PR's model misses get a prompt fix instead of a limit (IS-009 and
+IN-008 on U-04, IN-009 on U-06): Step 35 takes it and runs the golden set
+again; Step 36 commits; the PR text is updated from the run before it opens.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -54,11 +56,42 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
-## Step 35 -- open the pull request, Jira
+## Step 35 -- the prompt fix, tests, golden run
 
-Open the PR from `feature/AIML-3346-field-values` into `development`
-with the title and description below, post the Jira lines, and send the
-screenshots.
+```powershell
+git status --short
+fp app/extraction/extract.py tests/test_extraction.py
+foreach ($f in "app/extraction/extract.py", "tests/test_extraction.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
+fp app/extraction/extract.py tests/test_extraction.py
+uv run pytest tests -q --tb=line 2>&1 | Select-String -Pattern "FAILED|^E |passed"
+uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
+$fix = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Where-Object Name -notlike "*-v16" | Where-Object Name -notlike "*-s2" | Sort-Object Name | Select-Object -Last 1).Name; $fix
+uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$fix"
+uv run python C:/tmp/field_check.py $fix | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py $fix "$dev-v16" --fields U-04,U-06
+```
+
+Expected: `git status` shows only the untracked dataset scripts. Before
+the download `516412611008` extract.py, `85394da11d94` test_extraction.py;
+after `1b96b9daa0eb`, `3d09644e8f46`. Tests: 521 passed (stop on a
+failure). The run takes about an hour; `$fix` is today's new run.
+`compare`, `field_check` numbers and case ids only. Send the screenshots;
+the PR text is updated from them (or the fix is reverted if it costs more
+than it fixes).
+
+## Step 36 -- commit, pull request, Jira
+
+```powershell
+git add app/extraction/extract.py tests/test_extraction.py
+git commit -m "U-04 and U-06 rules: existing quotes, earlier orders, a competitor alone"
+git push
+git fetch
+git log --oneline HEAD..origin/development
+```
+
+Expected: pushed; the last line prints nothing. Then open the PR into
+`development` with the title and description below, post the Jira lines,
+and send the screenshots.
 
 **Title**
 

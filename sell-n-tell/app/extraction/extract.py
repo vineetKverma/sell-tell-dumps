@@ -178,11 +178,15 @@ Rules:
   -- then the detail after a colon ("order placed: PO received", "mispick: wrong keypad
   sent"). U-04 is one of its categories, and null when the rep says nothing was ordered
   or quoted; a quote the customer only asks for is not "quote created", a quote the rep
-  gave or is sending is. For U-07, if no category fits what the rep said, describe it
+  gave or is sending is. A quote already given or awaiting approval keeps its category
+  when the customer asks for changes to it, and an order the rep says was placed counts
+  even when it was placed before the visit. For U-07, if no category fits what the rep said, describe it
   without one. When the rep states several outcomes, record each, "; " between them
   ("order placed: PO received; return/credit: damaged door").
 - Objection and competitor (U-06): "competitor | objection", leaving either side empty
-  when the rep does not say it ("Acme Supply | price", "| no budget until spring").
+  when the rep does not say it ("Acme Supply | price", "| no budget until spring"). The
+  competitor is whoever the customer buys from instead; record it even when no reason is
+  given ("Acme Supply |").
 - Next step (U-09): when the rep says what will happen next, record it as
   "action | owner | date", leaving owner or date empty when the rep does not say them
   ("send samples | rep |", "call back | | Monday"). The owner is "rep" when the rep
