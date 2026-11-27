@@ -1,10 +1,9 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Every commit so far is pushed and `development` has not moved. Both review
-rounds ran on dev: run extract-20261127-163227 and development's -v16 copy
-re-scored on the round-2 scorer (numbers unchanged; the tables below are
-from it); 521 passed on the second run of the tests (the first run had one
-failure that did not come back). Left: Step 33.
+Commit 72144c4 is pushed on dev and `development` has not moved. The
+reviewer asked for one more line: U-04 leaves 7 stated values empty
+against development's 3. Step 34 names those cases; then the line goes
+into the PR text below and the PR is opened.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -57,26 +56,20 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
-## Step 33 -- commit, pull request, Jira
+## Step 34 -- U-04's missed values, by case
 
 ```powershell
-uv run pytest tests -q --tb=line 2>&1 | Select-String -Pattern "FAILED|^E |passed"
-git add app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
-git status --short
-git commit -m "Prompt examples, scorer negation and word forms, U-04 null"
-git push
-git fetch
-git log --oneline HEAD..origin/development
-git log --oneline -3
+$new = "extract-20261127-163227"
+uv run python C:/tmp/field_check.py $new "$dev-v16" --fields U-04
 ```
 
-Expected: 521 passed (if a test fails, stop and send the screenshot); the
-five files committed and pushed; `HEAD..origin/development`
-prints nothing (if it prints commits, stop and send the screenshot). Then
-open the PR from `feature/AIML-3346-field-values` into `development` with
-the title and description below, post the Jira lines, and send the
-screenshots. Delete the earlier screenshots that show values (the U-06
-values from Step 32b).
+Expected: U-04's misses by case id and class, with development beside
+each (no values). Send the screenshot. If a case needs its values read,
+the next step prints them for the screen only.
+
+Then open the PR from `feature/AIML-3346-field-values` into `development`
+with the title and description below, post the Jira lines, and send the
+screenshots.
 
 **Title**
 
@@ -144,8 +137,10 @@ scored, over the 3 repeats.
 | value accuracy P1 | 90.3 | 86.2 |
 | cost per 1,000 notes | $4.13 | $3.60 |
 
-Three drops against development: U-06 is 0.8 lower than development (71.4
-against 72.2; causes below), faithfulness 2.2 lower, and cost 15% higher
+Four drops against development: U-06 is 0.8 lower than development (71.4
+against 72.2; causes below); U-04 leaves 7 stated values empty against
+development's 3 (filled 62 of 69 = 89.9% against 66 of 69 = 95.7%; cases
+below); faithfulness 2.2 lower; and cost 15% higher
 (input tokens 2,836 -> 3,547: the field rules and their examples). Topic
 status (-0.8) and over-claimed (one topic in 102) are within the runs'
 spread.
