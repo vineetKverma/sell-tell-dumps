@@ -1,11 +1,10 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Every commit so far is pushed and `development` has not moved. The review
-fixes ran on dev: run extract-20261127-163227, development re-scored on the
-same key and scorer. The second review round changed the scorer and tests
-only (no prompt change, so no new run): Step 32c takes them and re-scores
-both runs; the PR numbers are then checked against it. Left: Step 32c,
-Step 33.
+Every commit so far is pushed and `development` has not moved. Both review
+rounds ran on dev: run extract-20261127-163227 and development's -v16 copy
+re-scored on the round-2 scorer (numbers unchanged; the tables below are
+from it); 521 passed on the second run of the tests (the first run had one
+failure that did not come back). Left: Step 33.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -58,48 +57,10 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
-## Step 32c -- take the round-2 scorer and tests, re-score both runs
-
-```powershell
-$new = "extract-20261127-163227"
-git status --short
-fp evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py
-foreach ($f in "evals/agent_eval/score.py", "tests/test_extraction.py", "tests/test_agent_eval_score.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
-uv run pytest tests -q | Select-Object -Last 1
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
-uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
-uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-```
-
-Expected: `git status` shows the five modified files from Step 31 and the
-untracked dataset scripts. Before the download: `728b2cb440fe` score.py,
-`1304bc063ed9` test_extraction.py, `b20cee96a547` test_agent_eval_score.py.
-After: `516412611008` extract.py (unchanged), `71baa4a5cb37` score.py,
-`85394da11d94` test_extraction.py, `6dc4a2200853` test_agent_eval_score.py,
-`4d0e9f1e8980` README.md. Tests: 521 passed. Both re-scores written;
-`compare` and `field_check` numbers only. Send the screenshots; the PR's
-tables are checked against them before Step 33.
-
-## Step 32d -- the one failing test on dev
-
-Step 32c: fingerprints matched; 1 failed, 520 passed; both re-scores
-written; `compare` and `field_check` the same as before (the PR's numbers
-stand). The failure does not happen locally, so its name and line are
-needed:
-
-```powershell
-uv run pytest tests -q --tb=line 2>&1 | Select-String -Pattern "FAILED|^E |\.py:\d+"
-```
-
-Expected: one FAILED line with the test's name, and the file and line of
-the failing assert. Send the screenshot (delete it afterwards if it shows
-a note's words).
-
 ## Step 33 -- commit, pull request, Jira
 
 ```powershell
+uv run pytest tests -q --tb=line 2>&1 | Select-String -Pattern "FAILED|^E |passed"
 git add app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
 git status --short
 git commit -m "Prompt examples, scorer negation and word forms, U-04 null"
@@ -109,7 +70,8 @@ git log --oneline HEAD..origin/development
 git log --oneline -3
 ```
 
-Expected: the five files committed and pushed; `HEAD..origin/development`
+Expected: 521 passed (if a test fails, stop and send the screenshot); the
+five files committed and pushed; `HEAD..origin/development`
 prints nothing (if it prints commits, stop and send the screenshot). Then
 open the PR from `feature/AIML-3346-field-values` into `development` with
 the title and description below, post the Jira lines, and send the
