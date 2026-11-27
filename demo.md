@@ -1,9 +1,7 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Commit 72144c4 is pushed on dev and `development` has not moved. The
-reviewer asked for one more line: U-04 leaves 7 stated values empty
-against development's 3. Step 34 names those cases; then the line goes
-into the PR text below and the PR is opened.
+Commit 72144c4 is pushed on dev and `development` has not moved. U-04's
+missed values are read and named in the PR text below. Left: open the PR.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -56,18 +54,9 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
-## Step 34 -- U-04's missed values, by case
+## Step 35 -- open the pull request, Jira
 
-```powershell
-$new = "extract-20261127-163227"
-uv run python C:/tmp/field_check.py $new "$dev-v16" --fields U-04
-```
-
-Expected: U-04's misses by case id and class, with development beside
-each (no values). Send the screenshot. If a case needs its values read,
-the next step prints them for the screen only.
-
-Then open the PR from `feature/AIML-3346-field-values` into `development`
+Open the PR from `feature/AIML-3346-field-values` into `development`
 with the title and description below, post the Jira lines, and send the
 screenshots.
 
@@ -173,6 +162,23 @@ invented), by case:
 - On the run before the review fixes, U-06 was 13/15 on the same scorer
   (re-scored), so the change is the prompt's examples, not the scorer.
 
+U-04 left empty 7 times against development's 3 (62 of 69 filled against
+66 of 69), by case:
+
+- IS-009, 2 missed: the key's "quote pending approval" for a quote the
+  customer will approve; the model leaves it empty, likely reading it as a
+  customer asking for a quote (the new quote rule). Right on development.
+  The model's; the one real loss against development.
+- TR-001, 3 missed: the rep says ordering will start; the key says "order
+  placed". Development gives a value without a category (scored wrong), so
+  it is not right there either. Whether a stated start of ordering is
+  "order placed" is a key question for AIML-3338.
+- IN-008, 2 missed: an order placed the week before the visit; the model
+  leaves it out as not this visit's outcome. Development gives it without a
+  category (scored wrong). The model's.
+- None is a customer only asking for a quote that the key calls "quote
+  created".
+
 Notes and known limits
 
 - Key corrections go into a new version, v1.6, as v1.2-v1.5 were made, so
@@ -188,7 +194,8 @@ Notes and known limits
   not checked on these three.
 - Key fixes found, left for AIML-3338's key update: IN-011 and MH-002 state
   an objection the key leaves out, IS-014 keeps the note's misspelling,
-  TR-001's date is relative.
+  TR-001's date is relative, and TR-001's U-04 ("order placed" for a
+  stated start of ordering) to be confirmed.
 - U-01: on 7 notes the key gives an authority the model does not; not read
   value by value here.
 - The word comparison is a light stem, not a full one: a verb with another
