@@ -110,6 +110,7 @@ scored.
 |---|---|---|
 | event type | 92.2 | 91.1 |
 | topic status | 98.7 | 99.5 |
+| over-claimed | 1.0 | 0.0 |
 | disposition | 96.4 | 95.2 |
 | faithfulness | 88.5 | 90.7 |
 | field recall P1 | 93.3 | 91.1 |
