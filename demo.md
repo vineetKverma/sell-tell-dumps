@@ -91,6 +91,33 @@ the new run): numbers only, including faithfulness and cost; `field_check`
 prints one `==` line per field for each run (counts only). Send the
 screenshots; the PR's table and notes are written from them.
 
+## Step 32b -- why U-06 fell to 10 of 14
+
+Step 32 (run extract-20261127-163227): U-06 10 right, 4 wrong (71.4%), under
+80%; every other field over 80%. This step tells the scorer's change from
+the prompt's: the previous run (old prompt) is copied and re-scored on the
+new scorer, so its U-06 can be set beside this one.
+
+```powershell
+$new = "extract-20261127-163227"; $prev = "extract-20261126-185411"
+Copy-Item -Recurse "evals/runs/$prev" "evals/runs/$prev-s2"
+uv run python -m evals.extract_eval.run --rescore "evals/runs/$prev-s2" | Select-String -Pattern "re-scoring|INVALID|written"
+uv run python C:/tmp/field_check.py "$prev-s2" | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py $new "$prev-s2" --fields U-06
+```
+
+Expected: the copy re-scored; one `==` line per field for the previous run
+on the new scorer and for development; then U-06's misses by case id and
+class (no values). Send the screenshots. Then, for the screen only:
+
+```powershell
+uv run python C:/tmp/field_values.py $new | Select-String -Pattern " U-06$" -Context 0,4
+```
+
+This prints U-06's key and model values: read, screenshot, then delete the
+screenshot.
+
 **Good to raise the PR when all of these hold** (checked from the
 screenshots before Step 33):
 
