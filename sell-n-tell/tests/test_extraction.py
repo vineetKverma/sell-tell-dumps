@@ -313,7 +313,6 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert '"name | role | authority"' in p and "a job title is not buying authority" in p   # contact (U-01)
     assert "when the rep came for someone who was not reached" in p
     assert '"competitor | objection"' in p                                       # U-06
-    assert "record it even when no reason is\n  given" in p                     # a competitor alone
     assert 'a quote the customer only asks for is not "quote created"' in p     # U-04
     assert p.count('record each, "; "') == 2                                   # several outcomes / next steps
     assert f"label: {PLANNED[0]}\n   about: Compact fridges and countertop microwaves." in p

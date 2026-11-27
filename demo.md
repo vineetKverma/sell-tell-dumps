@@ -1,11 +1,9 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Commit 72144c4 is pushed on dev and `development` has not moved. Step 35's
-run (extract-20261127-173030) tried three prompt rules: the U-06 rule
-helped (U-06 12/16, 2 missed, 1 invented); the two U-04 rules added 12
-invented values (the key gives no U-04 for three earlier orders but "order
-placed" for IN-008's) and are taken out. Step 37 measures the prompt with
-the U-06 rule only; Step 38 commits it and opens the PR.
+Commit 72144c4 is pushed on dev and `development` has not moved; it is
+the PR's code, measured by run extract-20261127-163227. Two more runs tried
+prompt rules for U-04 and U-06; none held, so the working copy goes back to
+72144c4 (Step 39) and the PR opens with nothing more to commit.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -58,41 +56,23 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
-## Step 37 -- the U-06 rule only, tests, golden run
+## Step 39 -- back to the measured prompt, open the pull request
 
 ```powershell
+git checkout -- app/extraction/extract.py tests/test_extraction.py
 git status --short
 fp app/extraction/extract.py tests/test_extraction.py
-foreach ($f in "app/extraction/extract.py", "tests/test_extraction.py") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py tests/test_extraction.py
-uv run pytest tests -q --tb=line 2>&1 | Select-String -Pattern "FAILED|^E |passed"
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-$u06 = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Where-Object Name -notlike "*-v16" | Where-Object Name -notlike "*-s2" | Sort-Object Name | Select-Object -Last 1).Name; $u06
-uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$u06"
-uv run python C:/tmp/field_check.py $u06 | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py $u06 "$dev-v16" --fields U-04,U-06
-```
-
-Expected: `git status` shows extract.py and test_extraction.py modified
-(Step 35's download) and the untracked dataset scripts. Before the
-download `1b96b9daa0eb` extract.py, `3d09644e8f46` test_extraction.py;
-after `1e701223bd2e`, `4fdddf34ad71`. Tests: 521 passed (stop on a
-failure). About an hour for the run. Numbers and case ids only. Send the
-screenshots; the PR text is written from them.
-
-## Step 38 -- commit, pull request, Jira
-
-```powershell
-git add app/extraction/extract.py tests/test_extraction.py
-git commit -m "U-06: a competitor named with no reason is recorded"
-git push
 git fetch
 git log --oneline HEAD..origin/development
+git log --oneline -1
 ```
 
-Expected: pushed; the last line prints nothing. Then open the PR into
-`development` with the title and description below, post the Jira lines,
-and send the screenshots.
+Expected: `git status` shows only the untracked dataset scripts;
+`516412611008` extract.py, `85394da11d94` test_extraction.py (as in commit
+72144c4); the `HEAD..origin/development` line prints nothing; the last
+commit is 72144c4. Then open the PR from `feature/AIML-3346-field-values`
+into `development` with the title and description below, post the Jira
+lines, and send the screenshots.
 
 **Title**
 
@@ -214,6 +194,19 @@ U-04 left empty 7 times against development's 3 (62 of 69 filled against
 - None is a customer only asking for a quote that the key calls "quote
   created".
 
+Tried and dropped (two more golden runs, numbers only):
+
+- U-04 rules -- "an order the rep says was placed counts even before the
+  visit" and "a quote already given or awaiting approval keeps its
+  category": fixed IS-009 and IN-008's empty values but added 12 invented
+  ones. The key gives no U-04 for three orders placed before the visit yet
+  "order placed" for IN-008's, so no rule can match both (AIML-3338).
+- U-06 rule -- "the competitor is whoever the customer buys from instead,
+  recorded even with no reason": 12/16 on the first run, 11/14 on the
+  second with IN-009 still missed 3/3 and one new invented value. Not kept.
+- The three runs of near-identical prompts show the spread to expect: U-01
+  right 167-178 of 192, U-04 missed 3-7, disposition 94.0-100.0.
+
 Notes and known limits
 
 - Key corrections go into a new version, v1.6, as v1.2-v1.5 were made, so
@@ -229,8 +222,9 @@ Notes and known limits
   not checked on these three.
 - Key fixes found, left for AIML-3338's key update: IN-011 and MH-002 state
   an objection the key leaves out, IS-014 keeps the note's misspelling,
-  TR-001's date is relative, and TR-001's U-04 ("order placed" for a
-  stated start of ordering) to be confirmed.
+  TR-001's date is relative, TR-001's U-04 ("order placed" for a stated
+  start of ordering) to be confirmed, and orders placed before the visit
+  keyed one way in IN-008 and the other in three notes.
 - U-01: on 7 notes the key gives an authority the model does not; not read
   value by value here.
 - The word comparison is a light stem, not a full one: a verb with another
