@@ -165,10 +165,11 @@ invented), by case:
 U-04 left empty 7 times against development's 3 (62 of 69 filled against
 66 of 69), by case:
 
-- IS-009, 2 missed: the key's "quote pending approval" for a quote the
-  customer will approve; the model leaves it empty, likely reading it as a
-  customer asking for a quote (the new quote rule). Right on development.
-  The model's; the one real loss against development.
+- IS-009, 2 missed: the new rule taken too far: an existing quote awaiting
+  approval, with an update asked for, left empty. The model's miss; the key
+  is right. Right on development: the one real loss against it. The fix
+  goes to AIML-3338's prompt work: a quote already given or awaiting
+  approval keeps its category even when the customer asks for changes.
 - TR-001, 3 missed: the rep says ordering will start; the key says "order
   placed". Development gives a value without a category (scored wrong), so
   it is not right there either. Whether a stated start of ordering is
