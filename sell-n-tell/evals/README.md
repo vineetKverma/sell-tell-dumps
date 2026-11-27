@@ -223,15 +223,19 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   authority", U-06 "competitor | objection" and U-09 "action | owner | date"
   are compared part by part: a part the key fills must be in the answer's
   part (or anywhere in it when the answer has no parts); U-01's authority by
-  its word, and the key's "unknown" fails an answer that says orders,
-  approves or neither. U-04 and U-07 start with a category; when the key
+  its word (an added one is not held against the answer; the key's name and
+  role are not read as one), and the key's "unknown" fails an answer that
+  says orders, approves or neither; "GM" is "general manager". U-04 and U-07 start with a category; when the key
   has a detail after the colon, the category must be the same and the detail
   in the answer. U-04 and U-09 hold every item the note states, "; " between
   them: each key item must be matched, an extra item is not held against the
-  answer. A next step's action and an objection agree when one side's words
-  are all in the other's (filler words dropped, verbs by their stem, the rep
-  however written: "let me know" = "let rep know"); the owner is "rep" when
-  the rep does it. "Back order" is "backorder", and a full stop is not part of
+  answer. A next step's action and an objection agree when every word of the
+  key is in the answer, or the answer is shorter, two words or more, all the
+  key's ("send" is not "send samples"); filler words dropped, a word's
+  regular forms the same ("scheduling" = "schedule", "boxes" = "box"), the
+  rep however written ("let me know" = "let rep know"); a negation on one
+  side only fails ("do not send quote"). The owner is "rep" when the rep
+  does it. "Back order" is "backorder", and a full stop is not part of
   a word.
 - A run saves each settled record, not the model's raw reply; next to it,
   `rejected` keeps the sentence numbers and code the model gave for each

@@ -170,17 +170,23 @@ def _words(text: str) -> set[str]:
 
 
 def _stem(word: str) -> str:
-    """A light stem: "sending" -> "send", "putting" -> "put", "called" ->
-    "call", "needs" -> "need"; "business" kept."""
+    """A light stem for the regular forms of a word: "sending" -> "send",
+    "putting" -> "put", "called" -> "call", "needs"/"need", "making"/"make",
+    "scheduling"/"schedule", "boxes"/"box", "statuses"/"status"; "business"
+    kept. An irregular form ("sent", "bought") is another word."""
     if word in _REP:
         return "rep"
     if len(word) > 4 and word.endswith("ing"):
         word = word[:-3]
-    elif len(word) > 3 and word.endswith("ed"):
+    elif len(word) > 4 and word.endswith("ed"):
         word = word[:-2]
-    elif len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+    elif len(word) > 4 and word.endswith("es") and (word[-3] in "sxz" or word[-4:-2] in ("ch", "sh")):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         word = word[:-1]
     if len(word) > 2 and word[-1] == word[-2] and word[-1] not in "aeiouls":
+        word = word[:-1]
+    if len(word) > 3 and word.endswith("e"):
         word = word[:-1]
     return word
 
@@ -189,19 +195,27 @@ def _stems(text: str) -> set[str]:
     return {_stem(w) for w in _words(text)}
 
 
+# A negation: "do not send", "won't", "no budget", "never". The cleaning turns
+# "won't" into "won t".
+_NEGATION = re.compile(r"\b(?:not|no|never|cannot|nothing|without|\w+n t)\b")
+
+
 def _wording_agrees(expected: str, actual: str) -> bool:
     """A next step's action or an objection: the same words in another order
-    or with filler dropped or added ("check garbage disposals" for "check on
-    the garbage disposals", "buys from a set vendor" for "buys tools from a
-    set vendor"); one side's words all in the other's, the shorter side two
-    words or more. The rep however written ("let me know" = "let rep know":
-    the owner rule has the model write "rep") and a verb in any form
-    ("sending" = "send", "putting" = "put") are the same word."""
-    if _part_agrees(expected, actual):
-        return True
+    or with filler dropped or added ("check the filters" for "check on the
+    filters", "buys from a set vendor" for "buys parts from a set vendor").
+    Every word of the key is in the answer; or the answer is the shorter, two
+    words or more, all of them the key's ("send" is not "send samples"). A
+    negation on one side only fails ("do not send quote" is not "send
+    quote"). The rep however written ("let me know" = "let rep know": the
+    owner rule has the model write "rep") and a word's regular forms
+    ("sending" = "send") are the same word."""
+    if bool(_NEGATION.search(_clean(expected))) != bool(_NEGATION.search(_clean(actual))):
+        return False
     e, a = _stems(expected), _stems(actual)
-    small, big = (e, a) if len(e) <= len(a) else (a, e)
-    return len(small) >= 2 and small <= big
+    if not e or not a:                     # only filler words
+        return _part_agrees(expected, actual)
+    return e <= a or (len(a) >= 2 and a <= e)
 
 
 _AUTHORITY_WORDS = {"orders": {"orders", "order", "ordered", "orderer"},
@@ -211,11 +225,20 @@ _AUTHORITY_WORDS = {"orders": {"orders", "order", "ordered", "orderer"},
 _NOT_SAID = re.compile(r"\b(?:neither|not|none) (?:stated|specified|given|mentioned|said)\b")
 
 
-def _authority(text: str) -> str:
-    """orders / approves / neither as said in the text, or "" (none or several)."""
+def _authority(text: str) -> frozenset[str]:
+    """The authorities said in the text: orders, approves, neither (empty when
+    none is said)."""
     ws = set(_NOT_SAID.sub(" ", _clean(text)).split())
-    found = [k for k, forms in _AUTHORITY_WORDS.items() if forms & ws]
-    return found[0] if len(found) == 1 else ""
+    return frozenset(k for k, forms in _AUTHORITY_WORDS.items() if forms & ws)
+
+
+# A role written two ways.
+_SAME_ROLE = {"gm": "general manager"}
+
+
+def _role(part: str) -> str:
+    p = _clean(part)
+    return _SAME_ROLE.get(p, p)
 
 
 def _owner(part: str) -> str:
@@ -247,14 +270,28 @@ def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
     for i, part in enumerate(want[:n]):
         theirs = got[i] if got else actual
         if field_id == "U-01" and i == 2:
-            key = _authority(part)
-            if _authority(theirs) != key:
+            if not got:                    # the key's name and role are not read as authority ("order desk clerk")
+                theirs = _clean(actual)
+                for p in want[:2]:
+                    if not _empty(p):
+                        theirs = theirs.replace(_clean(p), " ")
+            key, said = _authority(part), _authority(theirs)
+            # the key's authority must be said (an added one is not held
+            # against it); "unknown" in the key means none may be said
+            if not (key <= said if key else not said):
                 return False
             continue
         if _empty(part):
             continue
+        if field_id == "U-01" and i == 1 and got:
+            ok = _part_agrees(_role(part), _role(theirs))
+            if not ok:
+                return False
+            continue
         if field_id == "U-09" and i == 0:
-            ok = _wording_agrees(part, theirs) if got else _part_agrees(part, theirs)
+            ok = _wording_agrees(part, theirs) if got else (
+                _part_agrees(part, theirs)
+                and bool(_NEGATION.search(_clean(part))) == bool(_NEGATION.search(_clean(theirs))))
         elif field_id == "U-06" and i == 1:
             ok = _wording_agrees(part, theirs)     # the objection; anywhere in an answer without parts
         elif field_id == "U-09" and i == 1 and _owner(part) == "rep":

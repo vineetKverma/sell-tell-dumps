@@ -323,7 +323,13 @@ def test_value_agrees(expected, actual, ok):
     # U-01 "name | role | authority", part by part
     ("U-01", "Alex | GM | unknown", "Alex | GM | unknown", True),
     ("U-01", "Alex | GM | unknown", "Alex, GM", True),                 # not in parts: each part anywhere
-    ("U-01", "Alex | GM | unknown", "Alex | general manager | unknown", False),   # a two-letter role is still compared
+    ("U-01", "Alex | GM | unknown", "Alex | general manager | unknown", True),    # GM written out
+    ("U-01", "Alex | GM | unknown", "Alex | buyer | unknown", False),             # a two-letter role is still compared
+    ("U-01", "Alex | buyer | orders", "Alex | buyer | orders and approves", True),   # an added authority
+    ("U-01", "Alex | buyer | approves", "Alex | buyer | orders", False),
+    ("U-01", "Alex | order desk clerk | unknown", "Alex order desk clerk", True),   # a role is not an authority
+    ("U-01", "Alex | order desk clerk | orders", "Alex order desk clerk", False),
+    ("U-01", "Alex | order desk clerk | orders", "Alex order desk clerk, orders the filters", True),
     ("U-01", "Alex | | unknown", "Alex | maintenance | unknown", True),           # a part the key leaves empty
     ("U-01", "Alex | | orders", "Alex", False),                       # the stated authority dropped
     ("U-01", "Alex | | orders", "Alex | | orders", True),
@@ -349,44 +355,58 @@ def test_value_agrees(expected, actual, ok):
     ("U-06", "| buys from a set vendor", "| price", False),
     ("U-06", "| buys from a set vendor", "| sells to a set vendor", False),
     ("U-06", "Acme | strict rules", "Acme | strict rules.", True),                 # a full stop
+    ("U-06", "| price too high", "| price not too high", False),                  # negated
+    ("U-06", "| no budget", "| budget", False),
+    ("U-06", "| price", "| prices too high", True),                              # the key's word, more said
     ("U-04", "quote created: $5.50", "quote created: $5", False),                 # a decimal point kept
     # U-09 "action | owner | date", several items
-    ("U-09", "call credit | rep |", "call credit | rep |", True),
-    ("U-09", "call credit | rep |", "call credit | me |", True),          # the rep, however written
-    ("U-09", "call credit | we |", "call credit | rep |", True),
-    ("U-09", "call credit | rep |", "call credit | | ", False),           # the owner dropped
-    ("U-09", "call credit | rep |", "call credit | Alex |", False),
+    ("U-09", "call the warehouse | rep |", "call the warehouse | rep |", True),
+    ("U-09", "call the warehouse | rep |", "call the warehouse | me |", True),          # the rep, however written
+    ("U-09", "call the warehouse | we |", "call the warehouse | rep |", True),
+    ("U-09", "call the warehouse | rep |", "call the warehouse | | ", False),           # the owner dropped
+    ("U-09", "call the warehouse | rep |", "call the warehouse | Alex |", False),
     ("U-09", "check sizes | Alex |", "check sizes | rep |", False),      # the customer's step is not the rep's
     ("U-09", "check sizes | Alex | Friday", "check sizes | Alex | Monday", False),
-    ("U-09", "check on the garbage disposals | Alex | Friday", "check garbage disposals | Alex | Friday", True),
-    ("U-09", "check on the garbage disposals | Alex |", "check the faucets | Alex |", False),
+    ("U-09", "check on the filters | Alex | Friday", "check filters | Alex | Friday", True),
+    ("U-09", "check on the filters | Alex |", "check the faucets | Alex |", False),
     ("U-09", "send quote | rep |", "follow up | rep |", False),
     ("U-09", "send quote | rep |; check sizes | Alex |", "check sizes | Alex |; send quote | rep |", True),
     ("U-09", "send quote | rep |; check sizes | Alex |", "send quote | rep |", False),   # a step missing
     ("U-09", "send quote | rep |", "send quote | rep |; check sizes | Alex |", True),   # an extra step
     ("U-09", "ask the owner and let me know | Dana |", "ask the owner and let rep know | Dana |", True),  # me = rep
-    ("U-09", "ask the owner and then let me know | Dana |", "ask owner and let rep know | Dana |", True),
+    ("U-09", "ask the owner and then tell me | Dana |", "ask owner and tell rep | Dana |", True),
     ("U-09", "sending the price list | rep |", "send price list | rep |", True),          # verb form
-    ("U-09", "putting together a quote | rep |", "put together a quote for parts | rep |", True),
-    ("U-09", "getting back to me on sizes | |", "get back regarding sizes | Dana |", False),   # "to me" dropped
-    ("U-09", "follow up | | next week", "try back | rep | next week", False),       # another verb
+    ("U-09", "putting together a price list | rep |", "put together a price list for parts | rep |", True),
+    ("U-09", "replying to me on sizes | |", "reply regarding sizes | Dana |", False),   # "to me" dropped
+    ("U-09", "follow up | | Monday", "check back | rep | Monday", False),            # another verb
+    ("U-09", "send quote | rep |", "do not send quote | rep |", False),            # negated
+    ("U-09", "send quote | rep |", "don't send quote", False),
+    ("U-09", "do not send quote | rep |", "do not send the quote | rep |", True),
+    ("U-09", "send samples | rep |", "send | rep |", False),                     # one word for two
+    ("U-09", "send | rep |", "send samples | rep |", True),                      # the key's word, more said
+    ("U-09", "need samples | rep |", "needs samples | rep |", True),               # regular forms
+    ("U-09", "schedule demo | rep |", "scheduling demo | rep |", True),
+    ("U-09", "make appointment | rep |", "making appointment | rep |", True),
+    ("U-09", "send boxes | rep |", "send box | rep |", True),
+    ("U-09", "check order status | rep |", "check order statuses | rep |", True),
+    ("U-09", "send boxes | rep |", "send bags | rep |", False),
     ("U-09", "send price list | rep |", "send price list. | rep |", True),          # a full stop
     ("U-09", "check sizes | Dana |", "check sizes | me |", False),                  # the rep is not Dana
     # U-04 categories, several items
     ("U-04", "order placed", "order placed: PO received", True),
-    ("U-04", "quote created: $3000", "quote created: 10 microwaves, $3,000", True),
-    ("U-04", "quote created: $3000", "quote created: $300", False),
-    ("U-04", "quote created: $3000", "order placed: $3000", False),
-    ("U-04", "order placed; return/credit", "return/credit: case filed; order placed: rest of order", True),
-    ("U-04", "order placed; return/credit", "order placed: rest of order", False),
-    ("U-04", "order placed", "quote created: microwaves", False),
+    ("U-04", "quote created: $2500", "quote created: 10 ranges, $2,500", True),
+    ("U-04", "quote created: $2500", "quote created: $250", False),
+    ("U-04", "quote created: $2500", "order placed: $2500", False),
+    ("U-04", "return/credit; order placed", "return/credit: case filed; order placed: rest of order", True),
+    ("U-04", "return/credit; order placed", "order placed: rest of order", False),
+    ("U-04", "order placed", "quote created: ranges", False),
     # U-07 category and detail
-    ("U-07", "backorder: thermostat", "backorder: thermostat due next week", True),
-    ("U-07", "backorder: thermostat", "backorder: faucet", False),
+    ("U-07", "backorder: compressor", "backorder: compressor due Monday", True),
+    ("U-07", "backorder: compressor", "backorder: faucet", False),
     ("U-07", "missing item", "missing item: 2 doors", True),
     ("U-07", "backorder", "fridges on back order; due Friday", True),     # one word or two
     ("U-07", "backorder", "fridges on back-order", True),
-    ("U-07", "back order: thermostat", "backorder: thermostat", True),
+    ("U-07", "back order: compressor", "backorder: compressor", True),
     ("U-07", "backorder", "fridges sent back; order again", False),
 ])
 def test_field_values_compared_part_by_part(field, expected, actual, ok):
