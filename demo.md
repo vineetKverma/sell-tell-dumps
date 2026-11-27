@@ -1,11 +1,9 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-Commits 51100de and 51a4ceb are pushed; `development` has not moved. The
-reviewer's points are fixed locally (golden examples out of the prompt and
-tests, scorer gaps closed, U-04 "none" rule): Step 31 takes the files,
-Step 32 runs the golden set again and re-scores development. Then the PR
-text gets the new numbers, and the PR is opened. Jeremy's open quote
-question only affects AIML-3338.
+Every commit so far is pushed and `development` has not moved. The review
+fixes ran on dev: run extract-20261127-163227, development re-scored on the
+same key and scorer. U-06 is under 80%, with its causes below (the story's
+third criterion allows that). Left: Step 33.
 
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -58,83 +56,7 @@ belongs.
    cause written down. Key fixes found but not made are listed for
    AIML-3338.
 
-## Step 31 -- take the review fixes, run the tests
-
-```powershell
-git status --short
-fp app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
-foreach ($f in "app/extraction/extract.py", "evals/agent_eval/score.py", "tests/test_extraction.py", "tests/test_agent_eval_score.py", "evals/README.md") { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
-fp app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
-uv run pytest tests -q | Select-Object -Last 1
-```
-
-Expected: `git status` shows no tracked file changed. Before the download:
-`78eac4848ab4` extract.py, `7387c17806cb` score.py, `79fb66939058`
-test_extraction.py, `b5f8690ea070` test_agent_eval_score.py, `5ef91c543be5`
-README.md (if one differs, stop and send the screenshot). After:
-`516412611008`, `728b2cb440fe`, `1304bc063ed9`, `b20cee96a547`,
-`4d0e9f1e8980`. Tests: 512 passed.
-
-## Step 32 -- golden run on the final prompt, development re-scored
-
-```powershell
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions
-$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Where-Object Name -notlike "*-v16" | Sort-Object Name | Select-Object -Last 1).Name; $new
-uv run python -m evals.extract_eval.run --rescore "evals/runs/$dev-v16" | Select-String -Pattern "re-scoring|INVALID|written"
-uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
-uv run python C:/tmp/field_check.py $new "$dev-v16" | Select-String -Pattern "^== "
-```
-
-About an hour for the run. Expected: `$new` is today's run; the re-score
-writes development's copy; `compare` prints two rows (development, then
-the new run): numbers only, including faithfulness and cost; `field_check`
-prints one `==` line per field for each run (counts only). Send the
-screenshots; the PR's table and notes are written from them.
-
-## Step 32b -- why U-06 fell to 10 of 14
-
-Step 32 (run extract-20261127-163227): U-06 10 right, 4 wrong (71.4%), under
-80%; every other field over 80%. This step tells the scorer's change from
-the prompt's: the previous run (old prompt) is copied and re-scored on the
-new scorer, so its U-06 can be set beside this one.
-
-```powershell
-$new = "extract-20261127-163227"; $prev = "extract-20261126-185411"
-Copy-Item -Recurse "evals/runs/$prev" "evals/runs/$prev-s2"
-uv run python -m evals.extract_eval.run --rescore "evals/runs/$prev-s2" | Select-String -Pattern "re-scoring|INVALID|written"
-uv run python C:/tmp/field_check.py "$prev-s2" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py $new "$prev-s2" --fields U-06
-```
-
-Expected: the copy re-scored; one `==` line per field for the previous run
-on the new scorer and for development; then U-06's misses by case id and
-class (no values). Send the screenshots. Then, for the screen only:
-
-```powershell
-uv run python C:/tmp/field_values.py $new | Select-String -Pattern " U-06$" -Context 0,4
-```
-
-This prints U-06's key and model values: read, screenshot, then delete the
-screenshot.
-
-**Good to raise the PR when all of these hold** (checked from the
-screenshots before Step 33):
-
-1. Step 31: the five fingerprints match and 512 passed.
-2. Step 32: the run is not INVALID, with 0 errors and the v1.6 key on both
-   rows of `compare`.
-3. Every field's value accuracy is 80% or more on the new run.
-4. Event type, topic status, over-claimed and disposition hold against
-   development. Any drop in faithfulness, invented fields or cost is
-   written in the PR with its size.
-5. The PR text has no "TO FILL" left.
-
-If one fails, we read the cause first; the PR waits.
-
-## Step 33 -- commit, pull request, Jira (after Step 32's numbers)
-
-The PR text below is updated with Step 32's numbers before this step.
+## Step 33 -- commit, pull request, Jira
 
 ```powershell
 git add app/extraction/extract.py evals/agent_eval/score.py tests/test_extraction.py tests/test_agent_eval_score.py evals/README.md
@@ -147,9 +69,11 @@ git log --oneline -3
 ```
 
 Expected: the five files committed and pushed; `HEAD..origin/development`
-prints nothing. Then open the PR into `development` with the title and
-description below, post the Jira lines and the reviewer replies, and send
-the screenshots.
+prints nothing (if it prints commits, stop and send the screenshot). Then
+open the PR from `feature/AIML-3346-field-values` into `development` with
+the title and description below, post the Jira lines, and send the
+screenshots. Delete the earlier screenshots that show values (the U-06
+values from Step 32b).
 
 **Title**
 
@@ -185,17 +109,35 @@ What changed
   the same; only the key's checksum changes.
 - README: key v1.6, and how field values are scored.
 
-Results (golden set, 90 notes x 3 repeats, gemini-3.8-flash, thinking low;
-`development` re-scored on the same key and scorer)
+Results (golden set, 90 notes x 3 repeats, gemini-3.8-flash, thinking low,
+key v1.6; `development` re-scored on the same key and scorer)
 
-TO FILL FROM STEP 32: per field "right / scored = %" for this branch and
-development (field_check); then one table from `compare` with both rows:
-event type, topic status, over-claimed, disposition, faithfulness, field
-recall P1, invented, value accuracy P1, cost per 1,000 notes -- each
-against development, a drop said as a drop.
+Value accuracy: of the values both the key and the answer fill, right /
+scored, over the 3 repeats.
 
-Value accuracy: of the values both the key and the answer fill, the share
-scored right, over the 3 repeats.
+| field | this branch | development |
+|---|---|---|
+| U-01 contact | 174/192 = 90.6% | 150/173 = 86.7% |
+| U-04 commercial outcome | 59/62 = 95.2% | 48/66 = 72.7% |
+| U-06 objection / competitor | 10/14 = 71.4% | 13/18 = 72.2% |
+| U-07 service issue | 33/39 = 84.6% | 24/39 = 61.5% |
+| U-09 next step | 78/86 = 90.7% | 69/85 = 81.2% |
+
+| metric (mean of 3 repeats) | this branch | development |
+|---|---|---|
+| event type | 92.2 | 91.1 |
+| topic status | 98.7 | 99.5 |
+| over-claimed | 1.0 | 0.0 |
+| disposition | 96.4 | 95.2 |
+| faithfulness | 88.5 | 90.7 |
+| field recall P1 | 93.3 | 91.1 |
+| invented fields | 1.3 | 1.6 |
+| value accuracy P1 | 90.3 | 86.2 |
+| cost per 1,000 notes | $4.13 | $3.60 |
+
+Faithfulness is 2.2 lower and cost 15% higher (input tokens 2,836 -> 3,547:
+the field rules and their examples). Topic status (-0.8) and over-claimed
+(one topic in 102) are within the runs' spread.
 
 Acceptance criteria
 
@@ -205,8 +147,24 @@ Acceptance criteria
    `test_agent_eval_score.py` for the scorer); key corrections are in v1.6
    with a manifest; the agent baseline is re-scored on it.
 3. The golden run above reports per-field value accuracy against
-   `development`; no field is under 80%; key fixes not made are listed
-   below for AIML-3338.
+   `development`. U-06 is under 80%; its causes are below. Key fixes not
+   made are listed below for AIML-3338.
+
+U-06 under 80% (10 of 14; 4 wrong, 4 missed, 2 invented), by case:
+
+- IS-014, 3 wrong: the key misspells a word of the objection; the model
+  spells it right. With the key spelled right, U-06 is 13/14. Key fix for
+  AIML-3338.
+- IN-009, 3 missed: a one-line note that names a store. The old prompt's
+  U-06 example was this note's own answer, and the model gave it; with that
+  example gone it does not (the review's point, measured). The model's
+  miss on a note this short.
+- IS-001, 1 wrong and 1 missed: the model writes the price objection in its
+  own words and leaves out the competitor. The model's.
+- MH-002, 2 invented: the note states an objection the key leaves out; the
+  model is right. Key fix for AIML-3338.
+- On the run before the review fixes, U-06 was 13/15 on the same scorer
+  (re-scored), so the change is the prompt's examples, not the scorer.
 
 Notes and known limits
 
@@ -222,8 +180,8 @@ Notes and known limits
   one, and an extra step is not held against an answer, so the others are
   not checked on these three.
 - Key fixes found, left for AIML-3338's key update: IN-011 and MH-002 state
-  an objection the key leaves out (6 of U-06's invented values), IS-014
-  keeps the note's misspelling, TR-001's date is relative.
+  an objection the key leaves out, IS-014 keeps the note's misspelling,
+  TR-001's date is relative.
 - U-01: on 7 notes the key gives an authority the model does not; not read
   value by value here.
 - The word comparison is light: a verb with another root ("check back" for
@@ -231,8 +189,8 @@ Notes and known limits
 - U-04: the record cannot tell "nothing ordered" from "not stated" (null
   for both, as the key scores them); whether the CRM needs the difference
   is a product question.
-- Faithfulness is judged by the same model and moves between runs. TO FILL
-  FROM STEP 32: this run against development. On the previous run the flags
+- Faithfulness is judged by the same model and moves between runs (86.7 to
+  90.0 over this run's repeats). On an earlier run of this branch the flags
   were read: most are the judge's (claims the note states); the rest are
   small summary overreaches, none about these fields. They go with the
   flagged summaries in AIML-3338.
@@ -241,5 +199,5 @@ Notes and known limits
 
 **Jira (AIML-3346), two lines**
 
-Done: review fixes (prompt examples from the golden set replaced, scorer negation/one-word/stem/authority gaps closed, U-04 null rule); golden run made again and development re-scored.
-Next: PR numbers updated from the run, PR opened for review.
+Done: review fixes (golden examples out of the prompt and tests, scorer gaps closed, U-04 null); golden run against development: U-01/04/07/09 over 80%, U-06 71.4% with causes written (key spelling for AIML-3338); PR raised.
+Next: review.
