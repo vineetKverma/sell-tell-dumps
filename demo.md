@@ -82,6 +82,21 @@ After: `516412611008` extract.py (unchanged), `71baa4a5cb37` score.py,
 `compare` and `field_check` numbers only. Send the screenshots; the PR's
 tables are checked against them before Step 33.
 
+## Step 32d -- the one failing test on dev
+
+Step 32c: fingerprints matched; 1 failed, 520 passed; both re-scores
+written; `compare` and `field_check` the same as before (the PR's numbers
+stand). The failure does not happen locally, so its name and line are
+needed:
+
+```powershell
+uv run pytest tests -q --tb=line 2>&1 | Select-String -Pattern "FAILED|^E |\.py:\d+"
+```
+
+Expected: one FAILED line with the test's name, and the file and line of
+the failing assert. Send the screenshot (delete it afterwards if it shows
+a note's words).
+
 ## Step 33 -- commit, pull request, Jira
 
 ```powershell
