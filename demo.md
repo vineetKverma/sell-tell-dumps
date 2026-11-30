@@ -7,6 +7,7 @@ and comments. The prompt the model sees is unchanged (same bytes), so no new
 golden run: the two saved runs are re-scored, and the PR's numbers are
 rewritten from that output.
 
+Steps 40a and 40b are done (files taken on dev, all fingerprints match).
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
 
@@ -43,38 +44,6 @@ score.py, README.md, golden_wording.py (new), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_dataset_topup.py,
 test_extract_eval_runner.py.
-
-## Step 40a -- the branch is where the PR is
-
-```powershell
-git status --short
-git log --oneline -1
-$files = "app/extraction/extract.py", "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py", "tests/test_extraction.py", "tests/test_adk_eval_metrics.py", "tests/test_prompt_rules.py", "tests/test_dataset_topup.py", "tests/test_extract_eval_runner.py", "evals/golden_wording.py", "tests/test_golden_wording.py"
-$before = $files[0..8]; fp @before
-```
-
-Expected: only the untracked dataset scripts; last commit 72144c4;
-`516412611008` extract.py, `71baa4a5cb37` score.py, `4d0e9f1e8980`
-README.md, `6dc4a2200853` test_agent_eval_score.py, `85394da11d94`
-test_extraction.py, `8c7c8fe35010` test_adk_eval_metrics.py, `2086020ef24f`
-test_prompt_rules.py, `48eaeeff85ac` test_dataset_topup.py, `f33960f5d363`
-test_extract_eval_runner.py. If any differs, stop and send it.
-
-## Step 40b -- take the files
-
-```powershell
-foreach ($f in $files) { Invoke-WebRequest "$raw/$f" -OutFile $f -UseBasicParsing }
-fp @files
-git status --short
-```
-
-Expected: `6d4f1f211982` extract.py, `cd3ab83d571e` score.py,
-`dc42e53d3509` README.md, `4e25f11c1f0c` test_agent_eval_score.py,
-`bfba6ccbc9f9` test_extraction.py, `16a22d206d67` test_adk_eval_metrics.py,
-`ec7d23e94c8d` test_prompt_rules.py, `d8362f2d2169` test_dataset_topup.py,
-`9aec65ca64b7` test_extract_eval_runner.py, `ac8fe7018739`
-golden_wording.py, `c5dd3348b5dd` test_golden_wording.py. `git status`: the
-nine files modified, the two new ones untracked.
 
 ## Step 40c -- tests (the wording check and ruff are done)
 
