@@ -62,31 +62,21 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 45 -- one more scorer fix: a key that lists issues with commas
+## Step 45 -- the comma-list rule, answer side taken out
 
-The last screenshots (615 passed, 0 golden lines, both runs re-scored)
-showed two things to fix:
-
-- IN-001 U-07 (branch r1) went back to wrong. Its key is the only one in
-  v1.6 that lists categories with commas and no colon. Until the last fix
-  the scorer did not know the plural "missing items", so it read that key as
-  plain wording, and any one matching answer item made it right (one listed
-  issue alone was enough, wrongly). Once it knew the plural, it read the
-  other listed issues as that category's detail, and an answer giving each
-  issue as its own item scored wrong. Now a key that lists categories with
-  commas holds one item per piece, each to be found; an answer written the
-  same way is read as one item and as its pieces; a comma after a single
-  category stays its detail. The key also writes "mispick" as two words, so
-  that spelling and "mis-pick" are now the category too, and a negation is
-  checked on the words the answer used.
-- IS-003 U-07 (development r1-r3, wrong -> right): its answers say the
-  category in the plural, which the round-3 fix accepts. The `--why` line
-  said "not in" because the printer used an older match; it now uses the
-  scorer's own, and `--case` prints every value of the named cases, changed
-  or not, so IN-001 and IS-003 show item by item.
+The last screenshots: 629 passed, 0 golden lines; IN-001 U-07 now right on
+all three branch repeats (its key read as 3 items, each found) and on
+development r2; IS-003's answers hold "missing item". But development U-04
+went 47 -> 48: HL-015 r3 (one answer item starting with "order placed")
+was found by the new reading of an answer's comma list as items, and that
+same reading made "return/credit, order placed in error" count as "order
+placed" -- the reviewer's case with a comma for the colon. So only the key
+is split now (IN-001's is the only one); an answer's items are its "; "
+parts, as the prompt asks; and a key's list is also found whole in one
+answer item that holds every word of it (no word negated on one side).
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/d2cd454e424f0f69553ff9e57553ec74fd197332"
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/e01494cec321eb443dec27e0cb6995d4408f46ad"
 $f45 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py"
 fp @f45 C:/tmp/field_flips.py
 foreach ($f in $f45) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
@@ -95,30 +85,26 @@ fp @f45 C:/tmp/field_flips.py
 uv run pytest tests -q | Select-Object -Last 1
 uv run python -m evals.golden_wording | Select-Object -Last 1
 foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
-uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
 uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
 uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why --case IN-001,IS-003
+uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why --case HL-015 | Select-String -Pattern "==|U-07|U-04"
 ```
 
 Expected:
 
-- Before: `f27439aa5670` score.py, `827fdd30ce22` README.md,
-  `a3dadf2fe937` test_agent_eval_score.py, `1e0d1eb0dd31` field_flips.py.
-  After: `a1b738f125a9` score.py, `e9da41e339a2` README.md,
+- Before: `a1b738f125a9` score.py, `e9da41e339a2` README.md,
   `4667d26bddb3` test_agent_eval_score.py, `102a05eafe92` field_flips.py.
-- Tests: 629 passed, 1 xfailed (14 new rows). `0 lines hold golden wording
-  (42 files)`.
-- Both re-scores written, no INVALID. The compare rows as Step 45 (the
-  field rules do not touch those metrics). U-07 can move on either run:
-  IN-001, and any answer that lists categories with commas or writes
-  "mispick" as two words; the other fields as Step 45 (branch U-01 176,
-  U-04 59, U-06 10, U-09 78; development U-01 150, U-04 47, U-06 13,
-  U-09 69).
-- field_flips: the Step 45 changes, plus any U-07 one, each with its key
-  items "found" / "not found". Under `-- cases IN-001, IS-003 --`: IN-001's
-  key read as 3 items, and for each repeat which of them are found; IS-003's
-  answers with "missing item in". Send the screenshots.
+  After: `dd0c3a8fd7b6` score.py, `2f545a174345` README.md,
+  `c489954c0761` test_agent_eval_score.py, `496bde0b176f` field_flips.py.
+- Tests: 633 passed, 1 xfailed (4 more rows). `0 lines hold golden
+  wording (42 files)`. Both re-scores written, no INVALID.
+- field_check: branch as last time (U-01 176/16, U-04 59/3, U-06 10/4,
+  U-07 36/3, U-09 78/8); development U-04 back to 47 right, 19 wrong, the
+  rest as last time (U-01 150/23, U-06 13/5, U-07 28/11, U-09 69/16).
+- field_flips: branch HL-004, MH-014 (U-01), IN-001 r1-r3 (U-07, key items
+  found, found, found); development HS-006, MH-011 (U-01), HL-015 r3 (U-04,
+  right -> wrong), IN-001 r2, IS-003 r1-r3 (U-07). Under `-- cases HL-015
+  --`, its r3 U-04 key item "not found". Send the screenshot.
 
 ## Step 46 -- the confirmation eval, old and new prompt
 
@@ -146,14 +132,14 @@ two of each other (one run each). CORR-009 shows only if misclassified.
 
 ## Step 47 -- after Steps 45-46: update the PR, commit on dev, reply (later)
 
-Draft: the U-07 row, the flips below and the confirmation line are
-rewritten from Steps 45-46. Step 45 (round-3 scorer, both runs re-scored):
-615 passed. Against 72144c4 the branch changed 2 values (HL-004, MH-014: two
-contacts, the key's found, no authority in either), development 6 (MH-011:
-two contacts, the key's second; HS-006: its answer states "orders", the note
-none; HL-015: one item starting "order placed" with the credit only in its
-detail; IS-003 x3: the category in the plural). U-01 answers right only by
-one of the two readings: 2 on development, none saying an authority.
+Draft: rewritten from Steps 45-46 if they differ. Against 72144c4 the branch
+changes 5 values (HL-004, MH-014: two contacts, the key's found, no
+authority in either; IN-001 r1-r3: U-07, a key listing issues with commas,
+each found), development 7 (MH-011: two contacts, the key's second;
+HS-006: its answer states "orders", the note none; HL-015: one item
+starting "order placed" with the credit only in its detail; IN-001 r2;
+IS-003 x3: the category in the plural). U-01 answers right only by one of
+the two readings: 2 on development, none saying an authority.
 
 ### 47a -- replace the PR description with this
 
@@ -196,7 +182,7 @@ scored.
 | U-01 contact | 176/192 = 91.7% | 150/173 = 86.7% |
 | U-04 commercial outcome | 59/62 = 95.2% | 47/66 = 71.2% |
 | U-06 objection / competitor | 10/14 = 71.4% | 13/18 = 72.2% |
-| U-07 service issue | 33/39 = 84.6% | 27/39 = 69.2% |
+| U-07 service issue | 36/39 = 92.3% | 28/39 = 71.8% |
 | U-09 next step | 78/86 = 90.7% | 69/85 = 81.2% |
 
 | metric | this branch | development |
