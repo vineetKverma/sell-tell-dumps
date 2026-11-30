@@ -497,6 +497,7 @@ def test_next_step_value(expected, actual, ok):
     pytest.param("order placed, 12 doors", "return/credit: 12 doors; order placed", False, id="a-comma-after-one-category-is-its-detail"),
     ("order placed, 12 doors", "order placed: 12 doors", True),
     pytest.param("order placed", "return/credit, order placed in error", False, id="an-answer-s-comma-is-not-split"),
+    pytest.param("order placed: 6 units", "placed an order for 6 units", False, id="a-reordered-category-is-a-limit"),
 ])
 def test_commercial_outcome_value(expected, actual, ok):
     assert field_value_agrees("U-04", expected, actual) is ok
@@ -542,6 +543,14 @@ def test_commercial_outcome_value(expected, actual, ok):
     ("backorders, mis picks, late trucks", "backorders; mispicks; slow vans", False),
     pytest.param("damage: door dented", "missing items, damage, mispicks", False, id="a-listed-category-keeps-the-key-s-detail"),
     ("damage", "missing items, damage to doors", False),
+    # free wording reads a category's -ed / -ing forms; a start does not
+    pytest.param("backorder: faucets", "faucets backordered until May", True, id="an-inflected-category-in-free-wording"),
+    ("damage: door", "door damaged in transit", True),
+    ("mispick: keypad", "keypad mispicked", True),
+    ("damage: door", "door undamaged", False),
+    ("backorder", "no longer backordered", False),
+    pytest.param("backorder: door", "damaged door on backorder", True, id="an-inflected-word-first-is-no-category"),
+    ("damage", "mispick: damaged box", False),
 ])
 def test_service_issue_value(expected, actual, ok):
     assert field_value_agrees("U-07", expected, actual) is ok

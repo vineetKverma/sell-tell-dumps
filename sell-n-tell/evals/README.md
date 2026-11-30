@@ -249,8 +249,10 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   nor "quote created for an order placed"), and not answer it "no" ("order
   placed? no"); a shortened category is none ("quote: $400" is not "quote
   created: $400"); an answer with no category (free wording) must hold the
-  key's category, not negated ("fridges on back order"; "no damage" is not
-  "damage"). The key's detail must be in the answer, with every number it
+  key's category, not negated, its "-ed" / "-ing" forms too ("fridges on
+  back order", "faucets backordered", "door damaged"; "no damage" is not
+  "damage"); an inflected word that starts an answer describes, it is no
+  category ("damaged door on backorder" holds "backorder"). The key's detail must be in the answer, with every number it
   holds ("6 units" is not "units"). A key with no category (a U-07 issue no
   category fits) is held to the whole answer. A key that lists categories
   with commas and no colon ("backorders, mis picks, late trucks") holds one
@@ -296,7 +298,8 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   wording ("not at all likely to send") can escape it; "unable" is the only
   negating adjective read. The verbs that keep "back order" apart are a
   fixed list, and so are the category spellings (joined words, "-s"/"-es"
-  plurals). U-04 is one of its four categories or null: a stated outcome
+  plurals, "-ed"/"-ing" in free wording); a category reworded ("placed an
+  order", "created a quote") is not read -- none in either golden run. U-04 is one of its four categories or null: a stated outcome
   outside them (an order to start later, an order placed before the visit)
   is not recorded, by design of this story; whether the business wants those
   in the CRM is in AIML-3338, with TR-001's key question. The field sheet's

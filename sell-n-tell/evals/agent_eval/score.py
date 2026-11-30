@@ -424,11 +424,18 @@ def _category_of(field_id: str, text: str) -> tuple[str | None, str]:
     return None, c
 
 
-def _spelled(cat: str) -> str:
+def _spelled(cat: str, inflected: bool = False) -> str:
     """A category however its words are joined, singular or plural; a
-    category with a split spelling of its own ("miss pick") has it too."""
+    category with a split spelling of its own ("miss pick") has it too.
+    ``inflected``: also its "-ed" / "-ing" forms ("backordered", "damaged",
+    "mispicking") -- read in free wording only: an answer that starts with
+    one describes ("damaged door on backorder"), it does not name a category."""
     words = _SPLIT_SPELLING.get(cat) or r"[\s/-]*".join(map(re.escape, re.split(r"[ /]", cat)))
-    return words + r"(?:e?s)?(?![\w/-])"
+    if not inflected:
+        return words + r"(?:e?s)?(?![\w/-])"
+    if words.endswith("e"):
+        return words[:-1] + r"(?:e[sd]?|ing)(?![\w/-])"
+    return words + r"(?:e?s|ed|ing)?(?![\w/-])"
 
 
 # A one-word category also written as two ("miss picks", "mis-pick").
@@ -437,8 +444,10 @@ _SPLIT_SPELLING = {"mispick": r"miss?[\s-]*pick"}
 
 _CATEGORY_STARTS = {f: [(cat, re.compile(_spelled(cat))) for cat in sorted(cats, key=len, reverse=True)]
                     for f, cats in _CATEGORIES.items()}
-# A category anywhere in an answer's free wording ("fridges on back order").
-_CATEGORY_IN = {cat: re.compile(r"(?<![\w/-])" + _spelled(cat)) for cats in _CATEGORIES.values() for cat in cats}
+# A category anywhere in an answer's free wording ("fridges on back order",
+# "faucets backordered").
+_CATEGORY_IN = {cat: re.compile(r"(?<![\w/-])" + _spelled(cat, inflected=True))
+                for cats in _CATEGORIES.values() for cat in cats}
 # Numbers, which a detail cannot drop ("6 units" is not "units").
 _NUMBER = re.compile(r"\d+(?:[.x]\d+)*")
 
