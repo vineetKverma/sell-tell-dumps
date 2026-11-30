@@ -63,6 +63,15 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
+## Reply to add under thread #5 (score.py `_item_agrees`)
+
+Also added since: in free wording a category's -ed/-ing forms count
+("faucets backordered" = backorder); development U-07 re-scored to 32/39, in
+the PR table.
+
+Then wait for Suresh's "verified" on each thread; read the whole thread
+before resolving.
+
 ## PR description (final) -- replace the PR description with this
 
 What changed
