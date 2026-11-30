@@ -55,16 +55,38 @@ def why(fid: str, want: str, got: str) -> str:
             ok = rule(part, theirs[i] if parted else got, parted, parts)
             verdicts.append(f"p{i}:{'ok' if ok else 'differs'}")
         old_path = "parts" if got.count("|") == n - 1 else "whole"
+        said = ""
+        if fid == "U-01":     # the authority each reading finds: catalog words only
+            whole = new._clean(got)
+            for p in parts[:2]:
+                if not new._empty(p):
+                    whole = new._drop_words(whole, new._clean(p))
+            said = f"; authority said: whole {sorted(new._authority(whole)) or 'none'}"
+            if parted:
+                said += f", in parts {sorted(new._authority(theirs[2])) or 'none'}"
         return (f"key '|' {want.count('|')}, answer '|' {got.count('|')} "
-                f"(old read: {old_path}); now: {', '.join(verdicts)}")
+                f"(old read: {old_path}); now: {', '.join(verdicts)}{said}")
     if fid in new._CATEGORIES:
         cats = new._CATEGORIES[fid]
-        key = ("key cat:detail" if ":" in want else
-               "key only a category" if new._clean(want) in cats else "key no category")
+        labels = []
+        for k in new._items(want):
+            kcat, kdet = new._category_of(fid, k)
+            labels.append("no category" if kcat is None else "category + detail" if kdet else "only a category")
+        key = f"key {len(labels)} item(s): {', '.join(labels)}"
         items = []
         for item in new._items(got):
-            head = new._clean(item.split(":", 1)[0]) if ":" in item else ""
-            items.append(head if head in cats else ("free:detail" if head else "free"))
+            acat, adet = new._category_of(fid, item)
+            if acat:
+                items.append(acat)
+                continue
+            # free wording: is each key category in it, and negated there?
+            seen = []
+            for k in new._items(want):
+                kcat, _ = new._category_of(fid, k)
+                if kcat:
+                    seen.append(f"{kcat} {'in' if new._within(kcat, adet) else 'not in'}"
+                                f"{', negated' if new._stems(kcat) & new._negated(item) else ''}")
+            items.append("free" + (f" ({'; '.join(seen)})" if seen else ""))
         return f"{key}; answer {len(items)} item(s): {', '.join(items)}"
     return ""
 

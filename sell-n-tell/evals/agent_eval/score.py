@@ -242,11 +242,19 @@ _SCOPE = 2          # the words a negation covers: the next two that are not fil
 
 def _negated(text: str) -> set[str]:
     """The stems a negation covers: "do not send the quote" -> send, quote;
-    "price not too high" -> too, high; "no rush" -> rush."""
-    c, out = _clean(text), set()
-    for m in _NEGATION.finditer(c):
-        out |= {_stem(w) for w in [w for w in c[m.end():].split() if w not in _STOP][:_SCOPE]}
+    "price not too high" -> too, high; "no rush" -> rush. A negation stops at
+    punctuation: in "items not received, order placed" it does not reach
+    "order"."""
+    out: set[str] = set()
+    for clause in _CLAUSE.split(norm(text)):
+        c = _clean(clause)
+        for m in _NEGATION.finditer(c):
+            out |= {_stem(w) for w in [w for w in c[m.end():].split() if w not in _STOP][:_SCOPE]}
     return out
+
+
+# Where a negation's reach ends.
+_CLAUSE = re.compile(r"[,.;:!?()\n]|\s-\s")
 
 
 def _wording_agrees(expected: str, actual: str) -> bool:

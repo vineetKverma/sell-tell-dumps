@@ -430,6 +430,7 @@ def test_objection_value(expected, actual, ok):
     pytest.param("send price list | rep |", "send price list. | rep |", True, id="a-full-stop"),
     pytest.param("check sizes | Dana |", "check sizes | me |", False, id="the-rep-is-not-dana"),
     pytest.param("send quote | rep |", "send quote, no rush | rep |", True, id="no-rush-negates-no-key-word"),
+    ("send quote | rep |", "do not wait, send quote | rep |", True),
     pytest.param("call Kim | rep |", "Kim will call us back", False, id="us-is-not-the-rep-acting"),
     pytest.param("call Kim | rep |", "call Kim | sales rep Sam |", True, id="the-rep-with-a-name"),
     ("call Kim | rep |", "call Kim | Sam (rep) |", True),
@@ -463,6 +464,8 @@ def test_next_step_value(expected, actual, ok):
     pytest.param("quote created: $400", "quote: $400", False, id="a-shortened-category-is-none"),
     ("quote pending approval: $400", "quote: $400", False),
     pytest.param("order placed", "PO received, order placed for 12 units", True, id="no-category-the-key-s-in-it"),
+    pytest.param("order placed", "credit for items not received, order placed to complete", True, id="a-negation-stops-at-a-comma"),
+    ("order placed", "credit for items, not order placed", False),
     ("order placed", "order placed for 12 units", True),
 ])
 def test_commercial_outcome_value(expected, actual, ok):
