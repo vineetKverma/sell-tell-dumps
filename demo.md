@@ -1,8 +1,8 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
-The PR is open from `feature/AIML-3346-field-values` (commit 72144c4). Review
-round 1's ten comments and the internal rounds' findings are fixed; nothing
-is committed on dev yet. The extract() prompt's bytes are unchanged, so no new
+The PR is open from `feature/AIML-3346-field-values`; the review fixes are
+committed and pushed on dev (47b8ac8, 12 files). Review
+round 1's ten comments and the internal rounds' findings are fixed. The extract() prompt's bytes are unchanged, so no new
 golden run: the saved runs are re-scored. tests/test_dataset_topup.py is not
 a dev file: never commit it. Both rounds, each finding with its change and
 reply: `sell-n-tell/docs/review_3346_round1.md` (local).
@@ -62,7 +62,7 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 47 -- update the PR, commit on dev, reply
+## Step 47 -- update the PR, reply, Jira
 
 Numbers final (633 passed, both runs re-scored; confirmation eval old and
 new prompt run). Against 72144c4 the branch
@@ -151,20 +151,6 @@ visit keyed both ways; the U-04 prompt rule for existing quotes; whether
 U-04 should keep outcomes outside its four categories; the field sheet's
 U-04 "or none"; a baseline from runs with fields filled, with
 value_accuracy gated.
-
-### 47b -- commit and push on dev
-
-```powershell
-git add app/extraction/extract.py app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json evals/README.md evals/agent_eval/score.py evals/golden_wording.py tests/test_adk_eval_metrics.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py tests/test_extraction.py tests/test_golden_wording.py tests/test_prompt_rules.py
-git status --short
-git commit -m "Review fixes: field scorer rules, golden-wording check"
-git push
-git log --oneline -1
-```
-
-Expected: the twelve files staged; untracked only evals/dataset/ and the two
-test_dataset_fix_ files (never test_dataset_topup.py, which is gone); push
-succeeds. Send the screenshot.
 
 ### 47c -- reply on each thread (then wait for "verified" before resolving)
 
