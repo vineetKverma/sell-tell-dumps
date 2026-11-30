@@ -349,6 +349,11 @@ def test_value_agrees(expected, actual, ok):
     pytest.param("Alex | GM | unknown", "Alex | | unknown", False, id="the-key-s-role-dropped"),
     pytest.param("Alex | GM | unknown", "Alex, general manager", True, id="gm-written-out-no-parts"),
     pytest.param("Alex | GM | unknown", "Alex | general manager", True, id="trailing-part-left-out"),
+    pytest.param("Alex | GM | unknown", "Alex, GM | unknown", True, id="parts-out-of-place-read-whole-too"),
+    ("Alex | GM | unknown", "Alex, buyer | unknown", False),
+    pytest.param("Alex | | unknown", "Alex | | unknown; Jordan | buyer | unknown", True, id="two-contacts-the-first"),
+    pytest.param("Jordan | | unknown", "Alex | | unknown; Jordan | buyer | unknown", True, id="two-contacts-the-second"),
+    ("Kim | | unknown", "Alex | | unknown; Jordan | buyer | unknown", False),
     pytest.param("Alex | | unknown", "Alex, order desk clerk", False, id="no-parts-and-no-role-in-the-key-a-role-word-reads-as-authori"),
     pytest.param("Alex", "Alex | buyer | orders", True, id="a-key-without-parts-its-name-only"),
 ])
@@ -458,7 +463,9 @@ def test_commercial_outcome_value(expected, actual, ok):
     ("backorder", "fridges sent back; order again", False),
     pytest.param("backorder; mispick", "mispick; backorder", True, id="several-items-any-order"),
     ("backorder: compressor; mispick: faucet", "mispick: faucet; backorder: compressor", True),
-    pytest.param("backorder", "customer sent it back order again", False, id="back-order-only-where-a-category-stands"),
+    pytest.param("backorder", "customer sent it back order again", False, id="back-order-after-sent-it-is-not-the-category"),
+    pytest.param("backorder", "compressor back order, due Friday", True, id="back-order-inside-an-item"),
+    ("backorder", "doors came back order again", False),
     ("damage", "mispick: damage to the box", False),
 ])
 def test_service_issue_value(expected, actual, ok):

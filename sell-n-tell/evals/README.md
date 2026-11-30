@@ -227,10 +227,13 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   (`field_value_agrees` in `evals/agent_eval/score.py`). U-01 "name | role |
   authority", U-06 "competitor | objection" and U-09 "action | owner | date"
   are compared part by part: a part the key fills must be in the answer's
-  part at the same place. An answer with any "|" is read in parts (a part
-  left out at the end is empty: "send samples | rep" = "send samples | rep |");
-  only an answer with no "|" at all is read as a whole, each key part
-  anywhere in it. A key with fewer parts is compared on the parts it has.
+  part at the same place when the answer has the field's "|" count; an
+  answer with no "|" is read as a whole, each key part anywhere in it. An
+  answer with another count (a part left out at the end, "send samples |
+  rep"; two contacts with "; " between; name and role together before one
+  "|") agrees if either reading does: in parts, padded or cut to the
+  field's count, or as a whole. A key with fewer parts is compared on the
+  parts it has.
   U-01's authority by its word (an added one is not held against the
   answer; the key's name and role are not read as one), and the key's
   "unknown" fails an answer that says orders, approves or neither; "GM" is
@@ -249,9 +252,9 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   "bring", "boxes" = "box"; an ending stays when no vowel is left before it:
   "bring", "thing"), the rep however written ("let me know" = "let rep
   know"); a negation on one side only fails ("do not send quote"). The owner
-  is "rep" when the rep does it. "Back order" is "backorder" where the
-  category stands (at the start of an item or "on back order", not "sent it
-  back order again"), and a full stop is not part of a word.
+  is "rep" when the rep does it. "Back order" is "backorder" ("compressor
+  back order"), except after a verb that goes with "back" ("sent it back
+  order again"), and a full stop is not part of a word.
 - Known limits of the field rules: an answer with no "|" at all cannot tell
   a role from an authority, so with no role in the key "order desk clerk"
   reads as "orders"; "agreed" is not "agree" (an "-ed" after "ee" stays, as

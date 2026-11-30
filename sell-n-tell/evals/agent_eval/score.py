@@ -154,14 +154,20 @@ def _items(value: str) -> list[str]:
 
 
 # One spelling of a category written as one word or two ("back order",
-# "back-order"): the key and the answer use either -- where the category
-# stands (at the start, after "; ", or "on back order"), not in "sent it back
-# order again".
-_ONE_WORD = re.compile(r"(^|; |\bon )back[\s-]+order")
+# "back-order"): the key and the answer use either -- but not after a verb
+# that goes with "back" ("sent it back order again", "came back, order").
+_ONE_WORD = re.compile(r"\bback[\s-]+order")
+_GOES_BACK = re.compile(r"\b(?:send|sent|sending|ship\w*|came|come|coming|bring\w*|brought|put\w*|call\w*|went|go|going|"
+                        r"got|get\w*|gave|give\w*|took|take\w*|return\w*|mov\w+|pull\w*|push\w*)"
+                        r"(?:\s+(?:it|them|this|that|these|those|everything))?\s+$")
+
+
+def _one_word(text: str) -> str:
+    return _ONE_WORD.sub(lambda m: m.group(0) if _GOES_BACK.search(text[:m.start()]) else "backorder", text)
 
 
 def _clean(text: str) -> str:
-    a = _same_number(_DIMENSION.sub(r"\1x", _ONE_WORD.sub(r"\1backorder", norm(text).strip())))
+    a = _same_number(_DIMENSION.sub(r"\1x", _one_word(norm(text))))
     a = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", a)      # a full stop is not part of a word; "5.5" keeps its point
     return re.sub(r"[^\w$%./-]+", " ", a).strip()
 
@@ -354,13 +360,25 @@ _ALWAYS = frozenset({("U-01", 2)})
 
 def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
     """Each part the key fills must be in the answer's part at the same place
-    -- or anywhere in the answer when it has no "|" at all. A part the key
-    leaves empty does not count against the answer (except U-01's
-    authority); a part the key does not write (a key with fewer "|") is not
-    compared."""
+    (an answer with the field's "|" count), or anywhere in the answer (an
+    answer with no "|"). An answer with another "|" count (a part dropped at
+    the end, two contacts, the parts out of place) agrees if either reading
+    does. A part the key leaves empty does not count against the answer
+    (except U-01's authority); a part the key does not write (a key with fewer
+    "|") is not compared."""
     n = _PARTS[field_id]
     want = [p.strip() for p in expected.split("|")][:n]
-    got = _split(actual, n) if "|" in actual else None
+    pipes = actual.count("|")
+    if pipes == n - 1:
+        return _read(field_id, want, _split(actual, n), actual)
+    if pipes == 0:
+        return _read(field_id, want, None, actual)
+    return _read(field_id, want, _split(actual, n), actual) or _read(field_id, want, None, actual)
+
+
+def _read(field_id: str, want: list[str], got: list[str] | None, actual: str) -> bool:
+    """The key's parts against the answer's (``got``) or, with none, against
+    the whole answer."""
     for i, part in enumerate(want):
         if _empty(part) and (field_id, i) not in _ALWAYS:
             continue
