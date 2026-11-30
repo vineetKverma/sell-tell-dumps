@@ -73,40 +73,7 @@ category ("damaged door on backorder" holds "backorder"). Reworded
 categories ("placed an order", "created a quote": 0 in both runs) are a
 README limit.
 
-### 49a -- take the files, test, re-score
-
-```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/b0f2069bec6029e744df9fea1f270f0aea10d27f"
-$f49 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py"
-fp @f49
-foreach ($f in $f49) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp @f49
-uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
-uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
-uv run python C:/tmp/inflect_count.py "evals/runs/$dev-v16" "evals/runs/$new"
-```
-
-Expected:
-
-- Before (the dev commit): `dd0c3a8fd7b6` score.py, `2f545a174345`
-  README.md, `c489954c0761` test_agent_eval_score.py. After:
-  `010946d22e51` score.py, `38ea3a0bc7d2` README.md, `79744e433d9e`
-  test_agent_eval_score.py.
-- Tests: 641 passed, 1 xfailed (8 new rows). `0 lines hold golden
-  wording (42 files)`. Both re-scores written, no INVALID.
-- field_check: branch as before (U-01 176/16, U-04 59/3, U-06 10/4, U-07
-  36/3, U-09 78/8); development U-07 32 right, 7 wrong, the rest as before
-  (U-01 150/23, U-04 47/19, U-06 13/5, U-09 69/16).
-- field_flips (now against the dev commit): the branch 0 values changed;
-  development 4, all U-07 wrong -> right: HL-004 r1-r3, HS-001 r2.
-- inflect_count: development "0 hold an inflected category" (wrong U-07 7),
-  branch 0. Send the screenshot.
-
-### 49b -- commit and push on dev (after the 49a check)
+### 49b -- commit and push on dev (49a checked: 641 passed, development U-07 32/39, 4 flips as predicted)
 
 ```powershell
 git add evals/agent_eval/score.py evals/README.md tests/test_agent_eval_score.py
