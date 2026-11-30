@@ -62,24 +62,69 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 48 -- count development's inflected category answers (internal review)
+## Step 49 -- a category's -ed / -ing forms (internal review), re-score, commit
 
-The PR text, replies and Jira are posted. The internal review asks whether
-development's U-04 / U-07 is under-scored: its prompt has no category
-format, so its answers are free wording, and the scorer needs the
-category's own word ("faucets backordered" is not "backorder"). This counts,
-on both runs, the wrong U-04 / U-07 values whose answer holds an inflected
-category, and whether reading the inflection would make each right. No
-model calls; ids and catalog words only.
+Step 48 found 4 of development's wrong U-07 values holding an inflected
+category (HL-004 r1-r3 "backordered", HS-001 r2 "mispicked"), each right
+if read; none on U-04, none on the branch, no "no," answers. So the scorer
+now reads a category's -ed / -ing forms in free wording ("faucets
+backordered", "door damaged"); an answer that starts with one is still no
+category ("damaged door on backorder" holds "backorder"). Reworded
+categories ("placed an order", "created a quote": 0 in both runs) are a
+README limit.
+
+### 49a -- take the files, test, re-score
 
 ```powershell
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ec123d516f78a7581b6fb8adce173cc30e7f7cc5/tools/inflect_count.py" -OutFile C:/tmp/inflect_count.py -UseBasicParsing
-fp C:/tmp/inflect_count.py
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/b0f2069bec6029e744df9fea1f270f0aea10d27f"
+$f49 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py"
+fp @f49
+foreach ($f in $f49) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp @f49
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording | Select-Object -Last 1
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
+uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
+uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
 uv run python C:/tmp/inflect_count.py "evals/runs/$dev-v16" "evals/runs/$new"
 ```
 
-Expected: fingerprint `f1264d811405` inflect_count.py. Per run: the wrong
-U-04 / U-07 counts (development 19 / 11, branch 3 / 3), each wrong value
-that holds an inflected form with "would be right" or "still wrong", the
-totals, and how many wrong answers start with "no,". Send the screenshot;
-whether the scorer or the PR text changes depends on these counts.
+Expected:
+
+- Before (the dev commit): `dd0c3a8fd7b6` score.py, `2f545a174345`
+  README.md, `c489954c0761` test_agent_eval_score.py. After:
+  `010946d22e51` score.py, `38ea3a0bc7d2` README.md, `79744e433d9e`
+  test_agent_eval_score.py.
+- Tests: 641 passed, 1 xfailed (8 new rows). `0 lines hold golden
+  wording (42 files)`. Both re-scores written, no INVALID.
+- field_check: branch as before (U-01 176/16, U-04 59/3, U-06 10/4, U-07
+  36/3, U-09 78/8); development U-07 32 right, 7 wrong, the rest as before
+  (U-01 150/23, U-04 47/19, U-06 13/5, U-09 69/16).
+- field_flips (now against the dev commit): the branch 0 values changed;
+  development 4, all U-07 wrong -> right: HL-004 r1-r3, HS-001 r2.
+- inflect_count: development "0 hold an inflected category" (wrong U-07 7),
+  branch 0. Send the screenshot.
+
+### 49b -- commit and push on dev (after the 49a check)
+
+```powershell
+git add evals/agent_eval/score.py evals/README.md tests/test_agent_eval_score.py
+git status --short
+git commit -m "Scorer: a category's -ed/-ing forms in free wording"
+git push
+git log --oneline -1
+```
+
+Expected: three files staged; untracked only evals/dataset/ and the two
+test_dataset_fix_ files. Send the screenshot.
+
+### 49c -- PR description, two edits
+
+In the results table, the U-07 row becomes:
+
+| U-07 service issue | 36/39 = 92.3% | 32/39 = 82.1% |
+
+In "What changed", the scorer bullet's "compared exactly (however its words
+are joined, or plural)" becomes "compared exactly (however its words are
+joined, or plural; in free wording also its -ed / -ing forms)".
