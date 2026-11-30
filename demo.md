@@ -54,43 +54,15 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 43b -- one more fix; confirm the two development changes
+## Step 44 -- update the PR, commit on dev, reply
 
-Step 43 is done: 572 passed, no golden wording, both runs re-scored. The
-branch did not move (U-01 176/192, U-04 59/62, U-06 10/14, U-07 34/39, U-09
-78/86). Development moved twice: U-01 HS-006 r3 right -> wrong (149/173) and
-U-04 HL-015 r3 right -> wrong (47/66). One possible cause is a scorer gap,
-now fixed: a negation reached past a comma ("items not received, order
-placed"). field_flips now also prints, in catalog words only, the authority
-each U-01 reading finds and, for a category answer, whether the key's
-category is in it and negated there.
-
-```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/dcf85d4c01d1e3b5249b76565de7fa12894f8318"
-$f43b = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py"
-foreach ($f in $f43b) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-Invoke-WebRequest "$rawc/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
-fp @f43b C:/tmp/field_flips.py
-uv run pytest tests -q | Select-Object -Last 1
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
-uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
-```
-
-Expected: `e5b170741732` score.py, `ceab4daaa955` test_agent_eval_score.py,
-`423ed1039dac` field_flips.py; 575 passed, 1 xfailed; both re-scores
-written. In field_flips' development lines: HS-006 shows the authority its
-answer states (expected "orders" or "approves": the note states none, so
-wrong is right); HL-015 is either gone (it was the negation; back to right,
-U-04 48/66) or shows its answer starting with return/credit with the order
-inside that one item (then wrong stands: a category in the detail does not
-count, the reviewer's own case). Send the screenshots.
-
-## Step 44 -- after Step 43b: update the PR, commit on dev, reply (later)
-
-Draft: the field table and the "What changed" scorer line are rewritten from
-Step 43b's numbers before this goes out.
+Numbers final (Step 43b: 575 passed; both runs re-scored with the reviewed
+scorer). Against 72144c4 the branch changed 3 values (HL-004, MH-014: two
+contacts, the key's found, no authority in either reading; IN-001: U-07
+items), development 2 (HS-006: its answer states "orders", the note none;
+HL-015: one item starting "order placed" with the credit only in its
+detail). U-01 answers right only by one of the two readings: 2 on the
+branch, 2 on development, none saying an authority.
 
 ### 44a -- replace the PR description with this
 
@@ -103,11 +75,12 @@ What changed
   created". No example is a golden note's wording or key value.
 - Scorer (`field_value_agrees`): U-01, U-06, U-09 compared part by part
   (an answer with an unexpected "|" count read in parts or whole, either
-  agreeing, but U-01's "unknown" authority ruled out in both); U-04 / U-07
-  by the category the answer starts with, compared exactly, then the
-  detail; U-04, U-07, U-09 hold several items; word
-  matching with filler words, regular word forms and "me"/"we" = "rep"; a
-  key word negated on one side only fails.
+  agreeing, but U-01's "unknown" authority ruled out in both; a negated
+  authority is not said); U-04 / U-07 by the category the answer starts
+  with, compared exactly, then the detail; U-04, U-07, U-09 hold several
+  items; word matching with filler words, regular word forms and "me"/"we"
+  = "rep"; a key word negated on one side only fails (a negation stops at
+  punctuation). Known limits in the README.
 - Answer key v1.6 (bucket `golden_v1.6`, manifest lists the 8 edits): field
   values only. Agent baseline re-scored on it, unchanged (it fills no
   fields, so this is not a test of the scorer).
@@ -123,8 +96,8 @@ scored.
 
 | field | this branch | development |
 |---|---|---|
-| U-01 contact | 176/192 = 91.7% | 151/173 = 87.3% |
-| U-04 commercial outcome | 59/62 = 95.2% | 48/66 = 72.7% |
+| U-01 contact | 176/192 = 91.7% | 149/173 = 86.1% |
+| U-04 commercial outcome | 59/62 = 95.2% | 47/66 = 71.2% |
 | U-06 objection / competitor | 10/14 = 71.4% | 13/18 = 72.2% |
 | U-07 service issue | 34/39 = 87.2% | 24/39 = 61.5% |
 | U-09 next step | 78/86 = 90.7% | 69/85 = 81.2% |
@@ -204,6 +177,22 @@ succeeds. Send the screenshot.
     in parts, none reads whole, any other count agrees if either reading
     does (padding alone marked complete but misplaced answers wrong on the
     re-score). No-pipe "order desk clerk" is pinned as a known limit.
+
+Round 2 (the comment with the findings list), one reply:
+
+Thanks -- all reproduced and fixed, each with test rows: the "unknown"
+authority now holds in both readings (U-01 answers right by one reading
+only: 2 per run, none with an authority); the category is the known one an
+answer starts with, compared exactly, free wording must hold it un-negated;
+a negation covers only its next two words up to punctuation; negated
+authority not said, "ordering" read; "us" is not the rep acting; add/off
+kept (other stem pairs and the back-order verb list are README limits). The
+wording check now reads app/**/*.py and *.yaml, both quote types, every line
+and U-09 owners; it found one golden name in the confirmation prompt,
+replaced. U-06 line fixed (IS-014 x3 + IS-001 wrong; IN-009 x3 + IS-001
+missed). The demo.md list is fixed; test_dataset_topup.py is local-only, not
+on dev or in CI. Re-scored: branch unchanged; development U-01 149/173, U-04
+47/66.
 
 ### 44d -- Jira (AIML-3346), two lines
 
