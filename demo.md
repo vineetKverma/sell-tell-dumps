@@ -1,8 +1,8 @@
 # AIML-3346 -- the must-capture fields: prompt formats, part-by-part scoring, key v1.6
 
 The PR is open from `feature/AIML-3346-field-values` (commit 72144c4). Review
-round 1's ten comments and round 2's findings are fixed; nothing is
-committed on dev yet. The extract() prompt's bytes are unchanged, so no new
+round 1's ten comments and the internal rounds' findings are fixed; nothing
+is committed on dev yet. The extract() prompt's bytes are unchanged, so no new
 golden run: the saved runs are re-scored. tests/test_dataset_topup.py is not
 a dev file: never commit it. Both rounds, each finding with its change and
 reply: `sell-n-tell/docs/review_3346_round1.md` (local).
@@ -48,43 +48,85 @@ wording check reads the agent prompt, single quotes and every line (it
 found and replaced one golden name in the confirmation prompt); the PR's
 U-06 line fixed.
 
+Round 3 (the probes of round 2's rules): contacts in one answer read one by
+one; "add"/"adding" agree again; the rep as owner named alone; "not
+interested" = "no interest"; more negations ("unable", "neither ... nor",
+"never, ever"); categories however joined or plural, a "no" answer is none,
+a detail keeps its numbers; the wording check reads names in Title Case,
+capitals and with "'s". Then (Step 45) a key that lists categories with
+commas is read as items.
+
 Files for the PR (12): extract.py (two comments only), score.py, README.md,
 golden_wording.py (new), confirmation.py (one example name),
 confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 45 -- the last scorer fixes: take the files, test, re-score, confirmation eval
+## Step 45 -- one more scorer fix: a key that lists issues with commas
 
-The internal review of the round-2 rules found holes in them (and some older
-gaps); all are fixed, each with test rows, or written as README limits:
-contacts in one answer are read one by one; "add"/"adding" agree again; the
-rep as owner must be named alone ("Dana, not me" is not the rep); "not
-interested" = "no interest"; negations: "unable", "neither ... nor", "will
-not be able to", "never, ever"; categories however joined or plural, a "no"
-answer is no category, a detail keeps its numbers; the wording check reads
-names in Title Case, capitals and with "'s". The confirmation prompt's one
-example name changed last round, so its eval runs with the old and the new
-prompt here.
+The last screenshots (615 passed, 0 golden lines, both runs re-scored)
+showed two things to fix:
+
+- IN-001 U-07 (branch r1) went back to wrong. Its key is the only one in
+  v1.6 that lists categories with commas and no colon. Until the last fix
+  the scorer did not know the plural "missing items", so it read that key as
+  plain wording, and any one matching answer item made it right (one listed
+  issue alone was enough, wrongly). Once it knew the plural, it read the
+  other listed issues as that category's detail, and an answer giving each
+  issue as its own item scored wrong. Now a key that lists categories with
+  commas holds one item per piece, each to be found; an answer written the
+  same way is read as one item and as its pieces; a comma after a single
+  category stays its detail. The key also writes "mispick" as two words, so
+  that spelling and "mis-pick" are now the category too, and a negation is
+  checked on the words the answer used.
+- IS-003 U-07 (development r1-r3, wrong -> right): its answers say the
+  category in the plural, which the round-3 fix accepts. The `--why` line
+  said "not in" because the printer used an older match; it now uses the
+  scorer's own, and `--case` prints every value of the named cases, changed
+  or not, so IN-001 and IS-003 show item by item.
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/fdbf36735ff155d8712ea9082e097828b3d91838"
-$f45 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py", "evals/golden_wording.py", "tests/test_golden_wording.py"
-fp @f45
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/d2cd454e424f0f69553ff9e57553ec74fd197332"
+$f45 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py"
+fp @f45 C:/tmp/field_flips.py
 foreach ($f in $f45) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
 Invoke-WebRequest "$rawc/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
 fp @f45 C:/tmp/field_flips.py
 uv run pytest tests -q | Select-Object -Last 1
 uv run python -m evals.golden_wording | Select-Object -Last 1
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
 uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
 uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
 uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
+uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why --case IN-001,IS-003
 ```
 
-Then the confirmation eval, old prompt and cases first, then the new (two
-model runs of 117 cases each; the stash holds only those two files):
+Expected:
+
+- Before: `f27439aa5670` score.py, `827fdd30ce22` README.md,
+  `a3dadf2fe937` test_agent_eval_score.py, `1e0d1eb0dd31` field_flips.py.
+  After: `a1b738f125a9` score.py, `e9da41e339a2` README.md,
+  `4667d26bddb3` test_agent_eval_score.py, `102a05eafe92` field_flips.py.
+- Tests: 629 passed, 1 xfailed (14 new rows). `0 lines hold golden wording
+  (42 files)`.
+- Both re-scores written, no INVALID. The compare rows as Step 45 (the
+  field rules do not touch those metrics). U-07 can move on either run:
+  IN-001, and any answer that lists categories with commas or writes
+  "mispick" as two words; the other fields as Step 45 (branch U-01 176,
+  U-04 59, U-06 10, U-09 78; development U-01 150, U-04 47, U-06 13,
+  U-09 69).
+- field_flips: the Step 45 changes, plus any U-07 one, each with its key
+  items "found" / "not found". Under `-- cases IN-001, IS-003 --`: IN-001's
+  key read as 3 items, and for each repeat which of them are found; IS-003's
+  answers with "missing item in". Send the screenshots.
+
+## Step 46 -- the confirmation eval, old and new prompt
+
+The confirmation prompt's one example name changed last round, so its eval
+runs with the old and the new prompt here (not run yet).
+
+Old prompt and cases first, then the new (two model runs of 117 cases
+each; the stash holds only those two files):
 
 ```powershell
 git stash push -- app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json
@@ -96,39 +138,24 @@ uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_new.md | Selec
 git status --short
 ```
 
-Expected:
+Expected: during the old run `64bbdc5a51ad` confirmation.py; after the pop
+`5ea66f436ea7` confirmation.py and `fe63c44b7fe9` cases. Both runs: gating
+passed, 0 false confirms, 0 errors, 0 timeouts; accuracy within a case or
+two of each other (one run each). CORR-009 shows only if misclassified.
+`git status` as before (the stash popped). Send the screenshots.
 
-- Before: `e5b170741732` score.py, `1dab7e425f4b` README.md,
-  `ceab4daaa955` test_agent_eval_score.py, `dfb800baa494` golden_wording.py,
-  `bcfa0de70979` test_golden_wording.py. After: `f27439aa5670` score.py,
-  `827fdd30ce22` README.md, `a3dadf2fe937` test_agent_eval_score.py,
-  `1c27dbb64e7f` golden_wording.py, `81e9bb08ca79` test_golden_wording.py,
-  `1e0d1eb0dd31` field_flips.py.
-- Tests: 615 passed, 1 xfailed (40 new; dev also runs the two untracked
-  test_dataset_fix_ files, 7 tests, not in the PR). `0 lines hold golden
-  wording`.
-- Both re-scores written, no INVALID. U-01, U-04, U-07 or U-09 can move on
-  either run (owner, numbers, spellings); field_flips lists every changed
-  value against 72144c4 with its shape (U-01 per contact).
-- Confirmation: during the old run `64bbdc5a51ad` confirmation.py; after the
-  pop `5ea66f436ea7` confirmation.py and `fe63c44b7fe9` cases. Both runs:
-  gating passed, 0 false confirms, 0 errors, 0 timeouts; accuracy within a
-  case or two of each other (one run each). CORR-009 shows only if
-  misclassified. `git status` as before (the stash popped). Send the
-  screenshots.
+## Step 47 -- after Steps 45-46: update the PR, commit on dev, reply (later)
 
-## Step 46 -- after Step 45: update the PR, commit on dev, reply (later)
+Draft: the U-07 row, the flips below and the confirmation line are
+rewritten from Steps 45-46. Step 45 (round-3 scorer, both runs re-scored):
+615 passed. Against 72144c4 the branch changed 2 values (HL-004, MH-014: two
+contacts, the key's found, no authority in either), development 6 (MH-011:
+two contacts, the key's second; HS-006: its answer states "orders", the note
+none; HL-015: one item starting "order placed" with the credit only in its
+detail; IS-003 x3: the category in the plural). U-01 answers right only by
+one of the two readings: 2 on development, none saying an authority.
 
-Draft: the table, the counts below and the confirmation line are rewritten
-from Step 45's output before this goes out. Step 43b (before the last fixes):
-575 passed; both runs re-scored. Against 72144c4 the branch changed 3 values (HL-004, MH-014: two
-contacts, the key's found, no authority in either reading; IN-001: U-07
-items), development 2 (HS-006: its answer states "orders", the note none;
-HL-015: one item starting "order placed" with the credit only in its
-detail). U-01 answers right only by one of the two readings: 2 on the
-branch, 2 on development, none saying an authority.
-
-### 46a -- replace the PR description with this
+### 47a -- replace the PR description with this
 
 What changed
 
@@ -141,10 +168,13 @@ What changed
   (an answer with an unexpected "|" count read in parts or whole, either
   agreeing, but U-01's "unknown" authority ruled out in both; a negated
   authority is not said); U-04 / U-07 by the category the answer starts
-  with, compared exactly, then the detail; U-04, U-07, U-09 hold several
-  items; word matching with filler words, regular word forms and "me"/"we"
+  with, compared exactly (however its words are joined, or plural), then
+  the detail with its numbers; U-01, U-04, U-07, U-09 hold several items,
+  each read on its own (a key listing categories with commas too); the rep
+  as owner must be named alone; word matching with filler words, regular word forms and "me"/"we"
   = "rep"; a key word negated on one side only fails (a negation stops at
-  punctuation). Known limits in the README.
+  punctuation; "unable", "neither ... nor" read). Known limits in the
+  README.
 - Answer key v1.6 (bucket `golden_v1.6`, manifest lists the 8 edits): field
   values only. Agent baseline re-scored on it, unchanged (it fills no
   fields, so this is not a test of the scorer).
@@ -163,10 +193,10 @@ scored.
 
 | field | this branch | development |
 |---|---|---|
-| U-01 contact | 176/192 = 91.7% | 149/173 = 86.1% |
+| U-01 contact | 176/192 = 91.7% | 150/173 = 86.7% |
 | U-04 commercial outcome | 59/62 = 95.2% | 47/66 = 71.2% |
 | U-06 objection / competitor | 10/14 = 71.4% | 13/18 = 72.2% |
-| U-07 service issue | 34/39 = 87.2% | 24/39 = 61.5% |
+| U-07 service issue | 33/39 = 84.6% | 27/39 = 69.2% |
 | U-09 next step | 78/86 = 90.7% | 69/85 = 81.2% |
 
 | metric | this branch | development |
@@ -202,7 +232,7 @@ U-04 should keep outcomes outside its four categories; the field sheet's
 U-04 "or none"; a baseline from runs with fields filled, with
 value_accuracy gated.
 
-### 46b -- commit and push on dev
+### 47b -- commit and push on dev
 
 ```powershell
 git add app/extraction/extract.py app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json evals/README.md evals/agent_eval/score.py evals/golden_wording.py tests/test_adk_eval_metrics.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py tests/test_extraction.py tests/test_golden_wording.py tests/test_prompt_rules.py
@@ -216,7 +246,7 @@ Expected: the twelve files staged; untracked only evals/dataset/ and the two
 test_dataset_fix_ files (never test_dataset_topup.py, which is gone); push
 succeeds. Send the screenshot.
 
-### 46c -- reply on each thread (then wait for "verified" before resolving)
+### 47c -- reply on each thread (then wait for "verified" before resolving)
 
 1. test_agent_eval_score.py (test ids): Split per field; commented rows
    carry ids; the U-04 row moved; your probe rows added.
@@ -248,7 +278,7 @@ succeeds. Send the screenshot.
     does, but a key's "unknown" authority must hold in both; contacts in one
     answer are read one by one. No-pipe "order desk clerk" is a known limit.
 
-### 46d -- Jira (AIML-3346), two lines
+### 47d -- Jira (AIML-3346), two lines
 
 Done: PR review fixes (field scorer rules, golden-wording check committed, README limits); both runs re-scored: U-01/04/07/09 over 80%, U-06 71.4% (development 72.2%).
 Next: reviewer verification, then merge.
