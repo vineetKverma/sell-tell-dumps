@@ -64,27 +64,36 @@ test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
 ## Step 46 -- the confirmation eval, old and new prompt
 
-The confirmation prompt's one example name changed last round, so its eval
-runs with the old and the new prompt here (not run yet).
-
-Old prompt and cases first, then the new (two model runs of 117 cases
-each; the stash holds only those two files):
+The confirmation prompt's one example name changed, so its eval runs with
+the old and the new prompt. The last try stopped before any case ("Gemini
+API does not support project/location"): the confirmation eval does not
+read app/.env as the other evals do, so Vertex was off in that shell. The
+first line loads app/.env into this shell (names only printed, no values).
 
 ```powershell
+foreach ($l in Get-Content app/.env) { if ($l -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Trim().Trim('"'); $Matches[1] } }
+git stash list
+git status --short
 git stash push -- app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json
 fp app/voice_notes_agent/confirmation.py
-uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_old.md | Select-String -Pattern "Gating Status|False Confirms|Crashes|Timeouts:|Overall Accuracy|CORR-009"
+uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_old.md 2>&1 | Select-String -Pattern "Gating Status|False Confirms|Crashes|Timeouts:|Overall Accuracy|CORR-009|Error"
 git stash pop
 fp app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json
-uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_new.md | Select-String -Pattern "Gating Status|False Confirms|Crashes|Timeouts:|Overall Accuracy|CORR-009"
+uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_new.md 2>&1 | Select-String -Pattern "Gating Status|False Confirms|Crashes|Timeouts:|Overall Accuracy|CORR-009|Error"
+git stash list
 git status --short
 ```
 
-Expected: during the old run `64bbdc5a51ad` confirmation.py; after the pop
+Expected: the first line prints the variable names in app/.env (with
+GOOGLE_GENAI_USE_VERTEXAI and GOOGLE_CLOUD_PROJECT among them). The first
+`git stash list` is empty -- if it shows an entry from the last try, stop and
+send the screenshot. `git status` shows confirmation.py and the cases file
+modified. During the old run `64bbdc5a51ad` confirmation.py; after the pop
 `5ea66f436ea7` confirmation.py and `fe63c44b7fe9` cases. Both runs: gating
-passed, 0 false confirms, 0 errors, 0 timeouts; accuracy within a case or
-two of each other (one run each). CORR-009 shows only if misclassified.
-`git status` as before (the stash popped). Send the screenshots.
+passed, 0 false confirms, 0 crashes, 0 timeouts, no Error line; accuracy
+within a case or two of each other (one run each). CORR-009 shows only if
+misclassified. The last `git stash list` is empty and `git status` as at
+the start. Send the screenshots.
 
 ## Step 47 -- after Step 46: update the PR, commit on dev, reply (later)
 
