@@ -62,43 +62,10 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 46 -- the confirmation eval, old and new prompt
+## Step 47 -- update the PR, commit on dev, reply
 
-The confirmation prompt's one example name changed, so its eval runs with
-the old and the new prompt. The last try stopped before any case ("Gemini
-API does not support project/location"): the confirmation eval does not
-read app/.env as the other evals do, so Vertex was off in that shell. The
-first line loads app/.env into this shell (names only printed, no values).
-
-```powershell
-foreach ($l in Get-Content app/.env) { if ($l -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Trim().Trim('"'); $Matches[1] } }
-git stash list
-git status --short
-git stash push -- app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json
-fp app/voice_notes_agent/confirmation.py
-uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_old.md 2>&1 | Select-String -Pattern "Gating Status|False Confirms|Crashes|Timeouts:|Overall Accuracy|CORR-009|Error"
-git stash pop
-fp app/voice_notes_agent/confirmation.py evals/confirmation_eval/confirmation_eval_cases.json
-uv run python -m evals.confirmation_eval.run --output C:/tmp/conf_new.md 2>&1 | Select-String -Pattern "Gating Status|False Confirms|Crashes|Timeouts:|Overall Accuracy|CORR-009|Error"
-git stash list
-git status --short
-```
-
-Expected: the first line prints the variable names in app/.env (with
-GOOGLE_GENAI_USE_VERTEXAI and GOOGLE_CLOUD_PROJECT among them). The first
-`git stash list` is empty -- if it shows an entry from the last try, stop and
-send the screenshot. `git status` shows confirmation.py and the cases file
-modified. During the old run `64bbdc5a51ad` confirmation.py; after the pop
-`5ea66f436ea7` confirmation.py and `fe63c44b7fe9` cases. Both runs: gating
-passed, 0 false confirms, 0 crashes, 0 timeouts, no Error line; accuracy
-within a case or two of each other (one run each). CORR-009 shows only if
-misclassified. The last `git stash list` is empty and `git status` as at
-the start. Send the screenshots.
-
-## Step 47 -- after Step 46: update the PR, commit on dev, reply (later)
-
-Numbers final (Step 45: 633 passed, both runs re-scored); only the
-confirmation line waits for Step 46. Against 72144c4 the branch
+Numbers final (633 passed, both runs re-scored; confirmation eval old and
+new prompt run). Against 72144c4 the branch
 changes 5 values (HL-004, MH-014: two contacts, the key's found, no
 authority in either; IN-001 r1-r3: U-07, a key listing issues with commas,
 each found), development 7 (MH-011: two contacts, the key's second;
@@ -137,7 +104,8 @@ What changed
 - README: key v1.6, how field values are scored, known limits.
 - Confirmation prompt (`confirmation.py`): one example name was a golden
   contact name; replaced, and the confirmation eval case that repeats it.
-  Confirmation eval, old and new prompt, one run each: (Step 45 numbers).
+  Confirmation eval, old and new prompt, one run each: gating passed both,
+  0 false confirms, 0 errors, 0 timeouts, accuracy 99.2% (116/117) both.
 
 Results (golden set, 90 notes x 3 repeats, gemini-3.8-flash, key v1.6;
 development re-scored on the same key and scorer). Value accuracy = right /
