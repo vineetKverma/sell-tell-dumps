@@ -62,50 +62,6 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 45 -- the comma-list rule, answer side taken out
-
-The last screenshots: 629 passed, 0 golden lines; IN-001 U-07 now right on
-all three branch repeats (its key read as 3 items, each found) and on
-development r2; IS-003's answers hold "missing item". But development U-04
-went 47 -> 48: HL-015 r3 (one answer item starting with "order placed")
-was found by the new reading of an answer's comma list as items, and that
-same reading made "return/credit, order placed in error" count as "order
-placed" -- the reviewer's case with a comma for the colon. So only the key
-is split now (IN-001's is the only one); an answer's items are its "; "
-parts, as the prompt asks; and a key's list is also found whole in one
-answer item that holds every word of it (no word negated on one side).
-
-```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/e01494cec321eb443dec27e0cb6995d4408f46ad"
-$f45 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py"
-fp @f45 C:/tmp/field_flips.py
-foreach ($f in $f45) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-Invoke-WebRequest "$rawc/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
-fp @f45 C:/tmp/field_flips.py
-uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
-uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why --case HL-015 | Select-String -Pattern "==|U-07|U-04"
-```
-
-Expected:
-
-- Before: `a1b738f125a9` score.py, `e9da41e339a2` README.md,
-  `4667d26bddb3` test_agent_eval_score.py, `102a05eafe92` field_flips.py.
-  After: `dd0c3a8fd7b6` score.py, `2f545a174345` README.md,
-  `c489954c0761` test_agent_eval_score.py, `496bde0b176f` field_flips.py.
-- Tests: 633 passed, 1 xfailed (4 more rows). `0 lines hold golden
-  wording (42 files)`. Both re-scores written, no INVALID.
-- field_check: branch as last time (U-01 176/16, U-04 59/3, U-06 10/4,
-  U-07 36/3, U-09 78/8); development U-04 back to 47 right, 19 wrong, the
-  rest as last time (U-01 150/23, U-06 13/5, U-07 28/11, U-09 69/16).
-- field_flips: branch HL-004, MH-014 (U-01), IN-001 r1-r3 (U-07, key items
-  found, found, found); development HS-006, MH-011 (U-01), HL-015 r3 (U-04,
-  right -> wrong), IN-001 r2, IS-003 r1-r3 (U-07). Under `-- cases HL-015
-  --`, its r3 U-04 key item "not found". Send the screenshot.
-
 ## Step 46 -- the confirmation eval, old and new prompt
 
 The confirmation prompt's one example name changed last round, so its eval
@@ -130,9 +86,10 @@ passed, 0 false confirms, 0 errors, 0 timeouts; accuracy within a case or
 two of each other (one run each). CORR-009 shows only if misclassified.
 `git status` as before (the stash popped). Send the screenshots.
 
-## Step 47 -- after Steps 45-46: update the PR, commit on dev, reply (later)
+## Step 47 -- after Step 46: update the PR, commit on dev, reply (later)
 
-Draft: rewritten from Steps 45-46 if they differ. Against 72144c4 the branch
+Numbers final (Step 45: 633 passed, both runs re-scored); only the
+confirmation line waits for Step 46. Against 72144c4 the branch
 changes 5 values (HL-004, MH-014: two contacts, the key's found, no
 authority in either; IN-001 r1-r3: U-07, a key listing issues with commas,
 each found), development 7 (MH-011: two contacts, the key's second;
