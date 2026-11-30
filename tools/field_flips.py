@@ -3,7 +3,12 @@ the working copy's -- read-only, no model calls. Prints case ids, field ids,
 repeat numbers and verdicts only: never a key value or a model value.
 
     cd <repo>
-    uv run python C:/tmp/field_flips.py <run> [<run> ...] [--old <commit>]
+    uv run python C:/tmp/field_flips.py <run> [<run> ...] [--old <commit>] [--why]
+
+--why adds the shape of each changed value, still no words of it: for the
+fields in parts, the "|" count of key and answer and whether each part
+agrees now; for U-04 / U-07, whether the key has a colon or is only a
+category, and each answer item's category word (a catalog word) or "free".
 
 The old scorer is evals/agent_eval/score.py at <commit> (default HEAD); the
 new one is the file in the working copy. Each saved record (raw_golden_r*.jsonl)
@@ -24,7 +29,40 @@ from pathlib import Path
 
 sys.path.insert(0, os.getcwd())
 from evals.agent_eval.cases import DERIVED_FIELDS, load_cases  # noqa: E402
+from evals.agent_eval import score as new  # noqa: E402
 from evals.agent_eval.score import _stated, field_value_agrees  # noqa: E402
+
+
+def why(fid: str, want: str, got: str) -> str:
+    """The shape of a key value and an answer, never their words."""
+    if fid in new._PARTS:
+        n = new._PARTS[fid]
+        if "|" not in want:
+            return f"key has no '|'; answer has {got.count('|')}"
+        parts = [p.strip() for p in want.split("|")][:n]
+        parted = "|" in got
+        theirs = new._split(got, n) if parted else None
+        verdicts = []
+        for i, part in enumerate(parts):
+            if new._empty(part) and (fid, i) not in new._ALWAYS:
+                verdicts.append(f"p{i}:key empty")
+                continue
+            rule = new._PART_RULES.get((fid, i), new._same_part)
+            ok = rule(part, theirs[i] if parted else got, parted, parts)
+            verdicts.append(f"p{i}:{'ok' if ok else 'differs'}")
+        old_path = "parts" if got.count("|") == n - 1 else "whole"
+        return (f"key '|' {want.count('|')}, answer '|' {got.count('|')} "
+                f"(old read: {old_path}); now: {', '.join(verdicts)}")
+    if fid in new._CATEGORIES:
+        cats = new._CATEGORIES[fid]
+        key = ("key cat:detail" if ":" in want else
+               "key only a category" if new._clean(want) in cats else "key no category")
+        items = []
+        for item in new._items(got):
+            head = new._clean(item.split(":", 1)[0]) if ":" in item else ""
+            items.append(head if head in cats else ("free:detail" if head else "free"))
+        return f"{key}; answer {len(items)} item(s): {', '.join(items)}"
+    return ""
 
 
 def old_scorer(commit: str):
@@ -45,6 +83,9 @@ def main() -> None:
         i = args.index("--old")
         commit = args[i + 1]
         del args[i:i + 2]
+    show = "--why" in args
+    if show:
+        args.remove("--why")
     old = old_scorer(commit)
     cases = {c.id: c for c in load_cases(strict=False)}
     for run in args:
@@ -68,11 +109,12 @@ def main() -> None:
                         continue
                     a, b = old(fid, want, got), field_value_agrees(fid, want, got)
                     if a != b:
-                        flips.append((fid, case.id, rep, "right" if a else "wrong", "right" if b else "wrong"))
+                        flips.append((fid, case.id, rep, "right" if a else "wrong", "right" if b else "wrong",
+                                      why(fid, want, got) if show else ""))
                         total[(fid, "now right" if b else "now wrong")] += 1
         print(f"== {Path(run).name}: {len(flips)} values changed verdict ==")
-        for fid, cid, rep, a, b in sorted(flips):
-            print(f"   {fid} {cid} r{rep}: {a} -> {b}")
+        for fid, cid, rep, a, b, shape in sorted(flips):
+            print(f"   {fid} {cid} r{rep}: {a} -> {b}" + (f"  [{shape}]" if shape else ""))
         for (fid, what), n in sorted(total.items()):
             print(f"   {fid} {what}: {n}")
 

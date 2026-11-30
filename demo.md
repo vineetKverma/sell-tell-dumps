@@ -8,7 +8,7 @@ golden run: the two saved runs are re-scored, and the PR's numbers are
 rewritten from that output.
 
 Steps 40a-40d are done on dev: files taken (fingerprints match), 542 passed,
-no golden wording, ruff clean for this story, both runs re-scored. tests/test_dataset_topup.py is
+no golden wording, ruff clean for this story, both runs re-scored, the 7 changed values listed. tests/test_dataset_topup.py is
 not a dev file: never commit it.
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -47,26 +47,25 @@ test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_dataset_topup.py,
 test_extract_eval_runner.py.
 
-## Step 40e -- which values changed verdict (no model call)
+## Step 40f -- the shape of each changed value (no model call)
 
-The 40d re-score moved two fields (branch U-01 174 -> 176 right, U-07 33 ->
-34; development U-01 150 -> 149, U-07 24 -> 23; U-04, U-06, U-09 and every
-metric in the PR table unchanged). Before the PR text changes, each moved
-value needs its cause. The script scores the saved answers with the
-committed scorer (72144c4) and the working copy's, and prints case ids,
-fields and repeats whose verdict changed (no values).
+40e found 7 values that changed verdict: branch U-01 HL-004 r3, MH-014 r3,
+U-07 IN-001 r1 (all wrong -> right); development U-01 MH-004 r1 and r2
+(right -> wrong), MH-011 r1 (wrong -> right), U-07 HL-010 r3 (right ->
+wrong). The script now also prints each one's shape: the "|" count of key
+and answer, which parts agree, and the answer's category words -- never the
+words of a value.
 
 ```powershell
 Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
 fp C:/tmp/field_flips.py
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16"
+uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
 ```
 
-Expected: `d0f560677775` field_flips.py; for the branch run, U-01 "now right" 2
-more than "now wrong" and U-07 1 more; for development, U-01 and U-07 each 1
-more "now wrong". Send the screenshot.
+Expected: `d86c1311c32f` field_flips.py; the same 7 lines as 40e, each with its
+shape in brackets. Send the screenshot.
 
-## Step 40f -- after the causes are checked (later)
+## Step 40g -- after the causes are checked (later)
 
 1. The PR description's two tables and drops updated from Step 40d (text
    given here then).
