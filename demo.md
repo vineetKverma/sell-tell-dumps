@@ -8,7 +8,7 @@ golden run: the two saved runs are re-scored, and the PR's numbers are
 rewritten from that output.
 
 Steps 40a-40d are done on dev: files taken (fingerprints match), 542 passed,
-no golden wording, ruff clean for this story, both runs re-scored, the 7 changed values listed. tests/test_dataset_topup.py is
+no golden wording, ruff clean for this story, both runs re-scored, the 7 changed values and their shapes listed. tests/test_dataset_topup.py is
 not a dev file: never commit it.
 Each step ends with a screenshot; wait for the check before the next one.
 Every step runs on the branch, from this folder:
@@ -47,26 +47,44 @@ test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_dataset_topup.py,
 test_extract_eval_runner.py.
 
-## Step 40f -- the shape of each changed value (no model call)
+## Step 41 -- two scorer rules adjusted: take the files, test, re-score, check the flips
 
-40e found 7 values that changed verdict: branch U-01 HL-004 r3, MH-014 r3,
-U-07 IN-001 r1 (all wrong -> right); development U-01 MH-004 r1 and r2
-(right -> wrong), MH-011 r1 (wrong -> right), U-07 HL-010 r3 (right ->
-wrong). The script now also prints each one's shape: the "|" count of key
-and answer, which parts agree, and the answer's category words -- never the
-words of a value.
+40f gave each changed value's shape. Four verdicts were right (HL-004,
+MH-014, MH-011: two contacts, the key's first; IN-001: U-07 items). Two
+were scorer gaps, now fixed: MH-004 (name and role before one "|", read as
+a wrong role) -- an answer with an unexpected "|" count now agrees if either
+reading (in parts or whole) does; HL-010 ("back order" inside an item) --
+"back order" is one word except after a verb that goes with "back". Three
+files change; the link names the commit, so no cached copy.
 
 ```powershell
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/511bb106257200d1616fa2c2934188e755af169e/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
-fp C:/tmp/field_flips.py
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/89e34e9235f3b5407379377003771885ae5d49e6/sell-n-tell"
+$f41 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py"
+foreach ($f in $f41) { Invoke-WebRequest "$rawc/$f" -OutFile $f -UseBasicParsing }
+fp @f41
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording | Select-Object -Last 1
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
+uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
+uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
 uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
 ```
 
-Expected: `d86c1311c32f` field_flips.py (the link names the commit, so no
-cached copy); the same 7 lines as 40e, each with its
-shape in brackets. Send the screenshot.
+Expected:
 
-## Step 40g -- after the causes are checked (later)
+- `6bc0486c59eb` score.py, `74790594a041` README.md, `94832bba5011`
+  test_agent_eval_score.py.
+- Tests: 549 passed, 1 xfailed (7 new rows). `0 quoted strings are golden
+  wording`.
+- Both re-scores written, no INVALID; `compare` rows as in 40d.
+- field_check: branch as in 40d (U-01 right 176, U-07 right 34);
+  development U-01 right 151, U-07 right 24 (MH-004 and HL-010 back to
+  right); U-04, U-06, U-09 unchanged.
+- field_flips (against 72144c4): branch the same 3 lines; development only
+  MH-011 r1 wrong -> right. Send the screenshots.
+
+## Step 42 -- after the numbers are checked (later)
 
 1. The PR description's two tables and drops updated from Step 40d (text
    given here then).
