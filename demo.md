@@ -57,12 +57,13 @@ and answer, which parts agree, and the answer's category words -- never the
 words of a value.
 
 ```powershell
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/feature/AIML-3346-field-values/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/511bb106257200d1616fa2c2934188e755af169e/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
 fp C:/tmp/field_flips.py
 uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
 ```
 
-Expected: `d86c1311c32f` field_flips.py; the same 7 lines as 40e, each with its
+Expected: `d86c1311c32f` field_flips.py (the link names the commit, so no
+cached copy); the same 7 lines as 40e, each with its
 shape in brackets. Send the screenshot.
 
 ## Step 40g -- after the causes are checked (later)
