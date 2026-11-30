@@ -76,17 +76,28 @@ Expected: `6d4f1f211982` extract.py, `cd3ab83d571e` score.py,
 golden_wording.py, `c5dd3348b5dd` test_golden_wording.py. `git status`: the
 nine files modified, the two new ones untracked.
 
-## Step 40c -- tests, the wording check, ruff
+## Step 40c -- tests (the wording check and ruff are done)
+
+Done: `0 quoted strings are golden wording (25 files)`; ruff 6 findings in
+score.py, all older than this story (7 before it), no PLR0912 or PLR2004.
+Not done: pytest stopped with `1 error` before any test ran. The likely
+cause is tests/test_dataset_topup.py, which 40b downloaded but which is not a
+dev file (the module it imports is not on dev). Show the error, remove that
+file, run the tests again:
 
 ```powershell
+uv run pytest tests -q 2>&1 | Select-String -Pattern "^ERROR|Error" | Select-Object -First 3
+Remove-Item tests/test_dataset_topup.py
+git status --short
 uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
-uvx ruff@0.17.6 check evals/agent_eval/score.py evals/golden_wording.py tests/test_golden_wording.py --statistics
 ```
 
-Expected: no failures, 21 more passed than the last run (542 if the same
-tests skip as before); `0 quoted strings are golden wording (29 files)`;
-ruff shows no PLR0912 and no PLR2004 for score.py.
+Expected: the error names tests/test_dataset_topup.py; after removing it,
+`git status` shows the eight modified files and the untracked
+golden_wording.py, test_golden_wording.py and dataset scripts (no
+test_dataset_topup.py); tests: no failures, 21 more passed than the last
+run (542 if the same tests skip as before). If the error names another
+file, stop and send it.
 
 ## Step 40d -- re-score both runs (no model call)
 
