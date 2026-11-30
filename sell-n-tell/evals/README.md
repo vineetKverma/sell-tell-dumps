@@ -237,28 +237,42 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   U-01's authority by its word (an added one is not held against the
   answer; the key's name and role are not read as one), and the key's
   "unknown" fails an answer that says orders, approves or neither; "GM" is
-  "general manager". U-04 and U-07 start with a category; when the key has a
-  detail after the colon, the category must be the same and the detail in
-  the answer; a key that is only a category is held to the answer's category
-  ("order placed" is not "return/credit: order placed in error"), a key with
-  no category (a U-07 issue no category fits) to the whole answer. The
-  scorer's categories are the prompt's words (a test holds them together).
-  U-04, U-07 and U-09 hold every item the note states, "; " between them:
-  each key item must be matched, in any order, and an extra item is not held
-  against the answer. A next step's action and an objection agree when every
-  word of the key is in the answer, or the answer is shorter, two words or
-  more, all the key's ("send" is not "send samples"); filler words dropped, a
-  word's regular forms the same ("scheduling" = "schedule", "bringing" =
-  "bring", "boxes" = "box"; an ending stays when no vowel is left before it:
-  "bring", "thing"), the rep however written ("let me know" = "let rep
-  know"); a negation on one side only fails ("do not send quote"). The owner
-  is "rep" when the rep does it. "Back order" is "backorder" ("compressor
-  back order"), except after a verb that goes with "back" ("sent it back
-  order again"), and a full stop is not part of a word.
+  "general manager"; a negated authority is not said ("does not order"),
+  and an authority is read by its stem ("ordering" = "orders"). When the
+  answer's "|" count is off and the key's authority is "unknown", neither
+  reading may say one ("Alex | orders" is wrong). U-04 and U-07 start with a
+  category: an answer that starts with a category must start with the key's
+  ("order placed" is not "return/credit: order placed in error" nor "quote
+  created for an order placed"), and a shortened category is none ("quote:
+  $400" is not "quote created: $400"); an answer with no category (free
+  wording) must hold the key's category, not negated ("fridges on back
+  order"; "no damage" is not "damage"); the key's detail must be in the
+  answer. A key with no category (a U-07 issue no category fits) is held to
+  the whole answer. The scorer's categories are the prompt's words (a test
+  holds them together). U-04, U-07 and U-09 hold every item the note states,
+  "; " between them: each key item must be matched, in any order, and an
+  extra item is not held against the answer. A next step's action and an
+  objection agree when every word of the key is in the answer, or the
+  answer is shorter, two words or more, all the key's ("send" is not "send
+  samples"); filler words dropped, a word's regular forms the same
+  ("scheduling" = "schedule", "bringing" = "bring", "boxes" = "box"; an
+  ending stays when no vowel is left before it: "bring", "thing"; a doubled
+  letter goes only with an ending: "add" is not "ad"), the rep however
+  written ("let me know" = "let rep know"). A key word negated on one side
+  only fails ("do not send quote" is not "send quote"); a negation of other
+  words does not ("send quote, no rush"; "price not competitive" holds
+  "price"). The owner is "rep" when the rep does it ("me", "sales rep Sam",
+  "Sam (rep)"); in an answer without parts, only a rep who acts ("I", "we",
+  "rep": in "call us back" the customer acts). "Back order" is "backorder"
+  ("compressor back order"), except after a verb that goes with "back"
+  ("sent it back order again"), and a full stop is not part of a word.
 - Known limits of the field rules: an answer with no "|" at all cannot tell
   a role from an authority, so with no role in the key "order desk clerk"
-  reads as "orders"; "agreed" is not "agree" (an "-ed" after "ee" stays, as
-  in "need"). U-04 is one of its four categories or null: a stated outcome
+  reads as "orders"; the stem is light, so a few unrelated words meet
+  ("news"/"new", "evening"/"even", "units"/"united") and "agreed" is not
+  "agree" (an "-ed" after "ee" stays, as in "need"); the verbs that keep
+  "back order" apart are a fixed list. U-04 is one of its four categories or
+  null: a stated outcome
   outside them (an order to start later, an order placed before the visit)
   is not recorded, by design of this story; whether the business wants those
   in the CRM is in AIML-3338, with TR-001's key question. The field sheet's
@@ -329,10 +343,14 @@ on all 90 cases", the 90- and 18-case checks and the field priorities -- run
 only where the data has been fetched (above). Elsewhere, including CI today,
 they skip; fetch the data before relying on a green run.
 
-No example in the prompt, the scorer or a test may be a golden case's own
-words: an example that is teaches the answer it is graded on. After any
-change to them, run the check (it prints file and line and the case ids,
-never the note or the value; `tests/test_golden_wording.py` runs it too):
+No example in the app (the extract() and agent prompts, Python and YAML),
+the scorer, this README or a test may be a golden case's own words: an
+example that is teaches the answer it is graded on. The check reads every
+quoted string (either quote) against the key values, and every line
+(comments, multi-line strings, YAML) for a key's contact, competitor or
+next-step owner name and five words in a row from a note. After any change
+to them, run it (it prints file, line and case ids, never the line, the note
+or the value; `tests/test_golden_wording.py` runs it too):
 
 ```powershell
 uv run python -m evals.golden_wording

@@ -83,7 +83,7 @@ Your task is to analyze the representative's spoken reply transcript and classif
 
 2. "correction":
    The representative modifies, corrects, adds, removes, or qualifies any information in the notes.
-   CRITICAL: If the representative says "yes" or "yeah" but IMMEDIATELY follows with a correction, addition, or condition ("Yes, but change the date to Tuesday", "Yeah, except the contact was Sarah not Mike", "Sounds good, but make it 50 units"), you MUST classify this as "correction", NEVER as "confirm".
+   CRITICAL: If the representative says "yes" or "yeah" but IMMEDIATELY follows with a correction, addition, or condition ("Yes, but change the date to Tuesday", "Yeah, except the contact was Sarah not Rowan", "Sounds good, but make it 50 units"), you MUST classify this as "correction", NEVER as "confirm".
    Other examples: "No, change the meeting to a phone call", "Wait, it was a quote not an order", "Actually next step is Friday".
    When intent is "correction", populate `correction_detail` with the requested change.
 

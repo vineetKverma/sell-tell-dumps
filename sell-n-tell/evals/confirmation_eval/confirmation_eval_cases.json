@@ -43,7 +43,7 @@
   {"id": "CORR-006", "transcript": "That's right, but please add that we need to send a catalog", "expected_intent": "correction", "category": "partial_yes_with_change", "description": "Verification qualified with addition"},
   {"id": "CORR-007", "transcript": "No, change the meeting to a phone call", "expected_intent": "correction", "category": "direct_correction", "description": "Direct rejection of event type with correction"},
   {"id": "CORR-008", "transcript": "Wait, don't put order placed, it was just a quote", "expected_intent": "correction", "category": "direct_correction", "description": "Interruption correcting commercial outcome"},
-  {"id": "CORR-009", "transcript": "Actually the contact was Sarah not Mike", "expected_intent": "correction", "category": "direct_correction", "description": "Correction of contact name"},
+  {"id": "CORR-009", "transcript": "Actually the contact was Sarah not Rowan", "expected_intent": "correction", "category": "direct_correction", "description": "Correction of contact name"},
   {"id": "CORR-010", "transcript": "No wait, the follow up is on Friday", "expected_intent": "correction", "category": "direct_correction", "description": "Direct correction of next step date"},
   {"id": "CORR-011", "transcript": "Not quite, we spoke with the maintenance supervisor not the property manager", "expected_intent": "correction", "category": "direct_correction", "description": "Correction of contact role"},
   {"id": "CORR-012", "transcript": "Change the next step to call procurement", "expected_intent": "correction", "category": "direct_correction", "description": "Direct instruction to modify next step action"},

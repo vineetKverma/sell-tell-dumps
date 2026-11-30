@@ -5,7 +5,11 @@ repeat numbers and verdicts only: never a key value or a model value.
     cd <repo>
     uv run python C:/tmp/field_flips.py <run> [<run> ...] [--old <commit>] [--why]
 
---why adds the shape of each changed value, still no words of it: for the
+--why adds the shape of each changed value, and for U-01 / U-06 / U-09
+answers with an unexpected "|" count, how many agree by the parts reading
+only, the whole reading only, both or neither, and how they were scored
+(the U-01 "unknown" guard can make one wrong although a reading agrees). The
+shape of each changed value, still no words of it: for the
 fields in parts, the "|" count of key and answer and whether each part
 agrees now; for U-04 / U-07, whether the key has a colon or is only a
 category, and each answer item's category word (a catalog word) or "free".
@@ -91,6 +95,7 @@ def main() -> None:
     for run in args:
         flips = []
         total = Counter()
+        off = Counter()      # answers with an unexpected "|" count, by which reading agrees
         for raw in sorted(Path(run).glob("raw_golden_r*.jsonl")):
             rep = raw.stem.rsplit("_r", 1)[1]
             for line in raw.read_text(encoding="utf-8").splitlines():
@@ -108,6 +113,16 @@ def main() -> None:
                     if not (_stated(want) and _stated(got)):
                         continue
                     a, b = old(fid, want, got), field_value_agrees(fid, want, got)
+                    if fid in new._PARTS and "|" in want:
+                        n = new._PARTS[fid]
+                        pipes = got.count("|")
+                        if pipes not in (0, n - 1):
+                            parts = [p.strip() for p in want.split("|")][:n]
+                            by_parts = new._read(fid, parts, new._split(got, n), got)
+                            whole = new._read(fid, parts, None, got)
+                            how = ("both readings" if by_parts and whole else "parts only" if by_parts
+                                   else "whole only" if whole else "neither")
+                            off[(fid, how, "right" if b else "wrong")] += 1
                     if a != b:
                         flips.append((fid, case.id, rep, "right" if a else "wrong", "right" if b else "wrong",
                                       why(fid, want, got) if show else ""))
@@ -117,6 +132,10 @@ def main() -> None:
             print(f"   {fid} {cid} r{rep}: {a} -> {b}" + (f"  [{shape}]" if shape else ""))
         for (fid, what), n in sorted(total.items()):
             print(f"   {fid} {what}: {n}")
+        if show:
+            print(f"   unexpected '|' count: {sum(off.values())} answers")
+            for (fid, how, verdict), n in sorted(off.items()):
+                print(f"   {fid} {how} -> scored {verdict}: {n}")
 
 
 if __name__ == "__main__":

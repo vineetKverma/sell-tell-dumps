@@ -145,6 +145,10 @@ _VOWEL = re.compile(r"[aeiouy]")
 _EMPTY = ("", "not stated", "null", "none", "n/a", "unknown", "unspecified", "not specified")
 # The rep as owner of a next step, however it is written.
 _REP = frozenset({"rep", "the rep", "me", "i", "we", "us", "myself", "sales rep"})
+# The rep as the one who acts, in an answer without parts ("us" in "call us
+# back" is the customer acting on the rep).
+_REP_ACTS = frozenset({"rep", "i", "we"})
+_AUTHORITY_AT = 2   # U-01's third part
 _STOP = frozenset({"a", "an", "the", "to", "and", "on", "of", "for", "with", "in", "at", "if", "that",
                    "this", "it", "them", "her", "him", "his", "their", "any", "some", "up", "then"})
 
@@ -157,8 +161,8 @@ def _items(value: str) -> list[str]:
 # "back-order"): the key and the answer use either -- but not after a verb
 # that goes with "back" ("sent it back order again", "came back, order").
 _ONE_WORD = re.compile(r"\bback[\s-]+order")
-_GOES_BACK = re.compile(r"\b(?:send|sent|sending|ship\w*|came|come|coming|bring\w*|brought|put\w*|call\w*|went|go|going|"
-                        r"got|get\w*|gave|give\w*|took|take\w*|return\w*|mov\w+|pull\w*|push\w*)"
+_GOES_BACK = re.compile(r"\b(?:send|sent|sending|ship|ships|shipped|shipping|came|come|coming|bring\w*|brought|put\w*|call\w*|went|go|going|"
+                        r"got|get\w*|gave|give\w*|took|take\w*|return\w*|mov\w+|pull\w*|push\w*|drove|driv\w+)"
                         r"(?:\s+(?:it|them|this|that|these|those|everything))?\s+$")
 
 
@@ -196,7 +200,9 @@ def _stem(word: str) -> str:
     kept. An irregular form ("sent", "bought") is another word, and so is a
     word whose "-ed" follows "ee" ("agreed" is not "agree": it cannot be told
     from "need"). An ending comes off only when what is left has a vowel:
-    "bring", "thing" and "shed" keep theirs."""
+    "bring", "thing" and "shed" keep theirs; a doubled consonant only after
+    "-ing" / "-ed" ("add", "off" stay). Light by design: a few unrelated words
+    still meet ("news"/"new", "evening"/"even")."""
     if word in _REP:
         return "rep"
     if word.endswith(("ies", "ied")) and _base(word, 3):     # "replies", "replied" -> "reply"
@@ -205,11 +211,12 @@ def _stem(word: str) -> str:
         word = _base(word, 2)
     elif len(word) > _SHORT_WORD and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         word = word[:-1]
+    cut = False
     if word.endswith("ing") and _base(word, 3):
-        word = _base(word, 3)
+        word, cut = _base(word, 3), True
     elif word.endswith("ed") and not word.endswith("eed") and _base(word, 2):
-        word = _base(word, 2)
-    if len(word) > _MIN_STEM and word[-1] == word[-2] and word[-1] not in "aeiouls":
+        word, cut = _base(word, 2), True
+    if cut and len(word) > _MIN_STEM and word[-1] == word[-2] and word[-1] not in "aeiouls":
         word = word[:-1]
     if len(word) > _MIN_STEM and word.endswith("e") and not word.endswith("ee"):
         word = word[:-1]
@@ -230,6 +237,16 @@ def _stems(text: str) -> set[str]:
 # A negation: "do not send", "won't", "no budget", "never". The cleaning turns
 # "won't" into "won t".
 _NEGATION = re.compile(r"\b(?:not|no|never|cannot|nothing|without|\w+n t)\b")
+_SCOPE = 2          # the words a negation covers: the next two that are not filler
+
+
+def _negated(text: str) -> set[str]:
+    """The stems a negation covers: "do not send the quote" -> send, quote;
+    "price not too high" -> too, high; "no rush" -> rush."""
+    c, out = _clean(text), set()
+    for m in _NEGATION.finditer(c):
+        out |= {_stem(w) for w in [w for w in c[m.end():].split() if w not in _STOP][:_SCOPE]}
+    return out
 
 
 def _wording_agrees(expected: str, actual: str) -> bool:
@@ -238,20 +255,23 @@ def _wording_agrees(expected: str, actual: str) -> bool:
     filters", "buys from a set vendor" for "buys parts from a set vendor").
     Every word of the key is in the answer; or the answer is the shorter, two
     words or more, all of them the key's ("send" is not "send samples"). A
-    negation on one side only fails ("do not send quote" is not "send
-    quote"). The rep however written ("let me know" = "let rep know": the
-    owner rule has the model write "rep") and a word's regular forms
-    ("sending" = "send") are the same word."""
-    if bool(_NEGATION.search(_clean(expected))) != bool(_NEGATION.search(_clean(actual))):
-        return False
+    key word negated on one side only fails ("do not send quote" is not "send
+    quote"); a negation of other words does not ("send quote, no rush"). The
+    rep however written ("let me know" = "let rep know": the owner rule has
+    the model write "rep") and a word's regular forms ("sending" = "send") are
+    the same word."""
     e, a = _stems(expected), _stems(actual)
+    if (_negated(expected) & e) != (_negated(actual) & e):
+        return False
     if not e or not a:                     # only filler words
         return _part_agrees(expected, actual)
     return e <= a or (len(a) >= _MIN_WORDS and a <= e)
 
 
-_AUTHORITY_WORDS = {"orders": {"orders", "order", "ordered", "orderer"},
-                    "approves": {"approves", "approve", "approved", "approver", "approval"},
+# The authority words by stem: "orders", "ordering", "orderer"; "approves",
+# "approval", "approver".
+_AUTHORITY_STEMS = {"orders": {"order", "orderer"},
+                    "approves": {"approv", "approval", "approver"},
                     "neither": {"neither"}}
 # "neither stated" / "not stated" say nothing about authority.
 _NOT_SAID = re.compile(r"\b(?:neither|not|none) (?:stated|specified|given|mentioned|said)\b")
@@ -259,9 +279,10 @@ _NOT_SAID = re.compile(r"\b(?:neither|not|none) (?:stated|specified|given|mentio
 
 def _authority(text: str) -> frozenset[str]:
     """The authorities said in the text: orders, approves, neither (empty when
-    none is said)."""
-    ws = set(_NOT_SAID.sub(" ", _clean(text)).split())
-    return frozenset(k for k, forms in _AUTHORITY_WORDS.items() if forms & ws)
+    none is said). A negated one is not said ("does not order")."""
+    c = _NOT_SAID.sub(" ", _clean(text))
+    ws = {_stem(w) for w in c.split()} - _negated(c)
+    return frozenset(k for k, stems in _AUTHORITY_STEMS.items() if stems & ws)
 
 
 # A role written two ways ("GM", "the GM's" = "general manager").
@@ -296,18 +317,36 @@ def _item_agrees(field_id: str, expected: str, actual: str) -> bool:
     return value_agrees(expected, actual)
 
 
+def _category_of(field_id: str, text: str) -> tuple[str | None, str]:
+    """The category a value starts with, exactly one of the field's
+    ("quote: $400" starts with none), and the rest of the value (its detail)."""
+    c = _clean(text)
+    for cat in sorted(_CATEGORIES[field_id], key=len, reverse=True):
+        if c == cat or c.startswith(cat + " "):
+            return cat, c[len(cat):].strip()
+    return None, c
+
+
 def _category_agrees(field_id: str, expected: str, actual: str) -> bool:
-    """U-04 / U-07: the category, then the detail after a colon. A key that is
-    only a category is held to the answer's category ("order placed" is not
-    "return/credit: order placed in error"); a key with no category (a U-07
-    issue no category fits) to the whole answer."""
-    mcat, mdet = actual.split(":", 1) if ":" in actual else (actual, actual)
-    if ":" in expected:
-        cat, det = expected.split(":", 1)
-        return value_agrees(cat, mcat) and (_empty(det) or _part_agrees(det, mdet) or _part_agrees(det, actual))
-    if _clean(expected) in _CATEGORIES[field_id]:
-        return value_agrees(expected, mcat)
-    return value_agrees(expected, actual)
+    """U-04 / U-07: the category, then the detail. An answer that starts with
+    a category must start with the key's ("order placed" is not
+    "return/credit: order placed in error" nor "quote created for an order
+    placed"); a shortened one is none ("quote: $400" is not "quote created").
+    An answer with no category (development's free wording) must hold the
+    key's category, not negated ("fridges on back order"; "no damage" is not
+    "damage"). The key's detail must be in the answer's detail or anywhere in
+    it. A key with no category (a U-07 issue no category fits) is held to the
+    whole answer."""
+    kcat, kdet = _category_of(field_id, expected)
+    if kcat is None:
+        return value_agrees(expected, actual)
+    acat, adet = _category_of(field_id, actual)
+    if acat is None:
+        if not _within(kcat, adet) or _stems(kcat) & _negated(actual):
+            return False
+    elif acat != kcat:
+        return False
+    return _empty(kdet) or _part_agrees(kdet, adet) or _part_agrees(kdet, actual)
 
 
 def _split(value: str, n: int) -> list[str]:
@@ -329,9 +368,13 @@ def _same_wording(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
 
 
 def _same_owner(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
-    """The rep however written; a key that names someone else is not the rep."""
+    """The rep however written ("me", "sales rep Sam", "Sam (rep)"); in an
+    answer without parts, only a rep who acts ("I", "we", "rep": "call us
+    back" is the customer acting). A key that names someone else is not the
+    rep."""
     if _owner(key) == "rep":
-        return _owner(theirs) == "rep" if parted else bool(_REP & set(_clean(theirs).split()))
+        words = set(_clean(theirs).split())
+        return bool((_REP if parted else _REP_ACTS) & words)
     return not (parted and _owner(theirs) == "rep") and _part_agrees(key, theirs)
 
 
@@ -373,7 +416,13 @@ def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
         return _read(field_id, want, _split(actual, n), actual)
     if pipes == 0:
         return _read(field_id, want, None, actual)
-    return _read(field_id, want, _split(actual, n), actual) or _read(field_id, want, None, actual)
+    agrees = _read(field_id, want, _split(actual, n), actual) or _read(field_id, want, None, actual)
+    if agrees and field_id == "U-01" and len(want) > _AUTHORITY_AT and not _authority(want[_AUTHORITY_AT]):
+        # the key's "unknown" rules an authority out: neither reading may say one
+        # ("Alex | orders", "Alex | buyer | unknown | orders")
+        agrees = all(_same_authority(want[_AUTHORITY_AT], theirs, parted, want)
+                     for theirs, parted in ((_split(actual, n)[_AUTHORITY_AT], True), (actual, False)))
+    return agrees
 
 
 def _read(field_id: str, want: list[str], got: list[str] | None, actual: str) -> bool:
