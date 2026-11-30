@@ -243,7 +243,8 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   "unknown", neither reading may say one ("Alex | orders" is wrong).
 - U-04 and U-07 start with a category, matched however its words are joined
   or as a plural ("return / credit", "return-credit", "Order-placed",
-  "missing items"). An answer that starts with a category must start with
+  "missing items"; "mispick" also as "miss pick" / "mis-pick"). An answer
+  that starts with a category must start with
   the key's ("order placed" is not "return/credit: order placed in error"
   nor "quote created for an order placed"), and not answer it "no" ("order
   placed? no"); a shortened category is none ("quote: $400" is not "quote
@@ -251,8 +252,12 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   key's category, not negated ("fridges on back order"; "no damage" is not
   "damage"). The key's detail must be in the answer, with every number it
   holds ("6 units" is not "units"). A key with no category (a U-07 issue no
-  category fits) is held to the whole answer. The scorer's categories are
-  the prompt's words (a test holds them together).
+  category fits) is held to the whole answer. A key that lists categories
+  with commas and no colon ("backorders, mis picks, late trucks") holds one
+  item per piece, each to be found, as with "; "; an answer written that way
+  is read both as one item and as its pieces. A comma after a single
+  category starts its detail ("order placed, 12 doors"). The scorer's
+  categories are the prompt's words (a test holds them together).
 - U-01, U-04, U-07 and U-09 hold every item the note states, "; " between
   them: each key item must be matched by one answer item, in any order, and
   an extra item is not held against the answer. For U-01 that means a

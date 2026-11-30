@@ -3,7 +3,9 @@ the working copy's -- read-only, no model calls. Prints case ids, field ids,
 repeat numbers and verdicts only: never a key value or a model value.
 
     cd <repo>
-    uv run python C:/tmp/field_flips.py <run> [<run> ...] [--old <commit>] [--why]
+    uv run python C:/tmp/field_flips.py <run> [<run> ...] [--old <commit>] [--why] [--case ID,ID]
+
+--case adds every stated value of those cases, changed or not, with its shape.
 
 --why adds the shape of each changed value, and for U-01 / U-06 / U-09
 answers with an unexpected "|" count, how many agree by the parts reading
@@ -11,8 +13,10 @@ only, the whole reading only, both or neither, and how they were scored
 (the U-01 "unknown" guard can make one wrong although a reading agrees). The
 shape of each changed value, still no words of it: for the
 fields in parts, the "|" count of key and answer and whether each part
-agrees now; for U-04 / U-07, whether the key has a colon or is only a
-category, and each answer item's category word (a catalog word) or "free".
+agrees now; for U-04 / U-07, each key item's category (a catalog word) and
+whether it has a detail (a comma list of categories is read as items), each
+answer item's category or "free" (and whether each key category is in it, as
+the scorer reads it), and whether each key item is found.
 
 The old scorer is evals/agent_eval/score.py at <commit> (default HEAD); the
 new one is the file in the working copy. Each saved record (raw_golden_r*.jsonl)
@@ -80,26 +84,32 @@ def _why_parts(fid: str, want: str, got: str) -> str:
 
 def _why_other(fid: str, want: str, got: str) -> str:
     if fid in new._CATEGORIES:
+        keys = new._key_items(fid, want)
         labels = []
-        for k in new._items(want):
+        for k in keys:
             kcat, kdet = new._category_of(fid, k)
-            labels.append("no category" if kcat is None else "category + detail" if kdet else "only a category")
-        key = f"key {len(labels)} item(s): {', '.join(labels)}"
+            labels.append("wording, no category" if kcat is None else kcat + (" + detail" if kdet else ""))
+        listed = " (a comma list, read as items)" if len(keys) > len(new._items(want)) else ""
+        key = f"key {len(labels)} item(s){listed}: {', '.join(labels)}"
         items = []
-        for item in new._items(got):
+        for item in new._items(got) + new._listed(fid, got):
             acat, adet = new._category_of(fid, item)
             if acat:
                 items.append(acat)
                 continue
-            # free wording: is each key category in it, and negated there?
+            # free wording: is each key category in it (as the scorer reads it), negated there?
             seen = []
-            for k in new._items(want):
+            for k in keys:
                 kcat, _ = new._category_of(fid, k)
                 if kcat:
-                    seen.append(f"{kcat} {'in' if new._within(kcat, adet) else 'not in'}"
-                                f"{', negated' if new._stems(kcat) & new._negated(item) else ''}")
+                    said = new._CATEGORY_IN[kcat].search(adet)
+                    seen.append(f"{kcat} {'in' if said else 'not in'}"
+                                f"{', negated' if said and new._stems(said.group(0)) & new._negated(item) else ''}")
             items.append("free" + (f" ({'; '.join(seen)})" if seen else ""))
-        return f"{key}; answer {len(items)} item(s): {', '.join(items)}"
+        found = [("found" if any(new._item_agrees(fid, k, a) for a in new._items(got) + new._listed(fid, got))
+                  else "not found") for k in keys]
+        return (f"{key}; answer {len(items)} item(s): {', '.join(items)}; "
+                f"key items: {', '.join(found)}")
     return ""
 
 
@@ -124,10 +134,16 @@ def main() -> None:
     show = "--why" in args
     if show:
         args.remove("--why")
+    only = set()
+    if "--case" in args:
+        i = args.index("--case")
+        only = set(args[i + 1].split(","))
+        del args[i:i + 2]
     old = old_scorer(commit)
     cases = {c.id: c for c in load_cases(strict=False)}
     for run in args:
         flips = []
+        listed = []          # --case: every stated value of those cases, changed or not
         total = Counter()
         off = Counter()      # answers with an unexpected "|" count, by which reading agrees
         for raw in sorted(Path(run).glob("raw_golden_r*.jsonl")):
@@ -147,6 +163,9 @@ def main() -> None:
                     if not (_stated(want) and _stated(got)):
                         continue
                     a, b = old(fid, want, got), field_value_agrees(fid, want, got)
+                    if case.id in only:
+                        listed.append((fid, case.id, rep, "right" if a else "wrong", "right" if b else "wrong",
+                                       why(fid, want, got)))
                     if fid in new._PARTS and "|" in want:
                         n = new._PARTS[fid]
                         parts = [p.strip() for p in want.split("|")][:n]
@@ -171,6 +190,10 @@ def main() -> None:
             print(f"   unexpected '|' count: {sum(off.values())} answer items")
             for (fid, how, verdict), n in sorted(off.items()):
                 print(f"   {fid} {how} -> {verdict}: {n}")
+        if only:
+            print(f"   -- cases {', '.join(sorted(only))}, every stated value (old -> now) --")
+            for fid, cid, rep, a, b, shape in sorted(listed):
+                print(f"   {fid} {cid} r{rep}: {a} -> {b}" + (f"  [{shape}]" if shape else ""))
 
 
 if __name__ == "__main__":

@@ -494,6 +494,8 @@ def test_next_step_value(expected, actual, ok):
     pytest.param("order placed", "credit for items not received, order placed to complete", True, id="a-negation-stops-at-a-comma"),
     ("order placed", "credit for items, not order placed", False),
     ("order placed", "order placed for 12 units", True),
+    pytest.param("order placed, 12 doors", "return/credit: 12 doors; order placed", False, id="a-comma-after-one-category-is-its-detail"),
+    ("order placed, 12 doors", "order placed: 12 doors", True),
 ])
 def test_commercial_outcome_value(expected, actual, ok):
     assert field_value_agrees("U-04", expected, actual) is ok
@@ -521,6 +523,20 @@ def test_commercial_outcome_value(expected, actual, ok):
     ("backorder", "drove back order forms", False),
     ("backorder", "doors came back order again", False),
     ("damage", "mispick: damage to the box", False),
+    pytest.param("mispick", "mis pick on the lids", True, id="mispick-written-as-two-words"),
+    ("mispick: lids", "miss-pick: lids", True),
+    pytest.param("mispick", "no mis picks", False, id="negated-as-the-answer-spells-it"),
+    ("missing item", "mismatched pick", False),
+    # a key that lists categories with commas: each piece is an item
+    pytest.param("backorders, mis picks, late trucks", "backorders; mispicks; late trucks",
+                 True, id="a-key-listing-issues-each-in-the-answer"),
+    ("backorders, mis picks, late trucks", "backorders, mispicks, late trucks", True),
+    pytest.param("backorders, mis picks, late trucks", "backorders", False, id="one-listed-issue-alone"),
+    ("backorders, mis picks, late trucks", "damage: lids; backorders", False),
+    ("backorders, mis picks, late trucks", "backorders; no mispicks; late trucks", False),
+    ("backorders, mis picks, late trucks", "backorders; mispicks; slow vans", False),
+    pytest.param("damage: door dented", "missing items, damage, mispicks", False, id="a-listed-category-keeps-the-key-s-detail"),
+    ("damage", "missing items, damage to doors", True),
 ])
 def test_service_issue_value(expected, actual, ok):
     assert field_value_agrees("U-07", expected, actual) is ok

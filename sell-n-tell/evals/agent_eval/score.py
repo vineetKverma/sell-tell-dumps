@@ -119,9 +119,44 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
     if field_id in _SEVERAL:
         # Every item the key has must be in the answer; an extra item is not
         # held against it (as a longer answer is not, in value_agrees).
-        got = _items(actual)
-        return all(any(_item_agrees(field_id, e, a) for a in got) for e in _items(expected))
+        got = _items(actual) + _listed(field_id, actual)
+        return all(any(_item_agrees(field_id, e, a) for a in got) for e in _key_items(field_id, expected))
     return _item_agrees(field_id, expected, actual)
+
+
+def _key_items(field_id: str, expected: str) -> list[str]:
+    """The key's items. A U-04 / U-07 key item that lists categories with
+    commas and no colon ("backorders, mis picks, late trucks"): each
+    piece is an item, so each must be in the answer and one
+    alone is not enough. A comma after one category starts its detail
+    ("order placed, 12 doors"), not a list."""
+    out = []
+    for e in _items(expected):
+        if field_id in _CATEGORIES and ":" not in e and _lists_after_category(field_id, e):
+            out += [p.strip() for p in e.split(",") if p.strip()]
+        else:
+            out.append(e)
+    return out
+
+
+def _listed(field_id: str, actual: str) -> list[str]:
+    """An answer item written the same way, a category then a comma, may list
+    several too: its pieces are compared as well as the whole item (each key
+    item still needs its own match)."""
+    if field_id not in _CATEGORIES:
+        return []
+    return [p.strip() for a in _items(actual) if ":" not in a and _lists_after_category(field_id, a)
+            for p in a.split(",") if p.strip()]
+
+
+def _lists_after_category(field_id: str, item: str) -> bool:
+    """A category, a comma, and another category among the pieces: a list
+    ("backorders, mis picks, ..."), not a detail ("order placed, 12
+    doors")."""
+    pieces = [p for p in (x.strip() for x in item.split(",")) if p]
+    cats = [_category_of(field_id, p) for p in pieces]
+    first, detail = cats[0] if cats else (None, "")
+    return len(pieces) > 1 and first is not None and not detail and any(c for c, _ in cats[1:])
 
 
 # Fields that hold every item the note states, "; " between them. U-07 too:
@@ -375,8 +410,14 @@ def _category_of(field_id: str, text: str) -> tuple[str | None, str]:
 
 
 def _spelled(cat: str) -> str:
-    """A category however its words are joined, singular or plural."""
-    return r"[\s/-]*".join(map(re.escape, re.split(r"[ /]", cat))) + r"(?:e?s)?(?![\w/-])"
+    """A category however its words are joined, singular or plural; a
+    category with a split spelling of its own ("miss pick") has it too."""
+    words = _SPLIT_SPELLING.get(cat) or r"[\s/-]*".join(map(re.escape, re.split(r"[ /]", cat)))
+    return words + r"(?:e?s)?(?![\w/-])"
+
+
+# A one-word category also written as two ("miss picks", "mis-pick").
+_SPLIT_SPELLING = {"mispick": r"miss?[\s-]*pick"}
 
 
 _CATEGORY_STARTS = {f: [(cat, re.compile(_spelled(cat))) for cat in sorted(cats, key=len, reverse=True)]
@@ -419,7 +460,9 @@ def _category_agrees(field_id: str, expected: str, actual: str) -> bool:
         return value_agrees(expected, actual)
     acat, adet = _category_of(field_id, actual)
     if acat is None:
-        if not _CATEGORY_IN[kcat].search(adet) or _stems(kcat) & _negated(actual):
+        # negated as the answer spells it ("no miss picks")
+        said = _CATEGORY_IN[kcat].search(adet)
+        if not said or _stems(said.group(0)) & _negated(actual):
             return False
     elif acat != kcat or _denied(adet):
         return False
