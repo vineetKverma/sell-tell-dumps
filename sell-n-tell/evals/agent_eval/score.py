@@ -119,9 +119,32 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
     if field_id in _SEVERAL:
         # Every item the key has must be in the answer; an extra item is not
         # held against it (as a longer answer is not, in value_agrees).
-        got = _items(actual) + _listed(field_id, actual)
-        return all(any(_item_agrees(field_id, e, a) for a in got) for e in _key_items(field_id, expected))
+        got = _items(actual)
+        return all(_key_item_found(field_id, e, got) for e in _items(expected))
     return _item_agrees(field_id, expected, actual)
+
+
+def _key_item_found(field_id: str, expected: str, got: list[str]) -> bool:
+    """A key item matched by an answer item. A key item that lists categories
+    (_key_items) is found piece by piece, or whole in one answer item that
+    holds every word of it, none negated on one side only (the same list
+    written as the key writes it)."""
+    pieces = _key_items(field_id, expected)
+    if len(pieces) > 1:
+        e = _one_spelling(field_id, expected)
+        for a in (_one_spelling(field_id, x) for x in got):
+            if _stems(_unnegated(e)) <= _stems(_unnegated(a)) and _wording_agrees(e, a):
+                return True
+    return all(any(_item_agrees(field_id, p, a) for a in got) for p in pieces)
+
+
+def _one_spelling(field_id: str, text: str) -> str:
+    """Each of the field's categories written one way ("mis picks" and
+    "mispicks" both "mispick")."""
+    t = _clean(text)
+    for cat in _CATEGORIES[field_id]:
+        t = _CATEGORY_IN[cat].sub(re.sub(r"\W", "", cat), t)
+    return t
 
 
 def _key_items(field_id: str, expected: str) -> list[str]:
@@ -129,7 +152,9 @@ def _key_items(field_id: str, expected: str) -> list[str]:
     commas and no colon ("backorders, mis picks, late trucks"): each
     piece is an item, so each must be in the answer and one
     alone is not enough. A comma after one category starts its detail
-    ("order placed, 12 doors"), not a list."""
+    ("order placed, 12 doors"), not a list. Only the key is split: an
+    answer's items are its "; " parts, as the prompt asks ("return/credit,
+    order placed in error" is not "order placed")."""
     out = []
     for e in _items(expected):
         if field_id in _CATEGORIES and ":" not in e and _lists_after_category(field_id, e):
@@ -137,16 +162,6 @@ def _key_items(field_id: str, expected: str) -> list[str]:
         else:
             out.append(e)
     return out
-
-
-def _listed(field_id: str, actual: str) -> list[str]:
-    """An answer item written the same way, a category then a comma, may list
-    several too: its pieces are compared as well as the whole item (each key
-    item still needs its own match)."""
-    if field_id not in _CATEGORIES:
-        return []
-    return [p.strip() for a in _items(actual) if ":" not in a and _lists_after_category(field_id, a)
-            for p in a.split(",") if p.strip()]
 
 
 def _lists_after_category(field_id: str, item: str) -> bool:

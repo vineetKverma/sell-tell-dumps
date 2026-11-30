@@ -92,7 +92,7 @@ def _why_other(fid: str, want: str, got: str) -> str:
         listed = " (a comma list, read as items)" if len(keys) > len(new._items(want)) else ""
         key = f"key {len(labels)} item(s){listed}: {', '.join(labels)}"
         items = []
-        for item in new._items(got) + new._listed(fid, got):
+        for item in new._items(got):
             acat, adet = new._category_of(fid, item)
             if acat:
                 items.append(acat)
@@ -106,7 +106,7 @@ def _why_other(fid: str, want: str, got: str) -> str:
                     seen.append(f"{kcat} {'in' if said else 'not in'}"
                                 f"{', negated' if said and new._stems(said.group(0)) & new._negated(item) else ''}")
             items.append("free" + (f" ({'; '.join(seen)})" if seen else ""))
-        found = [("found" if any(new._item_agrees(fid, k, a) for a in new._items(got) + new._listed(fid, got))
+        found = [("found" if any(new._item_agrees(fid, k, a) for a in new._items(got))
                   else "not found") for k in keys]
         return (f"{key}; answer {len(items)} item(s): {', '.join(items)}; "
                 f"key items: {', '.join(found)}")

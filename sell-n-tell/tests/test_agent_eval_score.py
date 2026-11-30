@@ -496,6 +496,7 @@ def test_next_step_value(expected, actual, ok):
     ("order placed", "order placed for 12 units", True),
     pytest.param("order placed, 12 doors", "return/credit: 12 doors; order placed", False, id="a-comma-after-one-category-is-its-detail"),
     ("order placed, 12 doors", "order placed: 12 doors", True),
+    pytest.param("order placed", "return/credit, order placed in error", False, id="an-answer-s-comma-is-not-split"),
 ])
 def test_commercial_outcome_value(expected, actual, ok):
     assert field_value_agrees("U-04", expected, actual) is ok
@@ -530,13 +531,17 @@ def test_commercial_outcome_value(expected, actual, ok):
     # a key that lists categories with commas: each piece is an item
     pytest.param("backorders, mis picks, late trucks", "backorders; mispicks; late trucks",
                  True, id="a-key-listing-issues-each-in-the-answer"),
-    ("backorders, mis picks, late trucks", "backorders, mispicks, late trucks", True),
+    pytest.param("backorders, mis picks, late trucks", "backorders, mispicks, late trucks", True,
+                 id="the-same-list-in-one-answer-item"),
+    ("backorders, mis picks, late trucks", "late trucks, backorders and mis picks", True),
+    ("backorders, mis picks, late trucks", "backorders, mispicks", False),
+    ("backorders, mis picks, late trucks", "backorders, no mispicks, late trucks", False),
     pytest.param("backorders, mis picks, late trucks", "backorders", False, id="one-listed-issue-alone"),
     ("backorders, mis picks, late trucks", "damage: lids; backorders", False),
     ("backorders, mis picks, late trucks", "backorders; no mispicks; late trucks", False),
     ("backorders, mis picks, late trucks", "backorders; mispicks; slow vans", False),
     pytest.param("damage: door dented", "missing items, damage, mispicks", False, id="a-listed-category-keeps-the-key-s-detail"),
-    ("damage", "missing items, damage to doors", True),
+    ("damage", "missing items, damage to doors", False),
 ])
 def test_service_issue_value(expected, actual, ok):
     assert field_value_agrees("U-07", expected, actual) is ok

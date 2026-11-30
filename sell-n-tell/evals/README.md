@@ -254,9 +254,11 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   holds ("6 units" is not "units"). A key with no category (a U-07 issue no
   category fits) is held to the whole answer. A key that lists categories
   with commas and no colon ("backorders, mis picks, late trucks") holds one
-  item per piece, each to be found, as with "; "; an answer written that way
-  is read both as one item and as its pieces. A comma after a single
-  category starts its detail ("order placed, 12 doors"). The scorer's
+  item per piece, each to be found, as with "; ", or the whole list in one
+  answer item, every word of it. Only the key is split: an answer's items
+  are its "; " parts, as the prompt asks ("return/credit, order placed in
+  error" is not "order placed"). A comma
+  after a single category starts its detail ("order placed, 12 doors"). The scorer's
   categories are the prompt's words (a test holds them together).
 - U-01, U-04, U-07 and U-09 hold every item the note states, "; " between
   them: each key item must be matched by one answer item, in any order, and
