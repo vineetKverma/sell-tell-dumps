@@ -54,48 +54,43 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Step 43 -- round 2: take the files, test, re-score, check
+## Step 43b -- one more fix; confirm the two development changes
+
+Step 43 is done: 572 passed, no golden wording, both runs re-scored. The
+branch did not move (U-01 176/192, U-04 59/62, U-06 10/14, U-07 34/39, U-09
+78/86). Development moved twice: U-01 HS-006 r3 right -> wrong (149/173) and
+U-04 HL-015 r3 right -> wrong (47/66). One possible cause is a scorer gap,
+now fixed: a negation reached past a comma ("items not received, order
+placed"). field_flips now also prints, in catalog words only, the authority
+each U-01 reading finds and, for a category answer, whether the key's
+category is in it and negated there.
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/2ef9c6a04fd91d0a595b0ea837133de4a63886c4"
-$f43 = "evals/agent_eval/score.py", "evals/README.md", "tests/test_agent_eval_score.py", "evals/golden_wording.py", "tests/test_golden_wording.py", "app/voice_notes_agent/confirmation.py", "evals/confirmation_eval/confirmation_eval_cases.json"
-fp @f43
-foreach ($f in $f43) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/dcf85d4c01d1e3b5249b76565de7fa12894f8318"
+$f43b = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py"
+foreach ($f in $f43b) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
 Invoke-WebRequest "$rawc/tools/field_flips.py" -OutFile C:/tmp/field_flips.py -UseBasicParsing
-fp @f43 C:/tmp/field_flips.py
+fp @f43b C:/tmp/field_flips.py
 uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
 foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "re-scoring|INVALID|written" }
-uv run python -m evals.extract_eval.compare "evals/runs/$dev-v16" "evals/runs/$new"
 uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
 uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
 uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
 ```
 
-Expected:
+Expected: `e5b170741732` score.py, `ceab4daaa955` test_agent_eval_score.py,
+`423ed1039dac` field_flips.py; 575 passed, 1 xfailed; both re-scores
+written. In field_flips' development lines: HS-006 shows the authority its
+answer states (expected "orders" or "approves": the note states none, so
+wrong is right); HL-015 is either gone (it was the negation; back to right,
+U-04 48/66) or shows its answer starting with return/credit with the order
+inside that one item (then wrong stands: a category in the detail does not
+count, the reviewer's own case). Send the screenshots.
 
-- Before: `6bc0486c59eb` score.py, `74790594a041` README.md,
-  `94832bba5011` test_agent_eval_score.py, `ac8fe7018739` golden_wording.py,
-  `c5dd3348b5dd` test_golden_wording.py, `64bbdc5a51ad` confirmation.py,
-  `d280dac84bd6` confirmation_eval_cases.json. If one differs, stop.
-- After: `2c4646532981` score.py, `1dab7e425f4b` README.md, `ad53f262eea9`
-  test_agent_eval_score.py, `dfb800baa494` golden_wording.py,
-  `bcfa0de70979` test_golden_wording.py, `5ea66f436ea7` confirmation.py,
-  `fe63c44b7fe9` confirmation_eval_cases.json, `33e1b07e7055`
-  field_flips.py.
-- Tests: no failures, 23 more passed than Step 41 (572 if the same tests
-  skip). `0 lines hold golden wording`.
-- Both re-scores written, no INVALID. Send `compare`, both `field_check`
-  and the `field_flips` screenshots. U-04, U-07 (category and negation
-  rules) and U-01 (the authority guard) can move, mostly on development's
-  free wording; field_flips lists every change and, at the end, how many
-  off-"|" answers agree by which reading. The PR's table is rewritten from
-  these numbers (Step 44).
-
-## Step 44 -- after Step 43: update the PR, commit on dev, reply (later)
+## Step 44 -- after Step 43b: update the PR, commit on dev, reply (later)
 
 Draft: the field table and the "What changed" scorer line are rewritten from
-Step 43's numbers before this goes out.
+Step 43b's numbers before this goes out.
 
 ### 44a -- replace the PR description with this
 
