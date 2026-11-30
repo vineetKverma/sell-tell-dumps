@@ -39,6 +39,23 @@ def test_each_kind_of_golden_wording_is_found_and_everyday_words_are_not(tmp_pat
     assert found == {1, 2, 3, 4, 5}
 
 
+@pytest.mark.parametrize("name,line,found", [
+    ("Quinn", "Quinn's order", True),               # with "'s"
+    ("Quinn", "met QUINN", True),                   # capitals
+    ("Quinn", "met Quinn.", True),
+    ("Acme Supply", "ACME SUPPLY", True),
+    ("Acme Supply", "acme supply's price", True),   # two words: any case
+    ("Quinn", "met quinn", False),                  # one word in lower case: a limit (names that are words)
+    ("Grant", "@pytest.grant.skip", False),          # code
+    ("Grant", "grant the request", False),           # the word
+    ("Grant", "met Grant today", True),
+    ("Rob", "Rob't", False),                         # a contraction
+    ("Al", "approval", False),                      # inside a word
+])
+def test_name_forms(name, line, found):
+    assert gw._named(name, line) is found
+
+
 def test_the_agent_prompts_are_checked():
     names = {p.name for p in gw.files()}
     assert {"behavioral_rules.yaml", "prompt_blocks.py", "extract.py", "score.py"} <= names

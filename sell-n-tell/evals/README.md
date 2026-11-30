@@ -230,49 +230,66 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   part at the same place when the answer has the field's "|" count; an
   answer with no "|" is read as a whole, each key part anywhere in it. An
   answer with another count (a part left out at the end, "send samples |
-  rep"; two contacts with "; " between; name and role together before one
-  "|") agrees if either reading does: in parts, padded or cut to the
-  field's count, or as a whole. A key with fewer parts is compared on the
-  parts it has.
+  rep"; name and role together before one "|") agrees if either reading
+  does: in parts, padded or cut to the field's count, or as a whole. A key
+  with fewer parts is compared on the parts it has.
   U-01's authority by its word (an added one is not held against the
   answer; the key's name and role are not read as one), and the key's
   "unknown" fails an answer that says orders, approves or neither; "GM" is
-  "general manager"; a negated authority is not said ("does not order"),
-  and an authority is read by its stem ("ordering" = "orders"). When the
-  answer's "|" count is off and the key's authority is "unknown", neither
-  reading may say one ("Alex | orders" is wrong). U-04 and U-07 start with a
-  category: an answer that starts with a category must start with the key's
-  ("order placed" is not "return/credit: order placed in error" nor "quote
-  created for an order placed"), and a shortened category is none ("quote:
-  $400" is not "quote created: $400"); an answer with no category (free
-  wording) must hold the key's category, not negated ("fridges on back
-  order"; "no damage" is not "damage"); the key's detail must be in the
-  answer. A key with no category (a U-07 issue no category fits) is held to
-  the whole answer. The scorer's categories are the prompt's words (a test
-  holds them together). U-04, U-07 and U-09 hold every item the note states,
-  "; " between them: each key item must be matched, in any order, and an
-  extra item is not held against the answer. A next step's action and an
-  objection agree when every word of the key is in the answer, or the
-  answer is shorter, two words or more, all the key's ("send" is not "send
-  samples"); filler words dropped, a word's regular forms the same
-  ("scheduling" = "schedule", "bringing" = "bring", "boxes" = "box"; an
-  ending stays when no vowel is left before it: "bring", "thing"; a doubled
-  letter goes only with an ending: "add" is not "ad"), the rep however
-  written ("let me know" = "let rep know"). A key word negated on one side
-  only fails ("do not send quote" is not "send quote"); a negation of other
-  words does not ("send quote, no rush"; "price not competitive" holds
-  "price"). The owner is "rep" when the rep does it ("me", "sales rep Sam",
-  "Sam (rep)"); in an answer without parts, only a rep who acts ("I", "we",
-  "rep": in "call us back" the customer acts). "Back order" is "backorder"
-  ("compressor back order"), except after a verb that goes with "back"
-  ("sent it back order again"), and a full stop is not part of a word.
+  "general manager"; an authority is read by its stem ("ordering" =
+  "orders"), and one after a negation in the same clause is not said ("does
+  not order", "not the one who orders"; "neither orders nor approves" is
+  "neither"). When the answer's "|" count is off and the key's authority is
+  "unknown", neither reading may say one ("Alex | orders" is wrong).
+- U-04 and U-07 start with a category, matched however its words are joined
+  or as a plural ("return / credit", "return-credit", "Order-placed",
+  "missing items"). An answer that starts with a category must start with
+  the key's ("order placed" is not "return/credit: order placed in error"
+  nor "quote created for an order placed"), and not answer it "no" ("order
+  placed? no"); a shortened category is none ("quote: $400" is not "quote
+  created: $400"); an answer with no category (free wording) must hold the
+  key's category, not negated ("fridges on back order"; "no damage" is not
+  "damage"). The key's detail must be in the answer, with every number it
+  holds ("6 units" is not "units"). A key with no category (a U-07 issue no
+  category fits) is held to the whole answer. The scorer's categories are
+  the prompt's words (a test holds them together).
+- U-01, U-04, U-07 and U-09 hold every item the note states, "; " between
+  them: each key item must be matched by one answer item, in any order, and
+  an extra item is not held against the answer. For U-01 that means a
+  second contact is read on its own: "Alex | | unknown; Jordan | buyer |
+  orders" is right for "Alex | | unknown" (Jordan's authority is not
+  Alex's).
+- A next step's action and an objection agree when every word of the key is
+  in the answer, or the answer is shorter, two words or more, all the key's
+  ("send" is not "send samples"); filler words dropped, a word's regular
+  forms the same ("scheduling" = "schedule", "bringing" = "bring", "boxes" =
+  "box", "adding" = "add"; an ending stays when no vowel is left before it:
+  "bring", "thing"), the rep however written ("let me know" = "let rep
+  know"). A key word negated on one side only fails ("do not send quote",
+  "will not be able to send quote", "unable to send quote", "never, ever
+  send quote" are not "send quote"); a negation of other words does not
+  ("send quote, no rush"; "price not competitive" holds "price"). A
+  negation covers the next two words that are not filler (it reaches past
+  "be able", "ever") and stops at punctuation, unless it covered nothing
+  before it ("never, ever"). Once the negations agree, the negation words
+  are not compared ("not interested" = "no interest").
+- The owner is "rep" when the rep does it: as the owner part, the rep alone
+  ("me", "rep", "sales rep Sam", "Sam (rep)"), not negated or beside another
+  owner ("Dana, not me", "Dana, cc rep" are not the rep); in an answer
+  without parts, a rep who acts ("I", "we", "rep": in "call us back" the
+  customer acts). "Back order" is "backorder" ("compressor back order"),
+  except after a verb that goes with "back" ("sent it back order again"), and
+  a full stop is not part of a word.
 - Known limits of the field rules: an answer with no "|" at all cannot tell
   a role from an authority, so with no role in the key "order desk clerk"
-  reads as "orders"; the stem is light, so a few unrelated words meet
-  ("news"/"new", "evening"/"even", "units"/"united") and "agreed" is not
-  "agree" (an "-ed" after "ee" stays, as in "need"); the verbs that keep
-  "back order" apart are a fixed list. U-04 is one of its four categories or
-  null: a stated outcome
+  reads as "orders". The stem is light: a few unrelated words meet
+  ("news"/"new", "evening"/"even", "units"/"united", "add"/"ad"), and
+  "agreed" is not "agree" (an "-ed" after "ee" stays, as in "need"). A
+  negation reaches two words and the words named above, so a longer
+  wording ("not at all likely to send") can escape it; "unable" is the only
+  negating adjective read. The verbs that keep "back order" apart are a
+  fixed list, and so are the category spellings (joined words, "-s"/"-es"
+  plurals). U-04 is one of its four categories or null: a stated outcome
   outside them (an order to start later, an order placed before the visit)
   is not recorded, by design of this story; whether the business wants those
   in the CRM is in AIML-3338, with TR-001's key question. The field sheet's
@@ -348,7 +365,9 @@ the scorer, this README or a test may be a golden case's own words: an
 example that is teaches the answer it is graded on. The check reads every
 quoted string (either quote) against the key values, and every line
 (comments, multi-line strings, YAML) for a key's contact, competitor or
-next-step owner name and five words in a row from a note. After any change
+next-step owner name (as written, in Title Case or capitals, with "'s"; a
+name of two words or more in any case -- a one-word name in lower case is
+not read, as several are also words) and five words in a row from a note. After any change
 to them, run it (it prints file, line and case ids, never the line, the note
 or the value; `tests/test_golden_wording.py` runs it too):
 

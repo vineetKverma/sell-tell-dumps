@@ -85,10 +85,22 @@ def hits(files: list[Path], cases) -> list[tuple[str, int, list[str]]]:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             ids = {i for a, b in _QUOTED.findall(line) for i in _found(a or b, values, titles)}
             ids |= _runs(line, notes, titles)
-            ids |= {i for i, name in names if re.search(rf"(?<![\w']){re.escape(name)}(?!\w|'\w)", line)}
+            ids |= {i for i, name in names if _named(name, line)}
             if ids:
                 out.append((path.relative_to(ROOT).as_posix(), n, sorted(ids)))
     return out
+
+
+def _named(name: str, line: str) -> bool:
+    """The name as a word, with or without "'s": as the key writes it, in
+    Title Case or in capitals ("Quinn's order", "ACME SUPPLY"); a name of two
+    words or more in any case ("acme supply"). A one-word name in lower case
+    is not read: several are also words ("grant", "rob"). Not inside a
+    longer word or a contraction ("Don" is not in "Don't")."""
+    forms = {name, name.title(), name.upper()}
+    flags = re.IGNORECASE if " " in name.strip() else 0
+    pattern = "|".join(re.escape(f) for f in forms)
+    return re.search(rf"(?<![\w']|\.)(?:{pattern})(?:'s\b|(?!\w|'\w))", line, flags) is not None
 
 
 def _found(quoted: str, values: list, titles: set) -> set[str]:

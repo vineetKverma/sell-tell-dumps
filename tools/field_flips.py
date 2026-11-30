@@ -38,36 +38,48 @@ from evals.agent_eval.score import _stated, field_value_agrees  # noqa: E402
 
 
 def why(fid: str, want: str, got: str) -> str:
-    """The shape of a key value and an answer, never their words."""
+    """The shape of a key value and an answer, never their words. For a field
+    of several items in parts, each answer item in turn."""
+    if fid in new._PARTS and fid in new._SEVERAL and ";" in got:
+        items = new._items(got)
+        return f"answer {len(items)} items: " + " / ".join(
+            f"item {k + 1} [{_why_parts(fid, want, item)}]" for k, item in enumerate(items))
     if fid in new._PARTS:
-        n = new._PARTS[fid]
-        if "|" not in want:
-            return f"key has no '|'; answer has {got.count('|')}"
-        parts = [p.strip() for p in want.split("|")][:n]
-        parted = "|" in got
-        theirs = new._split(got, n) if parted else None
-        verdicts = []
-        for i, part in enumerate(parts):
-            if new._empty(part) and (fid, i) not in new._ALWAYS:
-                verdicts.append(f"p{i}:key empty")
-                continue
-            rule = new._PART_RULES.get((fid, i), new._same_part)
-            ok = rule(part, theirs[i] if parted else got, parted, parts)
-            verdicts.append(f"p{i}:{'ok' if ok else 'differs'}")
-        old_path = "parts" if got.count("|") == n - 1 else "whole"
-        said = ""
-        if fid == "U-01":     # the authority each reading finds: catalog words only
-            whole = new._clean(got)
-            for p in parts[:2]:
-                if not new._empty(p):
-                    whole = new._drop_words(whole, new._clean(p))
-            said = f"; authority said: whole {sorted(new._authority(whole)) or 'none'}"
-            if parted:
-                said += f", in parts {sorted(new._authority(theirs[2])) or 'none'}"
-        return (f"key '|' {want.count('|')}, answer '|' {got.count('|')} "
-                f"(old read: {old_path}); now: {', '.join(verdicts)}{said}")
+        return _why_parts(fid, want, got)
+    return _why_other(fid, want, got)
+
+
+def _why_parts(fid: str, want: str, got: str) -> str:
+    n = new._PARTS[fid]
+    if "|" not in want:
+        return f"key has no '|'; answer has {got.count('|')}"
+    parts = [p.strip() for p in want.split("|")][:n]
+    parted = "|" in got
+    theirs = new._split(got, n) if parted else None
+    verdicts = []
+    for i, part in enumerate(parts):
+        if new._empty(part) and (fid, i) not in new._ALWAYS:
+            verdicts.append(f"p{i}:key empty")
+            continue
+        rule = new._PART_RULES.get((fid, i), new._same_part)
+        ok = rule(part, theirs[i] if parted else got, parted, parts)
+        verdicts.append(f"p{i}:{'ok' if ok else 'differs'}")
+    old_path = "parts" if got.count("|") == n - 1 else "whole"
+    said = ""
+    if fid == "U-01":     # the authority each reading finds: catalog words only
+        whole = new._clean(got)
+        for p in parts[:2]:
+            if not new._empty(p):
+                whole = new._drop_words(whole, new._clean(p))
+        said = f"; authority said: whole {sorted(new._authority(whole)) or 'none'}"
+        if parted:
+            said += f", in parts {sorted(new._authority(theirs[2])) or 'none'}"
+    return (f"key '|' {want.count('|')}, answer '|' {got.count('|')} "
+            f"(old read: {old_path}); now: {', '.join(verdicts)}{said}")
+
+
+def _why_other(fid: str, want: str, got: str) -> str:
     if fid in new._CATEGORIES:
-        cats = new._CATEGORIES[fid]
         labels = []
         for k in new._items(want):
             kcat, kdet = new._category_of(fid, k)
@@ -137,14 +149,15 @@ def main() -> None:
                     a, b = old(fid, want, got), field_value_agrees(fid, want, got)
                     if fid in new._PARTS and "|" in want:
                         n = new._PARTS[fid]
-                        pipes = got.count("|")
-                        if pipes not in (0, n - 1):
-                            parts = [p.strip() for p in want.split("|")][:n]
-                            by_parts = new._read(fid, parts, new._split(got, n), got)
-                            whole = new._read(fid, parts, None, got)
+                        parts = [p.strip() for p in want.split("|")][:n]
+                        for item in (new._items(got) if fid in new._SEVERAL else [got]):
+                            if item.count("|") in (0, n - 1):
+                                continue
+                            by_parts = new._read(fid, parts, new._split(item, n), item)
+                            whole = new._read(fid, parts, None, item)
                             how = ("both readings" if by_parts and whole else "parts only" if by_parts
                                    else "whole only" if whole else "neither")
-                            off[(fid, how, "right" if b else "wrong")] += 1
+                            off[(fid, how, "item agrees" if new._item_agrees(fid, want, item) else "item fails")] += 1
                     if a != b:
                         flips.append((fid, case.id, rep, "right" if a else "wrong", "right" if b else "wrong",
                                       why(fid, want, got) if show else ""))
@@ -155,9 +168,9 @@ def main() -> None:
         for (fid, what), n in sorted(total.items()):
             print(f"   {fid} {what}: {n}")
         if show:
-            print(f"   unexpected '|' count: {sum(off.values())} answers")
+            print(f"   unexpected '|' count: {sum(off.values())} answer items")
             for (fid, how, verdict), n in sorted(off.items()):
-                print(f"   {fid} {how} -> scored {verdict}: {n}")
+                print(f"   {fid} {how} -> {verdict}: {n}")
 
 
 if __name__ == "__main__":
