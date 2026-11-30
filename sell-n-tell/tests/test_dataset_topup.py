@@ -90,8 +90,8 @@ def test_draw_is_repeatable_so_both_builds_label_the_same_notes():
     ("HS-08", "they have 140 PTACs, filters changed quarterly", True),
     ("HL-05", "measured the window, 36\" x 48\"", True),
     ("HL-05", "ordered 36 gloves", False),
-    ("MH-04", "Home Depot is cheaper", False),                    # no amount
-    ("MH-04", "Home Depot quoted $42 for the same unit", True),
+    ("MH-04", "the competitor is cheaper", False),                    # no amount
+    ("MH-04", "the competitor quoted $42 for the same unit", True),
     ("HL-09", "no need, they already order through Amazon", True),
     ("HL-09", "no need at this time", False),
     ("TR-06", "talked about the job", False),

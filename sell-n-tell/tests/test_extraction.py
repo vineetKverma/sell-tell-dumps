@@ -227,6 +227,19 @@ def test_not_stated_values_become_null_and_ids_get_their_dashes_back():
         assert postprocess(raw(must_capture={"U_04": nothing}), NOTE, PLANNED).record["must_capture"]["U-04"] is None
 
 
+@pytest.mark.skipif(not (GOLDEN_DIR / "universal_fields.csv").exists(), reason="field catalog not present")
+def test_the_real_u04_description_still_says_or_none():
+    # Known conflict, kept visible: the business field sheet ends U-04 with
+    # "or none" (the schema description the model reads), the prompt says null
+    # when nothing was ordered or quoted. postprocess turns "none" into null
+    # (above), so the record is right either way; the sheet's wording is for
+    # AIML-3338. When the sheet changes, this test fails: drop it then.
+    schema = json.dumps(record_model(fields_for(load_catalog(GOLDEN_DIR), "HS")).model_json_schema())
+    u04 = schema.split("U-04 Commercial outcome:", 1)[1].split("Null when", 1)[0]
+    assert "or none." in u04
+    assert "and null when the rep says nothing was ordered" in build_prompt(NOTE, PLANNED, "HS")
+
+
 # --- the call -----------------------------------------------------------------
 
 class FakeClient:
@@ -314,7 +327,8 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert "when the rep came for someone who was not reached" in p
     assert '"competitor | objection"' in p                                       # U-06
     assert 'a quote the customer only asks for is not "quote created"' in p     # U-04
-    assert p.count('record each, "; "') == 2                                   # several outcomes / next steps
+    assert 'When the rep states several outcomes, record each, "; "' in p      # several outcomes
+    assert "several next steps -- the rep's and the customer's -- record each" in p   # several next steps
     assert f"label: {PLANNED[0]}\n   about: Compact fridges and countertop microwaves." in p
     assert f"label: {PLANNED[1]}\n   about: (no description; judge by the label)" in p
     assert "never the description" in p

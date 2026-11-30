@@ -101,10 +101,10 @@ def _spoke_with(value: str) -> str | None:
 
 
 def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
-    """value_agrees, plus field rules. U-04 and U-09 hold several items, "; "
-    between them: every item of the key must be in the answer. U-01, U-06 and
-    U-09 are compared part by part (_parts_agree), U-04 and U-07 category and
-    detail. And for U-02 (contact outcome) a KEY of
+    """value_agrees, plus field rules. U-04, U-07 and U-09 hold several items,
+    "; " between them: every item of the key must be in the answer. U-01, U-06
+    and U-09 are compared part by part (_parts_agree), U-04 and U-07 category
+    and detail (_category_agrees). And for U-02 (contact outcome) a KEY of
     "spoke with contact" -- a conversation is clear from the note but not
     whether it was the target or an alternate -- accepts any answer that says
     the rep spoke with someone -- but not the front desk or a gatekeeper. A key
@@ -124,14 +124,23 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
     return _item_agrees(field_id, expected, actual)
 
 
-# Fields that hold every item the note states, "; " between them.
-_SEVERAL = frozenset({"U-04", "U-09"})
+# Fields that hold every item the note states, "; " between them. U-07 too:
+# the prompt's "record each" covers both category fields.
+_SEVERAL = frozenset({"U-04", "U-07", "U-09"})
 # Fields written in parts: U-01 "name | role | authority", U-06 "competitor |
 # objection", U-09 "action | owner | date". Compared part by part, so a part
 # the key has cannot be dropped and a part cannot be matched against another.
 _PARTS = {"U-01": 3, "U-06": 2, "U-09": 3}
-# Categories with a detail after a colon ("order placed: $450").
-_CATEGORIES = frozenset({"U-04", "U-07"})
+# Category fields, with a detail after a colon ("order placed: $450"); the
+# categories are the prompt's words (a test holds the two together).
+_CATEGORIES = {"U-04": frozenset({"order placed", "quote created", "quote pending approval", "return/credit"}),
+               "U-07": frozenset({"backorder", "mispick", "damage", "missing item", "eta request", "warranty"})}
+_MIN_PART = 2       # a part can be two letters ("GM")
+_MIN_WORDS = 2      # a shorter answer needs two words or more ("send" is not "send samples")
+_MIN_VALUE = 3      # containment needs three characters or more
+_MIN_STEM = 2       # letters a stem keeps
+_SHORT_WORD = 3     # a word this short keeps its "s" ("has", "gas")
+_VOWEL = re.compile(r"[aeiouy]")
 # A part left empty, however it is written.
 _EMPTY = ("", "not stated", "null", "none", "n/a", "unknown", "unspecified", "not specified")
 # The rep as owner of a next step, however it is written.
@@ -145,12 +154,14 @@ def _items(value: str) -> list[str]:
 
 
 # One spelling of a category written as one word or two ("back order",
-# "back-order"): the key and the answer use either.
-_ONE_WORD = re.compile(r"\bback[\s-]+order")
+# "back-order"): the key and the answer use either -- where the category
+# stands (at the start, after "; ", or "on back order"), not in "sent it back
+# order again".
+_ONE_WORD = re.compile(r"(^|; |\bon )back[\s-]+order")
 
 
 def _clean(text: str) -> str:
-    a = _same_number(_DIMENSION.sub(r"\1x", _ONE_WORD.sub("backorder", norm(text))))
+    a = _same_number(_DIMENSION.sub(r"\1x", _ONE_WORD.sub(r"\1backorder", norm(text).strip())))
     a = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", a)      # a full stop is not part of a word; "5.5" keeps its point
     return re.sub(r"[^\w$%./-]+", " ", a).strip()
 
@@ -162,7 +173,7 @@ def _empty(part: str) -> bool:
 def _part_agrees(expected: str, actual: str) -> bool:
     """value_agrees for one part: a role can be two letters ("GM", "FD")."""
     a, b = _clean(expected), _clean(actual)
-    return a == b or (min(len(a), len(b)) >= 2 and (_within(a, b) or _within(b, a)))
+    return a == b or (min(len(a), len(b)) >= _MIN_PART and (_within(a, b) or _within(b, a)))
 
 
 def _words(text: str) -> set[str]:
@@ -178,24 +189,32 @@ def _stem(word: str) -> str:
     "statuses"/"status", "pricing"/"price", "replies"/"reply"; "business"
     kept. An irregular form ("sent", "bought") is another word, and so is a
     word whose "-ed" follows "ee" ("agreed" is not "agree": it cannot be told
-    from "need")."""
+    from "need"). An ending comes off only when what is left has a vowel:
+    "bring", "thing" and "shed" keep theirs."""
     if word in _REP:
         return "rep"
-    if len(word) > 4 and word.endswith(("ies", "ied")):     # "replies", "replied" -> "reply"
-        word = word[:-3] + "y"
-    elif len(word) > 4 and word.endswith("es") and (word[-3] in "sxz" or word[-4:-2] in ("ch", "sh")):
-        word = word[:-2]
-    elif len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+    if word.endswith(("ies", "ied")) and _base(word, 3):     # "replies", "replied" -> "reply"
+        word = _base(word, 3) + "y"
+    elif word.endswith("es") and (word[-3:-2] in ("s", "x", "z") or word[-4:-2] in ("ch", "sh")) and _base(word, 2):
+        word = _base(word, 2)
+    elif len(word) > _SHORT_WORD and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         word = word[:-1]
-    if len(word) > 4 and word.endswith("ing"):
-        word = word[:-3]
-    elif len(word) > 3 and word.endswith("ed") and not word.endswith("eed"):
-        word = word[:-2]
-    if len(word) > 2 and word[-1] == word[-2] and word[-1] not in "aeiouls":
+    if word.endswith("ing") and _base(word, 3):
+        word = _base(word, 3)
+    elif word.endswith("ed") and not word.endswith("eed") and _base(word, 2):
+        word = _base(word, 2)
+    if len(word) > _MIN_STEM and word[-1] == word[-2] and word[-1] not in "aeiouls":
         word = word[:-1]
-    if len(word) > 2 and word.endswith("e") and not word.endswith("ee"):
+    if len(word) > _MIN_STEM and word.endswith("e") and not word.endswith("ee"):
         word = word[:-1]
     return word
+
+
+def _base(word: str, n: int) -> str:
+    """``word`` less its last ``n`` letters, or "" when what is left is no
+    stem: fewer than two letters, or no vowel ("br" of "bring")."""
+    base = word[:-n]
+    return base if len(base) >= _MIN_STEM and _VOWEL.search(base) else ""
 
 
 def _stems(text: str) -> set[str]:
@@ -222,7 +241,7 @@ def _wording_agrees(expected: str, actual: str) -> bool:
     e, a = _stems(expected), _stems(actual)
     if not e or not a:                     # only filler words
         return _part_agrees(expected, actual)
-    return e <= a or (len(a) >= 2 and a <= e)
+    return e <= a or (len(a) >= _MIN_WORDS and a <= e)
 
 
 _AUTHORITY_WORDS = {"orders": {"orders", "order", "ordered", "orderer"},
@@ -262,60 +281,91 @@ def _owner(part: str) -> str:
 
 
 def _item_agrees(field_id: str, expected: str, actual: str) -> bool:
-    if field_id in _PARTS and "|" in expected:
-        return _parts_agree(field_id, expected, actual)
-    if field_id == "U-06":                 # an objection the key keeps without the "|"
+    if field_id == "U-06" and "|" not in expected:     # an objection the key keeps without the "|"
         return _wording_agrees(expected, actual)
-    if field_id in _CATEGORIES and ":" in expected:
-        cat, det = expected.split(":", 1)
-        mcat, mdet = actual.split(":", 1) if ":" in actual else (actual, actual)
-        return value_agrees(cat, mcat) and (_empty(det) or _part_agrees(det, mdet) or _part_agrees(det, actual))
+    if field_id in _PARTS:
+        return _parts_agree(field_id, expected, actual)
+    if field_id in _CATEGORIES:
+        return _category_agrees(field_id, expected, actual)
     return value_agrees(expected, actual)
+
+
+def _category_agrees(field_id: str, expected: str, actual: str) -> bool:
+    """U-04 / U-07: the category, then the detail after a colon. A key that is
+    only a category is held to the answer's category ("order placed" is not
+    "return/credit: order placed in error"); a key with no category (a U-07
+    issue no category fits) to the whole answer."""
+    mcat, mdet = actual.split(":", 1) if ":" in actual else (actual, actual)
+    if ":" in expected:
+        cat, det = expected.split(":", 1)
+        return value_agrees(cat, mcat) and (_empty(det) or _part_agrees(det, mdet) or _part_agrees(det, actual))
+    if _clean(expected) in _CATEGORIES[field_id]:
+        return value_agrees(expected, mcat)
+    return value_agrees(expected, actual)
+
+
+def _split(value: str, n: int) -> list[str]:
+    """An answer's ``n`` parts: a part it leaves out at the end is empty, one
+    past the n-th is dropped ("send samples | rep" = "send samples | rep |")."""
+    return ([p.strip() for p in value.split("|")] + [""] * n)[:n]
+
+
+def _same_part(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
+    return _part_agrees(key, theirs)
+
+
+def _same_role(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
+    return _part_agrees(_role(key), _role(theirs))
+
+
+def _same_wording(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
+    return _wording_agrees(key, theirs)
+
+
+def _same_owner(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
+    """The rep however written; a key that names someone else is not the rep."""
+    if _owner(key) == "rep":
+        return _owner(theirs) == "rep" if parted else bool(_REP & set(_clean(theirs).split()))
+    return not (parted and _owner(theirs) == "rep") and _part_agrees(key, theirs)
+
+
+def _same_authority(key: str, theirs: str, parted: bool, want: list[str]) -> bool:
+    """U-01's authority: the key's must be said (an added one is not held
+    against it); "unknown" in the key means the note does not say it, so an
+    answer that says orders, approves or neither is wrong. In an answer
+    without parts, the key's name and role are not read as authority ("order
+    desk clerk")."""
+    if not parted:
+        theirs = _clean(theirs)
+        for p in want[:2]:
+            if not _empty(p):
+                theirs = _drop_words(theirs, _clean(p))
+    k, said = _authority(key), _authority(theirs)
+    return k <= said if k else not said
+
+
+# How each part is compared, by (field, place); any other part: _same_part.
+_PART_RULES = {("U-01", 1): _same_role, ("U-01", 2): _same_authority,
+               ("U-06", 1): _same_wording,                       # the objection
+               ("U-09", 0): _same_wording, ("U-09", 1): _same_owner}
+# Parts compared even when the key leaves them empty.
+_ALWAYS = frozenset({("U-01", 2)})
 
 
 def _parts_agree(field_id: str, expected: str, actual: str) -> bool:
     """Each part the key fills must be in the answer's part at the same place
-    -- or anywhere in the answer when it is not written in parts. A part the
-    key leaves empty does not count against the answer, except U-01's
-    authority: "unknown" in the key means the note does not say it, so an
-    answer that says orders, approves or neither is wrong."""
+    -- or anywhere in the answer when it has no "|" at all. A part the key
+    leaves empty does not count against the answer (except U-01's
+    authority); a part the key does not write (a key with fewer "|") is not
+    compared."""
     n = _PARTS[field_id]
-    want = [p.strip() for p in expected.split("|")]
-    got = [p.strip() for p in actual.split("|")] if actual.count("|") == n - 1 else None
-    for i, part in enumerate(want[:n]):
-        theirs = got[i] if got else actual
-        if field_id == "U-01" and i == 2:
-            if not got:                    # the key's name and role are not read as authority ("order desk clerk")
-                theirs = _clean(actual)
-                for p in want[:2]:
-                    if not _empty(p):
-                        theirs = _drop_words(theirs, _clean(p))
-            key, said = _authority(part), _authority(theirs)
-            # the key's authority must be said (an added one is not held
-            # against it); "unknown" in the key means none may be said
-            if not (key <= said if key else not said):
-                return False
+    want = [p.strip() for p in expected.split("|")][:n]
+    got = _split(actual, n) if "|" in actual else None
+    for i, part in enumerate(want):
+        if _empty(part) and (field_id, i) not in _ALWAYS:
             continue
-        if _empty(part):
-            continue
-        if field_id == "U-01" and i == 1 and got:
-            ok = _part_agrees(_role(part), _role(theirs))
-            if not ok:
-                return False
-            continue
-        if field_id == "U-09" and i == 0:
-            ok = _wording_agrees(part, theirs) if got else (
-                _part_agrees(part, theirs)
-                and bool(_NEGATION.search(_clean(part))) == bool(_NEGATION.search(_clean(theirs))))
-        elif field_id == "U-06" and i == 1:
-            ok = _wording_agrees(part, theirs)     # the objection; anywhere in an answer without parts
-        elif field_id == "U-09" and i == 1 and _owner(part) == "rep":
-            ok = (_owner(theirs) == "rep") if got else bool(_REP & set(_clean(theirs).split()))
-        elif field_id == "U-09" and i == 1 and got and _owner(theirs) == "rep":
-            ok = False                     # the key names someone else
-        else:
-            ok = _part_agrees(part, theirs)
-        if not ok:
+        rule = _PART_RULES.get((field_id, i), _same_part)
+        if not rule(part, got[i] if got else actual, got is not None, want):
             return False
     return True
 
@@ -327,7 +377,7 @@ def value_agrees(expected: str, actual: str) -> bool:
     a, b = _clean(expected), _clean(actual)
     # containment on word edges: "12 units" is in "12 units a month", not in
     # "112 units"; "$100" is not in "$100.50" or "$100,000"
-    return a == b or (min(len(a), len(b)) >= 3 and (_within(a, b) or _within(b, a)))
+    return a == b or (min(len(a), len(b)) >= _MIN_VALUE and (_within(a, b) or _within(b, a)))
 
 
 def _same_number(text: str) -> str:

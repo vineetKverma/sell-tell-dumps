@@ -31,10 +31,10 @@ from evals.agent_eval.cases import EVALSET  # noqa: E402
 TOPICS = [{"topic": "Ranges", "discussed": True, "disposition_code": 1},
           {"topic": "Q3 Paint, Primer", "discussed": False, "disposition_code": None}]
 KEY = {"event_type": "Meeting", "topics": TOPICS, "contested": [],
-       "must_capture": {"U-01": "Bill | | unknown", "U-02": None, "MH-01": None, "U-03": "x"}}
+       "must_capture": {"U-01": "Quinn | | unknown", "U-02": None, "MH-01": None, "U-03": "x"}}
 
 
-def inv(args: dict | None, text: str = "Met Bill, quoted ranges.") -> Invocation:
+def inv(args: dict | None, text: str = "Met Quinn, quoted ranges.") -> Invocation:
     calls = [types.FunctionCall(name="stage_visit_notes", args=args)] if args is not None else []
     return Invocation(user_content=types.Content(role="user", parts=[types.Part(text=text)]),
                       intermediate_data=IntermediateData(tool_uses=calls))
@@ -54,7 +54,7 @@ def fixed_priorities(monkeypatch):
 
 
 def test_perfect_record_scores_one_everywhere():
-    actual = {"event_type": "Meeting", "topics": TOPICS[:1], "must_capture": {"U-01": "Bill | | unknown"}}
+    actual = {"event_type": "Meeting", "topics": TOPICS[:1], "must_capture": {"U-01": "Quinn | | unknown"}}
     for fn in (m.event_type_accuracy, m.topic_status_accuracy, m.disposition_accuracy,
                m.field_recall_p1, m.field_not_invented):
         r = score(fn, actual)

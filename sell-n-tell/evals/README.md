@@ -117,7 +117,12 @@ rep spoke only to the front desk (the key says On-site visit). `extract()`
   a single flipped item is never a regression on its own.
 - **The committed baseline** is five full runs of the AIML-3152 branch on key
   v1.5, after the review fixes, re-scored on key v1.6 (which changes only
-  must-capture field values, so every number held). Quick-mode disposition is left out of the
+  must-capture field values, so every number held). The agent saves no field
+  values (field recall and invented fields are 0 in every run), so that
+  re-score shows nothing else moved; it is no evidence for the field-value
+  scorer, which only its unit tests and the `extract()` golden runs exercise,
+  and `value_accuracy` is not gated. A baseline from runs with fields filled,
+  with `value_accuracy` gated, is AIML-3338. Quick-mode disposition is left out of the
   quick verdict: 9 topics, so one topic moves it 11 points, and it ranged
   44.4-77.8 over the five runs. Full disposition is 83.6% (21 to 24 of 28
   topics; stdev 4.8), so its limit is 14.4 points: a run at 19 of 28 or
@@ -197,7 +202,7 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   rep's, not that they are about the campaign ("Nothing on pools." passes);
   that judgement stays the model's and `over_claimed` measures it. The two
   words must sit in neighbouring sentences: "Pools. Interested." passes,
-  "Frank. ... Pools." (one word from each of two sentences far apart) does
+  "Lee. ... Pools." (one word from each of two sentences far apart) does
   not. The same holds for a code's sentences. Otherwise
   the topic is `unconfirmed` (the live flow would ask
   the rep), drops its evidence but keeps its summary (the question to the rep
@@ -222,21 +227,41 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   (`field_value_agrees` in `evals/agent_eval/score.py`). U-01 "name | role |
   authority", U-06 "competitor | objection" and U-09 "action | owner | date"
   are compared part by part: a part the key fills must be in the answer's
-  part (or anywhere in it when the answer has no parts); U-01's authority by
-  its word (an added one is not held against the answer; the key's name and
-  role are not read as one), and the key's "unknown" fails an answer that
-  says orders, approves or neither; "GM" is "general manager". U-04 and U-07 start with a category; when the key
-  has a detail after the colon, the category must be the same and the detail
-  in the answer. U-04 and U-09 hold every item the note states, "; " between
-  them: each key item must be matched, an extra item is not held against the
-  answer. A next step's action and an objection agree when every word of the
-  key is in the answer, or the answer is shorter, two words or more, all the
-  key's ("send" is not "send samples"); filler words dropped, a word's
-  regular forms the same ("scheduling" = "schedule", "boxes" = "box"), the
-  rep however written ("let me know" = "let rep know"); a negation on one
-  side only fails ("do not send quote"). The owner is "rep" when the rep
-  does it. "Back order" is "backorder", and a full stop is not part of
-  a word.
+  part at the same place. An answer with any "|" is read in parts (a part
+  left out at the end is empty: "send samples | rep" = "send samples | rep |");
+  only an answer with no "|" at all is read as a whole, each key part
+  anywhere in it. A key with fewer parts is compared on the parts it has.
+  U-01's authority by its word (an added one is not held against the
+  answer; the key's name and role are not read as one), and the key's
+  "unknown" fails an answer that says orders, approves or neither; "GM" is
+  "general manager". U-04 and U-07 start with a category; when the key has a
+  detail after the colon, the category must be the same and the detail in
+  the answer; a key that is only a category is held to the answer's category
+  ("order placed" is not "return/credit: order placed in error"), a key with
+  no category (a U-07 issue no category fits) to the whole answer. The
+  scorer's categories are the prompt's words (a test holds them together).
+  U-04, U-07 and U-09 hold every item the note states, "; " between them:
+  each key item must be matched, in any order, and an extra item is not held
+  against the answer. A next step's action and an objection agree when every
+  word of the key is in the answer, or the answer is shorter, two words or
+  more, all the key's ("send" is not "send samples"); filler words dropped, a
+  word's regular forms the same ("scheduling" = "schedule", "bringing" =
+  "bring", "boxes" = "box"; an ending stays when no vowel is left before it:
+  "bring", "thing"), the rep however written ("let me know" = "let rep
+  know"); a negation on one side only fails ("do not send quote"). The owner
+  is "rep" when the rep does it. "Back order" is "backorder" where the
+  category stands (at the start of an item or "on back order", not "sent it
+  back order again"), and a full stop is not part of a word.
+- Known limits of the field rules: an answer with no "|" at all cannot tell
+  a role from an authority, so with no role in the key "order desk clerk"
+  reads as "orders"; "agreed" is not "agree" (an "-ed" after "ee" stays, as
+  in "need"). U-04 is one of its four categories or null: a stated outcome
+  outside them (an order to start later, an order placed before the visit)
+  is not recorded, by design of this story; whether the business wants those
+  in the CRM is in AIML-3338, with TR-001's key question. The field sheet's
+  U-04 description still ends "or none" while the prompt says null;
+  postprocess turns "none" into null, and a test shows the conflict until the
+  sheet changes (AIML-3338).
 - A run saves each settled record, not the model's raw reply; next to it,
   `rejected` keeps the sentence numbers and code the model gave for each
   check that failed, so a miss can be traced. `--rescore`
@@ -300,3 +325,12 @@ The tests that need the golden data -- including "a perfect record scores 100%
 on all 90 cases", the 90- and 18-case checks and the field priorities -- run
 only where the data has been fetched (above). Elsewhere, including CI today,
 they skip; fetch the data before relying on a green run.
+
+No example in the prompt, the scorer or a test may be a golden case's own
+words: an example that is teaches the answer it is graded on. After any
+change to them, run the check (it prints file and line and the case ids,
+never the note or the value; `tests/test_golden_wording.py` runs it too):
+
+```powershell
+uv run python -m evals.golden_wording
+```

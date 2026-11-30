@@ -101,7 +101,7 @@ def test_an_empty_record_is_refused_when_nothing_was_planned():
         ctx = types.SimpleNamespace(state={"planned_topics": planned},
                                     session=types.SimpleNamespace(id="s-" + str(len(planned))))
         return asyncio.run(tools.stage_visit_notes(
-            event_type="Meeting", executive_summary="Met Bill.", raw_transcript_backup="Met Bill.",
+            event_type="Meeting", executive_summary="Met Quinn.", raw_transcript_backup="Met Quinn.",
             topics=[], tool_context=ctx))
 
     nothing_planned = stage([])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -18,11 +19,12 @@ from evals.agent_eval.cases import EVALSET, Case, load_cases, load_priorities  #
 # Tests that read the golden set skip when it is not present (it holds customer
 # data and may live outside the repo -- see evals/README.md).
 needs_data = pytest.mark.skipif(not EVALSET.exists(), reason="golden eval data not present")
+from app.extraction.extract import RULES  # noqa: E402
 from evals.agent_eval.drive import missing_topics  # noqa: E402
 from evals.agent_eval.run import scorecard  # noqa: E402
 from evals.agent_eval.score import (  # noqa: E402
-    DISCUSSED, DUPLICATE, NOT_DISCUSSED, NOT_STAGED,
-    aggregate, score_case, value_agrees, variance,
+    _CATEGORIES, DISCUSSED, DUPLICATE, NOT_DISCUSSED, NOT_STAGED,
+    aggregate, field_value_agrees, score_case, value_agrees, variance,
 )
 
 PRIO = {"U-01": 1, "U-02": 1, "U-04": 2, "MH-01": 3}
@@ -319,108 +321,157 @@ def test_value_agrees(expected, actual, ok):
     assert value_agrees(expected, actual) is ok
 
 
-@pytest.mark.parametrize("field,expected,actual,ok", [
-    # U-01 "name | role | authority", part by part
-    ("U-01", "Alex | GM | unknown", "Alex | GM | unknown", True),
-    ("U-01", "Alex | GM | unknown", "Alex, GM", True),                 # not in parts: each part anywhere
-    ("U-01", "Alex | GM | unknown", "Alex | general manager | unknown", True),    # GM written out
-    ("U-01", "Alex | GM | unknown", "Alex | buyer | unknown", False),             # a two-letter role is still compared
-    ("U-01", "Alex | GM | unknown", "Alex | the GM | unknown", True),
-    ("U-01", "Al | | approves", "Al sent it for approval", True),          # a short name is taken out as a word
-    ("U-01", "Al | | unknown", "Al sent it for approval", False),
-    ("U-01", "Alex | buyer | orders", "Alex | buyer | orders and approves", True),   # an added authority
-    ("U-01", "Alex | buyer | approves", "Alex | buyer | orders", False),
-    ("U-01", "Alex | order desk clerk | unknown", "Alex order desk clerk", True),   # a role is not an authority
-    ("U-01", "Alex | order desk clerk | orders", "Alex order desk clerk", False),
-    ("U-01", "Alex | order desk clerk | orders", "Alex order desk clerk, orders the filters", True),
-    ("U-01", "Alex | | unknown", "Alex | maintenance | unknown", True),           # a part the key leaves empty
-    ("U-01", "Alex | | orders", "Alex", False),                       # the stated authority dropped
-    ("U-01", "Alex | | orders", "Alex | | orders", True),
-    ("U-01", "Alex | | orders", "Alex, who orders the fridges", True),
-    ("U-01", "Pat | | approves", "Pat | | orders", False),
-    ("U-01", "Pat | | approves", "Pat (approved the quote)", True),
-    ("U-01", "Alex | | unknown", "Alex | | orders", False),            # authority the note does not state
-    ("U-01", "Alex | | unknown", "Alex | not stated | neither stated", True),   # empty, written out
-    ("U-01", "Alex | | unknown", "Alex | null | null", True),
-    ("U-01", "Alex | | neither", "Alex | | unknown", False),
-    ("U-01", "Alex | | unknown", "Jordan | | unknown", False),
-    ("U-01", "Alex | GM | unknown", "Alex | | unknown", False),          # the key's role dropped
-    # U-06 "competitor | objection"
-    ("U-06", "Acme | price", "Acme | price", True),
-    ("U-06", "Acme | price", "Acme: price", True),                        # not in parts
-    ("U-06", "Acme | price", "Acme | delivery", False),
-    ("U-06", "Acme | price", "Acme", False),                              # the objection dropped
-    ("U-06", "Acme", "Acme | price", True),                               # the key has one part
-    ("U-06", "| buys from a set vendor", "| buys tools from a set vendor", True),     # a word added
-    ("U-06", "| buys from a set vendor", "Acme | buys tools from a set vendor", True),
-    ("U-06", "buys from a set vendor", "Dana buys tools from a set vendor", True),    # key without "|"
-    ("U-06", "buys from a set vendor", "Dana buys tools from a set vendour", False),  # a word not there
-    ("U-06", "| buys from a set vendor", "| price", False),
-    ("U-06", "| buys from a set vendor", "| sells to a set vendor", False),
-    ("U-06", "Acme | strict rules", "Acme | strict rules.", True),                 # a full stop
-    ("U-06", "| price too high", "| price not too high", False),                  # negated
-    ("U-06", "| no budget", "| budget", False),
-    ("U-06", "| price", "| prices too high", True),                              # the key's word, more said
-    ("U-04", "quote created: $5.50", "quote created: $5", False),                 # a decimal point kept
-    # U-09 "action | owner | date", several items
-    ("U-09", "call the warehouse | rep |", "call the warehouse | rep |", True),
-    ("U-09", "call the warehouse | rep |", "call the warehouse | me |", True),          # the rep, however written
-    ("U-09", "call the warehouse | we |", "call the warehouse | rep |", True),
-    ("U-09", "call the warehouse | rep |", "call the warehouse | | ", False),           # the owner dropped
-    ("U-09", "call the warehouse | rep |", "call the warehouse | Alex |", False),
-    ("U-09", "check sizes | Alex |", "check sizes | rep |", False),      # the customer's step is not the rep's
-    ("U-09", "check sizes | Alex | Friday", "check sizes | Alex | Monday", False),
-    ("U-09", "check on the filters | Alex | Friday", "check filters | Alex | Friday", True),
-    ("U-09", "check on the filters | Alex |", "check the faucets | Alex |", False),
-    ("U-09", "send quote | rep |", "follow up | rep |", False),
-    ("U-09", "send quote | rep |; check sizes | Alex |", "check sizes | Alex |; send quote | rep |", True),
-    ("U-09", "send quote | rep |; check sizes | Alex |", "send quote | rep |", False),   # a step missing
-    ("U-09", "send quote | rep |", "send quote | rep |; check sizes | Alex |", True),   # an extra step
-    ("U-09", "ask the owner and let me know | Dana |", "ask the owner and let rep know | Dana |", True),  # me = rep
-    ("U-09", "ask the owner and then tell me | Dana |", "ask owner and tell rep | Dana |", True),
-    ("U-09", "sending the price list | rep |", "send price list | rep |", True),          # verb form
-    ("U-09", "putting together a price list | rep |", "put together a price list for parts | rep |", True),
-    ("U-09", "replying to me on sizes | |", "reply regarding sizes | Dana |", False),   # "to me" dropped
-    ("U-09", "follow up | | Monday", "check back | rep | Monday", False),            # another verb
-    ("U-09", "send quote | rep |", "do not send quote | rep |", False),            # negated
-    ("U-09", "send quote | rep |", "don't send quote", False),
-    ("U-09", "do not send quote | rep |", "do not send the quote | rep |", True),
-    ("U-09", "send samples | rep |", "send | rep |", False),                     # one word for two
-    ("U-09", "send | rep |", "send samples | rep |", True),                      # the key's word, more said
-    ("U-09", "need samples | rep |", "needs samples | rep |", True),               # regular forms
-    ("U-09", "schedule demo | rep |", "scheduling demo | rep |", True),
-    ("U-09", "make appointment | rep |", "making appointment | rep |", True),
-    ("U-09", "send boxes | rep |", "send box | rep |", True),
-    ("U-09", "check order status | rep |", "check order statuses | rep |", True),
-    ("U-09", "send boxes | rep |", "send bags | rep |", False),
-    ("U-06", "| delivery speed", "| delivery speeds", True),                    # "eed" is not "-ed"
-    ("U-09", "proceed with order | rep |", "proceeds with order | rep |", True),
-    ("U-09", "use new form | rep |", "using new form | rep |", True),
-    ("U-09", "use new form | rep |", "used new form | rep |", True),
-    ("U-09", "reply to Kim | rep |", "replied to Kim | rep |", True),
-    ("U-09", "need samples | rep |", "seed samples | rep |", False),
-    ("U-09", "send price list | rep |", "send price list. | rep |", True),          # a full stop
-    ("U-09", "check sizes | Dana |", "check sizes | me |", False),                  # the rep is not Dana
-    # U-04 categories, several items
-    ("U-04", "order placed", "order placed: PO received", True),
-    ("U-04", "quote created: $2500", "quote created: 10 ranges, $2,500", True),
-    ("U-04", "quote created: $2500", "quote created: $250", False),
-    ("U-04", "quote created: $2500", "order placed: $2500", False),
-    ("U-04", "return/credit; order placed", "return/credit: case filed; order placed: rest of order", True),
-    ("U-04", "return/credit; order placed", "order placed: rest of order", False),
-    ("U-04", "order placed", "quote created: ranges", False),
-    # U-07 category and detail
-    ("U-07", "backorder: compressor", "backorder: compressor due Monday", True),
-    ("U-07", "backorder: compressor", "backorder: faucet", False),
-    ("U-07", "missing item", "missing item: 2 doors", True),
-    ("U-07", "backorder", "fridges on back order; due Friday", True),     # one word or two
-    ("U-07", "backorder", "fridges on back-order", True),
-    ("U-07", "back order: compressor", "backorder: compressor", True),
-    ("U-07", "backorder", "fridges sent back; order again", False),
+# U-01 "name | role | authority", part by part
+@pytest.mark.parametrize("expected,actual,ok", [
+    ("Alex | GM | unknown", "Alex | GM | unknown", True),
+    pytest.param("Alex | GM | unknown", "Alex, GM", True, id="not-in-parts-each-part-anywhere"),
+    pytest.param("Alex | GM | unknown", "Alex | general manager | unknown", True, id="gm-written-out"),
+    pytest.param("Alex | GM | unknown", "Alex | buyer | unknown", False, id="a-two-letter-role-is-still-compared"),
+    ("Alex | GM | unknown", "Alex | the GM | unknown", True),
+    pytest.param("Al | | approves", "Al sent it for approval", True, id="a-short-name-is-taken-out-as-a-word"),
+    ("Al | | unknown", "Al sent it for approval", False),
+    pytest.param("Alex | buyer | orders", "Alex | buyer | orders and approves", True, id="an-added-authority"),
+    ("Alex | buyer | approves", "Alex | buyer | orders", False),
+    pytest.param("Alex | order desk clerk | unknown", "Alex order desk clerk", True, id="a-role-is-not-an-authority"),
+    ("Alex | order desk clerk | orders", "Alex order desk clerk", False),
+    ("Alex | order desk clerk | orders", "Alex order desk clerk, orders the filters", True),
+    pytest.param("Alex | | unknown", "Alex | maintenance | unknown", True, id="a-part-the-key-leaves-empty"),
+    pytest.param("Alex | | orders", "Alex", False, id="the-stated-authority-dropped"),
+    ("Alex | | orders", "Alex | | orders", True),
+    ("Alex | | orders", "Alex, who orders the fridges", True),
+    ("Pat | | approves", "Pat | | orders", False),
+    ("Pat | | approves", "Pat (approved the quote)", True),
+    pytest.param("Alex | | unknown", "Alex | | orders", False, id="authority-the-note-does-not-state"),
+    pytest.param("Alex | | unknown", "Alex | not stated | neither stated", True, id="empty-written-out"),
+    ("Alex | | unknown", "Alex | null | null", True),
+    ("Alex | | neither", "Alex | | unknown", False),
+    ("Alex | | unknown", "Jordan | | unknown", False),
+    pytest.param("Alex | GM | unknown", "Alex | | unknown", False, id="the-key-s-role-dropped"),
+    pytest.param("Alex | GM | unknown", "Alex, general manager", True, id="gm-written-out-no-parts"),
+    pytest.param("Alex | GM | unknown", "Alex | general manager", True, id="trailing-part-left-out"),
+    pytest.param("Alex | | unknown", "Alex, order desk clerk", False, id="no-parts-and-no-role-in-the-key-a-role-word-reads-as-authori"),
+    pytest.param("Alex", "Alex | buyer | orders", True, id="a-key-without-parts-its-name-only"),
 ])
-def test_field_values_compared_part_by_part(field, expected, actual, ok):
-    from evals.agent_eval.score import field_value_agrees
-    assert field_value_agrees(field, expected, actual) is ok
+def test_contact_value(expected, actual, ok):
+    assert field_value_agrees("U-01", expected, actual) is ok
+
+
+# U-06 "competitor | objection"
+@pytest.mark.parametrize("expected,actual,ok", [
+    ("Acme | price", "Acme | price", True),
+    pytest.param("Acme | price", "Acme: price", True, id="not-in-parts"),
+    ("Acme | price", "Acme | delivery", False),
+    pytest.param("Acme | price", "Acme", False, id="the-objection-dropped"),
+    pytest.param("Acme", "Acme | price", True, id="the-key-has-one-part"),
+    pytest.param("| buys from a set vendor", "| buys tools from a set vendor", True, id="a-word-added"),
+    ("| buys from a set vendor", "Acme | buys tools from a set vendor", True),
+    pytest.param("buys from a set vendor", "Dana buys tools from a set vendor", True, id="key-without"),
+    pytest.param("buys from a set vendor", "Dana buys tools from a set vendour", False, id="a-word-not-there"),
+    ("| buys from a set vendor", "| price", False),
+    ("| buys from a set vendor", "| sells to a set vendor", False),
+    pytest.param("Acme | strict rules", "Acme | strict rules.", True, id="a-full-stop"),
+    pytest.param("| price too high", "| price not too high", False, id="negated"),
+    ("| no budget", "| budget", False),
+    pytest.param("| price", "| prices too high", True, id="the-key-s-word-more-said"),
+    pytest.param("| delivery speed", "| delivery speeds", True, id="eed-is-not-ed"),
+])
+def test_objection_value(expected, actual, ok):
+    assert field_value_agrees("U-06", expected, actual) is ok
+
+
+# U-09 "action | owner | date", several items
+@pytest.mark.parametrize("expected,actual,ok", [
+    ("call the warehouse | rep |", "call the warehouse | rep |", True),
+    pytest.param("call the warehouse | rep |", "call the warehouse | me |", True, id="the-rep-however-written"),
+    ("call the warehouse | we |", "call the warehouse | rep |", True),
+    pytest.param("call the warehouse | rep |", "call the warehouse | | ", False, id="the-owner-dropped"),
+    ("call the warehouse | rep |", "call the warehouse | Alex |", False),
+    pytest.param("check sizes | Alex |", "check sizes | rep |", False, id="the-customer-s-step-is-not-the-rep-s"),
+    ("check sizes | Alex | Friday", "check sizes | Alex | Monday", False),
+    ("check on the filters | Alex | Friday", "check filters | Alex | Friday", True),
+    ("check on the filters | Alex |", "check the faucets | Alex |", False),
+    ("send quote | rep |", "follow up | rep |", False),
+    ("send quote | rep |; check sizes | Alex |", "check sizes | Alex |; send quote | rep |", True),
+    pytest.param("send quote | rep |; check sizes | Alex |", "send quote | rep |", False, id="a-step-missing"),
+    pytest.param("send quote | rep |", "send quote | rep |; check sizes | Alex |", True, id="an-extra-step"),
+    pytest.param("ask the owner and let me know | Dana |", "ask the owner and let rep know | Dana |", True, id="me-rep"),
+    ("ask the owner and then tell me | Dana |", "ask owner and tell rep | Dana |", True),
+    pytest.param("sending the price list | rep |", "send price list | rep |", True, id="verb-form"),
+    ("putting together a price list | rep |", "put together a price list for parts | rep |", True),
+    pytest.param("replying to me on sizes | |", "reply regarding sizes | Dana |", False, id="to-me-dropped"),
+    pytest.param("follow up | | Monday", "check back | rep | Monday", False, id="another-verb"),
+    pytest.param("send quote | rep |", "do not send quote | rep |", False, id="negated"),
+    ("send quote | rep |", "don't send quote", False),
+    ("do not send quote | rep |", "do not send the quote | rep |", True),
+    pytest.param("send samples | rep |", "send | rep |", False, id="one-word-for-two"),
+    pytest.param("send | rep |", "send samples | rep |", True, id="the-key-s-word-more-said"),
+    pytest.param("need samples | rep |", "needs samples | rep |", True, id="regular-forms"),
+    ("schedule demo | rep |", "scheduling demo | rep |", True),
+    ("make appointment | rep |", "making appointment | rep |", True),
+    ("send boxes | rep |", "send box | rep |", True),
+    ("check order status | rep |", "check order statuses | rep |", True),
+    ("send boxes | rep |", "send bags | rep |", False),
+    ("proceed with order | rep |", "proceeds with order | rep |", True),
+    ("use new form | rep |", "using new form | rep |", True),
+    ("use new form | rep |", "used new form | rep |", True),
+    ("reply to Kim | rep |", "replied to Kim | rep |", True),
+    ("need samples | rep |", "seed samples | rep |", False),
+    pytest.param("send price list | rep |", "send price list. | rep |", True, id="a-full-stop"),
+    pytest.param("check sizes | Dana |", "check sizes | me |", False, id="the-rep-is-not-dana"),
+    pytest.param("check on the filters | Alex |", "check filters | Alex", True, id="trailing-pipe-left-out"),
+    pytest.param("send quote | rep |", "send quote | rep | Monday | extra", True, id="a-part-past-the-third-dropped"),
+    pytest.param("send quote", "send the quote | rep |", True, id="a-key-without-parts-its-action"),
+    ("send quote", "call back | rep |", False),
+    pytest.param("bring samples | rep |", "bringing samples | rep |", True, id="ing-on-a-short-stem"),
+    ("pick up the things | rep |", "pick up the thing | rep |", True),
+    pytest.param("bring samples | rep |", "brr samples | rep |", False, id="no-vowel-no-stem"),
+])
+def test_next_step_value(expected, actual, ok):
+    assert field_value_agrees("U-09", expected, actual) is ok
+
+
+# U-04 categories, several items
+@pytest.mark.parametrize("expected,actual,ok", [
+    pytest.param("quote created: $5.50", "quote created: $5", False, id="a-decimal-point-kept"),
+    ("order placed", "order placed: PO received", True),
+    ("quote created: $2500", "quote created: 10 ranges, $2,500", True),
+    ("quote created: $2500", "quote created: $250", False),
+    ("quote created: $2500", "order placed: $2500", False),
+    ("return/credit; order placed", "return/credit: case filed; order placed: rest of order", True),
+    ("return/credit; order placed", "order placed: rest of order", False),
+    ("order placed", "quote created: ranges", False),
+    pytest.param("order placed", "return/credit: order placed in error", False, id="a-category-only-key-against-the-answer-s-category"),
+    ("order placed", "order placed for 12 units", True),
+])
+def test_commercial_outcome_value(expected, actual, ok):
+    assert field_value_agrees("U-04", expected, actual) is ok
+
+
+# U-07 category and detail, several items
+@pytest.mark.parametrize("expected,actual,ok", [
+    ("backorder: compressor", "backorder: compressor due Monday", True),
+    ("backorder: compressor", "backorder: faucet", False),
+    ("missing item", "missing item: 2 doors", True),
+    pytest.param("backorder", "fridges on back order; due Friday", True, id="one-word-or-two"),
+    ("backorder", "fridges on back-order", True),
+    ("back order: compressor", "backorder: compressor", True),
+    ("backorder", "fridges sent back; order again", False),
+    pytest.param("backorder; mispick", "mispick; backorder", True, id="several-items-any-order"),
+    ("backorder: compressor; mispick: faucet", "mispick: faucet; backorder: compressor", True),
+    pytest.param("backorder", "customer sent it back order again", False, id="back-order-only-where-a-category-stands"),
+    ("damage", "mispick: damage to the box", False),
+])
+def test_service_issue_value(expected, actual, ok):
+    assert field_value_agrees("U-07", expected, actual) is ok
+
+
+def test_scorer_categories_are_the_prompts():
+    # A category-only key is held to the answer's category, so the scorer's
+    # list must be the words the prompt tells the model to start with.
+    rules = " ".join(RULES.split()).casefold()
+    for field, words in _CATEGORIES.items():
+        listed = rules.split(f"{field.casefold()}: ", 1)[1].split(" -- ", 1)[0].split(";")[0]
+        assert {w.strip() for w in re.split(r",| or ", listed) if w.strip()} == set(words), field
 
 
 # --- rollups -----------------------------------------------------------------

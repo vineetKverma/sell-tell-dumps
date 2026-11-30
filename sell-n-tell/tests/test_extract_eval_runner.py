@@ -293,7 +293,7 @@ def _case(cid="X-001"):
     from evals.agent_eval.cases import Case
     return Case(id=cid, vertical="MH", note="n", planned_topics=["MF Pools 26"], event_type="Meeting",
                 topics=[{"topic": "MF Pools 26", "discussed": True, "disposition_code": 2}],
-                fields={"U-01": "Frank"})
+                fields={"U-01": "Quinn"})
 
 
 def test_a_reply_that_is_not_a_record_is_scored_as_a_miss_and_a_failed_call_is_not(monkeypatch):

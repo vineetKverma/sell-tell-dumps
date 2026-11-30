@@ -17,7 +17,7 @@ After the call, code (not the model) settles each planned topic:
   - a topic the model marked discussed keeps that status only if the
     sentences it cites hold at least MIN_EVIDENCE_WORDS different words that
     are not filler, within neighbouring sentences (no sentence cited, only
-    "Pools.", or "Frank. ... Pools." is not evidence).
+    "Pools.", or "Lee. ... Pools." is not evidence).
     Otherwise it becomes ``unconfirmed`` (the live flow asks the rep about
     it), never discussed, and it keeps no evidence. Its
     summary is kept, marked unverified by the ``unconfirmed`` status: it is
@@ -312,7 +312,7 @@ def enough_words(text: str) -> bool:
 def grounded(ids: list[int], units: list[str]) -> bool:
     """The cited sentences (``cited``'s numbers) pass ``enough_words`` within
     one run of neighbouring sentences: "Pools. Interested." passes, one word
-    from each of two sentences far apart ("Frank. ... Pools.") does not."""
+    from each of two sentences far apart ("Lee. ... Pools.") does not."""
     runs: list[list[int]] = []
     for i in ids:
         if runs and i == runs[-1][-1] + 1:
