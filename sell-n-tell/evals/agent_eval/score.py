@@ -43,7 +43,10 @@ def norm(text: str | None) -> str:
 def _stated(value) -> bool:
     if isinstance(value, (list, tuple, dict, set)) and not value:
         return False                    # an empty list or dict says nothing
-    return value not in (None, "") and norm(value) not in ("not stated", "null", "none", "n/a")
+    text = norm(str(value))         # str(): a 0 is a value, as before
+    # no letter or digit (" ", "-", "—", [""]) says nothing either
+    return (value is not None and re.search(r"[^\W_]", text) is not None
+            and text not in ("not stated", "null", "none", "n/a", "n.a.", "n.a"))
 
 
 # "spoke with", "talked to", "met with" or "met": a conversation.

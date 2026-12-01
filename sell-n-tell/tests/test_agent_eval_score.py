@@ -596,13 +596,22 @@ def test_a_number_answer_is_read_as_text(expected, actual, ok):
 
 
 @pytest.mark.parametrize("key", ["Kim | | unknown", None])
-@pytest.mark.parametrize("empty", [[], {}])
-def test_an_empty_list_or_dict_is_not_a_stated_value(key, empty):
+@pytest.mark.parametrize("empty", [[], {}, [""], " ", "-", "—", "n.a.", "N/A"])
+def test_an_empty_or_blank_answer_is_not_a_stated_value(key, empty):
     case = make_case(fields={"U-01": key})
     args = perfect(case)
     args["must_capture"]["U-01"] = empty
     u01 = next(f for f in score_case(case, args)["fields"] if f["field"] == "U-01")
     assert u01["outcome"] == ("FN" if key else "TN")
+
+
+@pytest.mark.parametrize("value", [0, "0", "$0", "#5", "x"])
+def test_a_zero_or_one_character_answer_is_still_stated(value):
+    case = make_case(fields={"U-01": None})
+    args = perfect(case)
+    args["must_capture"]["U-01"] = value
+    u01 = next(f for f in score_case(case, args)["fields"] if f["field"] == "U-01")
+    assert u01["outcome"] == "FP"
 
 
 def test_scorer_categories_are_the_prompts():
