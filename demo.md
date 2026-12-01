@@ -1,28 +1,13 @@
-# AIML-3346 -- follow-ups for AIML-3338, and one reply in the wrong thread
+# AIML-3346 -- follow-ups for AIML-3338, and one thread to check
 
-## 1. A reply in the wrong thread
+## 1. The module-size thread
 
-Suresh's U-01 `_SEVERAL` thread (score.py, the `_SEVERAL = frozenset(...)`
-line) shows the module-size reply: "Agreed; a follow-up so these threads
-keep their line numbers -- listed in AIML-3338". That reply belongs to his
-module-size thread (score.py, "score.py was 307 lines before this PR and is
-785 now").
+The `_SEVERAL` thread now has the right reply. Open Suresh's module-size
+thread (score.py, "score.py was 307 lines before this PR and is 785 now").
+If it has no reply, post:
 
-- In the `_SEVERAL` thread, edit that reply to:
-
-  > Added `extra_items` (rollup per field, scorecard column). Saved runs:
-  > U-01 has a second contact 2/192 here (HL-004, MH-014 r3), 7/173 on
-  > development; U-09 23/86 here, where the prompt asks for every next step.
-  > One contact or all is a CRM question for Jeremy; the prompt change and
-  > its golden run follow his answer (AIML-3338).
-
-- Open the module-size thread. If it has no reply, post:
-
-  > Agreed; a follow-up so these threads keep their line numbers -- listed
-  > in AIML-3338.
-
-  If it already shows the `extra_items` reply, the two were swapped: edit
-  it to the line above.
+> Agreed; a follow-up so these threads keep their line numbers -- listed
+> in AIML-3338.
 
 ## 2. AIML-3338 -- check each line is in the story
 
