@@ -63,91 +63,79 @@ confirmation_eval_cases.json (the same name), and the tests
 test_agent_eval_score.py, test_extraction.py, test_golden_wording.py (new),
 test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
-## Reply to add under thread #5 (score.py `_item_agrees`)
+## Step 50 -- Suresh's second review round (six threads)
 
-Also added since: in free wording a category's -ed/-ing forms count
-("faucets backordered" = backorder); development U-07 re-scored to 32/39, in
-the PR table.
+All six checked locally. Fixed: a value that is not text no longer raises
+(read as text); "tries"/"tried" stem to "try" and "warranty" matches
+"warranties"; `_GOES_BACK` dropped ("back order" is backorder everywhere);
+the extract and agent runners run the golden-wording check before any model
+call and stop INVALID (exit 2) on a hit, `--require-data` for a gate; the
+scorer counts values with more items than the key (`extra_items`, and a
+"more items than key" column in the scorecard's per-field table). The
+module split (field_values.py) is a follow-up. Locally 781 passed.
 
-Then wait for Suresh's "verified" on each thread; read the whole thread
-before resolving.
+### 50a -- take the files, test, re-score, count
 
-## PR description (final) -- replace the PR description with this
+```powershell
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/eb1aecf4e3909b0584a1e680324c6554261051b3"
+$f50 = "evals/agent_eval/score.py", "evals/README.md", "evals/agent_eval/run.py", "evals/extract_eval/run.py", "evals/golden_wording.py", "tests/test_agent_eval_score.py", "tests/test_golden_wording.py"
+fp @f50
+foreach ($f in $f50) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+Invoke-WebRequest "$rawc/tools/extra_items.py" -OutFile C:/tmp/extra_items.py -UseBasicParsing
+fp @f50 C:/tmp/extra_items.py
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording --require-data | Select-Object -Last 1
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
+uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
+uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
+uv run python C:/tmp/extra_items.py "evals/runs/$new" "evals/runs/$dev-v16"
+```
 
-What changed
+Expected:
 
-- `extract()` prompt: U-01 "name | role | authority", U-06 "competitor |
-  objection", U-09 "action | owner | date" (owner "rep" when the rep does
-  it); U-04 and U-07 start with their category; several outcomes or next
-  steps all recorded; a quote the customer only asks for is not "quote
-  created". No example is a golden note's wording or key value.
-- Scorer (`field_value_agrees`): U-01, U-06, U-09 compared part by part
-  (an answer with an unexpected "|" count read in parts or whole, either
-  agreeing, but U-01's "unknown" authority ruled out in both; a negated
-  authority is not said); U-04 / U-07 by the category the answer starts
-  with, compared exactly (however its words are joined, or plural; in
-  free wording also its -ed / -ing forms), then the detail with its
-  numbers; U-01, U-04, U-07, U-09 hold several items, each read on its own
-  (a key listing categories with commas too); the rep as owner must be
-  named alone; word matching with filler words, regular word forms and
-  "me"/"we" = "rep"; a key word negated on one side only fails (a negation
-  stops at punctuation; "unable", "neither ... nor" read). Known limits in
-  the README.
-- Answer key v1.6 (bucket `golden_v1.6`, manifest lists the 8 edits): field
-  values only. Agent baseline re-scored on it, unchanged (it fills no
-  fields, so this is not a test of the scorer).
-- `evals/golden_wording.py` (and a test): nothing in the app (both
-  prompts), scorer, README or tests is a golden note's wording, key value or
-  name. Golden names left by earlier stories in tests, comments and the
-  confirmation prompt's example replaced.
-- README: key v1.6, how field values are scored, known limits.
-- Confirmation prompt (`confirmation.py`): one example name was a golden
-  contact name; replaced, and the confirmation eval case that repeats it.
-  Confirmation eval, old and new prompt, one run each: gating passed both,
-  0 false confirms, 0 errors, 0 timeouts, accuracy 99.2% (116/117) both.
+- Before (the dev commit ebbae10): `010946d22e51` score.py,
+  `38ea3a0bc7d2` README.md, `124bd63ffad9` agent_eval/run.py,
+  `8b29d8369d27` extract_eval/run.py, `1c27dbb64e7f` golden_wording.py,
+  `79744e433d9e` test_agent_eval_score.py, `81e9bb08ca79`
+  test_golden_wording.py. If any differs, stop and send the screenshot.
+  After: `58510f8d4846`, `6e29d66854f5`, `925299c3e5ec`, `d55045a0e748`,
+  `b4613603f01b`, `2b22107efdbb`, `20f2289b9587`, and `046ff2092838`
+  extra_items.py.
+- Tests: 652 passed, 1 xfailed (11 new). `0 lines hold golden wording
+  (42 files)` (exit 0 with the data). Both re-scores written, no INVALID.
+- field_check / field_flips: values can move where an answer says "back
+  order" after a verb, "warranties", or an "-ies"/"-ied" word; each change
+  is listed against ebbae10 with its shape. If nothing moved, the numbers
+  stay as the PR table.
+- extra_items: per field, how many captured values list more items than
+  the key, and the ids. Send the screenshots.
 
-Results (golden set, 90 notes x 3 repeats, gemini-3.8-flash, key v1.6;
-development re-scored on the same key and scorer). Value accuracy = right /
-scored.
+### 50b -- commit and push on dev (after the 50a check)
 
-| field | this branch | development |
-|---|---|---|
-| U-01 contact | 176/192 = 91.7% | 150/173 = 86.7% |
-| U-04 commercial outcome | 59/62 = 95.2% | 47/66 = 71.2% |
-| U-06 objection / competitor | 10/14 = 71.4% | 13/18 = 72.2% |
-| U-07 service issue | 36/39 = 92.3% | 32/39 = 82.1% |
-| U-09 next step | 78/86 = 90.7% | 69/85 = 81.2% |
+```powershell
+git add evals/agent_eval/score.py evals/README.md evals/agent_eval/run.py evals/extract_eval/run.py evals/golden_wording.py tests/test_agent_eval_score.py tests/test_golden_wording.py
+git status --short
+git commit -m "Review fixes: non-text values, -ies stems, back order, extra items counted, runners stop on golden wording"
+git push
+git log --oneline -1
+```
 
-| metric | this branch | development |
-|---|---|---|
-| event type | 92.2 | 91.1 |
-| topic status | 98.7 | 99.5 |
-| over-claimed | 1.0 | 0.0 |
-| disposition | 96.4 | 95.2 |
-| faithfulness | 88.5 | 90.7 |
-| field recall P1 | 93.3 | 91.1 |
-| invented fields | 1.3 | 1.6 |
-| cost per 1,000 notes | $4.13 | $3.60 |
+### 50c -- replies (draft; the U-01 one gets 50a's counts)
 
-Drops against development
-
-- U-06 71.4 vs 72.2: of 4 wrong, 3 are the key's misspelling (IS-014 x3)
-  and 1 the model's wording (IS-001); 4 more left empty (IN-009 x3, IS-001),
-  which value accuracy does not count.
-- U-04 left empty 7 times vs 3: IS-009 is the model's miss (an existing
-  quote with changes asked for); TR-001 and IN-008 are scored wrong on
-  development too.
-- Faithfulness -2.2 (same-model judge, moves between runs) and cost +15%
-  (a longer prompt).
-
-Tried and dropped: prompt rules for U-04 (earlier orders, existing quotes)
-added 12 invented values; a U-06 rule scored 75.0% and 78.6% on two runs
-but did not fix its target and is within the runs' spread.
-
-For AIML-3338: IS-014's spelling; IN-011 and MH-002's left-out objections;
-TR-001's relative date and its "order placed"; orders placed before the
-visit keyed both ways; the U-04 prompt rule for existing quotes; whether
-U-04 should keep outcomes outside its four categories; the field sheet's
-U-04 "or none"; IN-001's U-07 key, a list written with commas (to "; ");
-a baseline from runs with fields filled, with
-value_accuracy gated.
+1. score.py (move to field_values.py): Agreed; a follow-up so these
+   threads keep their line numbers -- listed in AIML-3338.
+2. score.py (non-text values): Added at the top of `field_value_agrees`
+   (expected too); a test covers a dict, a list, None and a number.
+3. score.py `_stem` / `warranty`: Done: the ies/ied branch skips the vowel
+   check (tries/tried = try), and "warranty" matches "warranties".
+4. score.py `_GOES_BACK`: Dropped with its check and rows; "back order" is
+   backorder everywhere; your two examples are test rows, "sent it back
+   order again" a README limit.
+5. golden_wording.py (unattended): Both eval runners now run it before any
+   model call and stop INVALID (exit 2) on a hit; `--require-data` exits 2
+   without the golden set.
+6. score.py `_SEVERAL` (U-01 several contacts): Added the count: values with
+   more items than the key (`extra_items`, per-field column); on the saved
+   runs (50a). One contact or all is a CRM question for Jeremy; the prompt
+   change and its golden run follow his answer.
