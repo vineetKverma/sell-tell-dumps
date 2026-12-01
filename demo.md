@@ -265,16 +265,38 @@ empty list or dict is not a stated value, and text is blank exactly when
 extract() would null it (the scorer imports its rule), so a "-" in the
 record is scored as a value. No model run; the re-score moved no value.
 
-### 52b -- commit and push on dev (52a checked: 689 passed, 0 values moved,
-the PR table stands)
+### 52b -- fix the commit message, then push (committed as 903a2c8; the push got 403)
+
+The commit is in but not pushed, so its message can still be corrected.
+The 403 ("credentials lack one or more required privilege scopes") means
+the Bitbucket token git uses can read but not write.
+
+1. Correct the message (only while it is unpushed):
 
 ```powershell
-git add evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py
-git status --short
-git commit -m "Scorer: numbers read as text, blanks read with the app's rule; tests run without the golden data and skip the wording scan"
-git push
+git commit --amend -m "Scorer: numbers read as text, blanks read with the app's rule; tests run without the golden data and skip the wording scan"
 git log --oneline -1
 ```
+
+2. In Bitbucket: avatar > Account settings > Security > API tokens >
+   "Create API token with scopes". Pick Bitbucket, and tick
+   `read:repository:bitbucket` and `write:repository:bitbucket`. Copy it.
+
+3. Remove the stored credential, then push; at the prompt give your
+   Bitbucket username (Account settings > Bitbucket profile) and the new
+   token as the password:
+
+```powershell
+cmdkey /list | Select-String bitbucket
+cmdkey /delete:git:https://bitbucket.org
+git push
+git log --oneline -1
+git status -sb | Select-Object -First 1
+```
+
+Expected: the push goes through; the last line shows no "ahead". If the
+sign-in window fails instead of prompting, it is the old Git Credential
+Manager: update Git for Windows and push again. Send the screenshot.
 
 ### 52c -- after the push
 
