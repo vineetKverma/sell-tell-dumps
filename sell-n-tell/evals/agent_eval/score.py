@@ -23,6 +23,8 @@ import re
 import statistics
 from collections import defaultdict
 
+from app.extraction.extract import NOT_STATED
+from app.extraction.extract import _norm as _app_norm
 from evals.agent_eval.cases import DERIVED_FIELDS, Case
 
 DISCUSSED, NOT_DISCUSSED, DUPLICATE = "discussed", "not discussed", "duplicate rows"
@@ -41,11 +43,17 @@ def norm(text: str | None) -> str:
 
 
 def _stated(value) -> bool:
-    if isinstance(value, (list, tuple, dict, set)) and not value:
-        return False                    # an empty list or dict says nothing
-    # The rest is extract()'s NOT_STATED: what the app keeps ("-") is scored
-    # as the value it is, so a junk value in the record is not hidden.
-    return value not in (None, "") and norm(value) not in ("not stated", "null", "none", "n/a")
+    """Blank as extract() makes it null -- its own NOT_STATED, read through
+    its own cleaning -- so what the app keeps ("-") is scored as the value it
+    is and what it drops ("None.") is nothing. An empty list or dict says
+    nothing; any other non-text value is a value."""
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return _app_norm(value) not in NOT_STATED
+    if isinstance(value, (list, tuple, dict, set)):
+        return bool(value)
+    return True
 
 
 # "spoke with", "talked to", "met with" or "met": a conversation.

@@ -596,8 +596,11 @@ def test_a_number_answer_is_read_as_text(expected, actual, ok):
 
 
 @pytest.mark.parametrize("key", ["Kim | | unknown", None])
-@pytest.mark.parametrize("empty", [[], {}, "", "N/A", "not stated"])
-def test_an_empty_list_or_dict_is_not_a_stated_value(key, empty):
+@pytest.mark.parametrize("empty", [
+    [], {}, "", " ", " \n", "\u00a0", "N/A", "n/a.", "None.",
+    "\uff4e/\uff41", "not stated\n",       # full-width "n/a"; extract() nulls each
+])
+def test_what_the_app_drops_or_an_empty_list_is_not_a_stated_value(key, empty):
     case = make_case(fields={"U-01": key})
     args = perfect(case)
     args["must_capture"]["U-01"] = empty
@@ -605,7 +608,7 @@ def test_an_empty_list_or_dict_is_not_a_stated_value(key, empty):
     assert u01["outcome"] == ("FN" if key else "TN")
 
 
-@pytest.mark.parametrize("value", [0, "0", "$0", "#5", "x", "-", "—", " ", "n.a.", [""]])
+@pytest.mark.parametrize("value", [0, "0", "$0", "#5", "x", "-", "—", "n.a.", [""]])
 def test_what_the_app_keeps_is_a_stated_value(value):
     # the scorer's blanks are extract()'s NOT_STATED plus an empty list or
     # dict: a "-" the app keeps in the record is scored as the value it is
