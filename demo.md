@@ -257,14 +257,14 @@ the text catches up with round 2. In the PR description:
 Fixed: the extra-items test no longer needs the golden data (it failed in
 CI without it); the extract runner tests skip the wording scan (the suite
 was about 4x slower); a number answer is read as text, as at the base; an
-empty list or dict is not a stated value (otherwise the scorer's blanks
-are extract()'s, so a "-" in the record is scored as a value). No model
-run; whether a saved value moves is read from the re-score below.
+empty list or dict is not a stated value, and text is blank exactly when
+extract() would null it (the scorer imports its rule), so a "-" in the
+record is scored as a value. No model run; whether a saved value moves is read from the re-score below.
 
 ### 52a -- take the files, test, re-score
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/fb2ae23afccf0dbfcb92b429a506771ea99a95d6"
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/054529c583ebe33d3779c00114ca368514a1a487"
 $f52 = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "tests/test_extract_eval_runner.py"
 fp @f52
 foreach ($f in $f52) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
@@ -281,11 +281,11 @@ Expected:
 - Before (the dev commit a736542): `3002eb20d930` score.py,
   `c03259132cdc` test_agent_eval_score.py, `9aec65ca64b7`
   test_extract_eval_runner.py. If any differs, stop and send the
-  screenshot. After: `d87de1b65d68`, `6e05f1b48bca`, `44ecf7a26173`.
-- Tests: 678 passed, 1 xfailed (25 new), in well under the last run's time.
+  screenshot. After: `b075bb830343`, `40cf39b58b49`, `44ecf7a26173`.
+- Tests: 689 passed, 1 xfailed (36 new), in well under the last run's time.
 - Both re-scores written, no INVALID; field_check counts and field_flips:
-  send the screenshots; an answer can move only if it is a number or an
-  empty list or dict. The PR's numbers stand only if nothing moved.
+  send the screenshots; an answer can move only if it is a number, an
+  empty list or dict, or text extract() would null. The PR's numbers stand only if nothing moved.
 
 ### 52b -- commit and push on dev (after the 52a check)
 
