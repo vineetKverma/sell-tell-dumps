@@ -41,6 +41,8 @@ def norm(text: str | None) -> str:
 
 
 def _stated(value) -> bool:
+    if isinstance(value, (list, tuple, dict, set)) and not value:
+        return False                    # an empty list or dict says nothing
     return value not in (None, "") and norm(value) not in ("not stated", "null", "none", "n/a")
 
 
@@ -109,9 +111,12 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
     whether it was the target or an alternate -- accepts any answer that says
     the rep spoke with someone -- but not the front desk or a gatekeeper. A key
     that names target or alternate still has to be matched ("spoke with the
-    target" is the same answer). An answer that is not text (a dict or a list
-    from the live agent) is not a value the field's format allows: it does
-    not agree, and never raises out of scoring."""
+    target" is the same answer). A number is read as its text (a count sent
+    as 12, as before this rule); a dict or a list from the live agent is not
+    a value the field's format allows: it does not agree, and never raises
+    out of scoring."""
+    if isinstance(actual, (int, float)) and not isinstance(actual, bool):
+        actual = str(actual)
     if not isinstance(actual, str):
         return False
     expected = expected if isinstance(expected, str) else str(expected or "")

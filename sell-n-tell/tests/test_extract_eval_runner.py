@@ -14,6 +14,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from evals import golden_wording  # noqa: E402
 from evals.agent_eval.cases import EVALSET  # noqa: E402
 
 REGISTRY = _ROOT / "evals" / "reference" / "campaign_topics.csv"
@@ -21,6 +22,13 @@ REGISTRY = _ROOT / "evals" / "reference" / "campaign_topics.csv"
 # the rest (cost, price table, compare table, ...) run anywhere, CI included.
 needs_data = pytest.mark.skipif(not (EVALSET.exists() and REGISTRY.exists()),
                                 reason="golden data or campaign registry not present")
+
+
+@pytest.fixture(autouse=True)
+def _no_wording_scan(monkeypatch):
+    # The golden-wording gate has its own tests (test_golden_wording.py); here
+    # it would rescan the repo for each run and fail tests that check other things.
+    monkeypatch.setattr(golden_wording, "preflight", lambda cases: None)
 
 
 class EchoModel:

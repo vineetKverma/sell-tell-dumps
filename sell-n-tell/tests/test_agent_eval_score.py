@@ -118,7 +118,7 @@ def test_more_items_than_the_key_are_counted_not_held_against():
     s = score_case(case, args)
     u01 = next(f for f in s["fields"] if f["field"] == "U-01")
     assert u01["value_ok"] and u01["extra_items"] == len(others)
-    roll = aggregate([s], load_priorities())["all"]
+    roll = aggregate([s], {"U-01": 1, "U-02": 1, "U-04": 1, "MH-01": 2})["all"]
     assert roll["per_field"]["U-01"]["extra_items"] == 1
     assert roll["per_field"]["U-04"]["extra_items"] == 0
 
@@ -582,6 +582,27 @@ def test_an_answer_that_is_not_text_does_not_agree(field, expected, actual):
     # an odd value from the live agent never raises out of scoring, and a
     # format the field does not allow gets no credit
     assert field_value_agrees(field, expected, actual) is False
+
+
+@pytest.mark.parametrize("expected,actual,ok", [
+    ("12", 12, True),                  # a count sent as a number is read as its text
+    ("120 units", 120, True),
+    ("12.5", 12.5, True),
+    ("12", 13, False),
+    ("true", True, False),             # a bool is no number
+])
+def test_a_number_answer_is_read_as_text(expected, actual, ok):
+    assert field_value_agrees("MH-01", expected, actual) is ok
+
+
+@pytest.mark.parametrize("key", ["Kim | | unknown", None])
+@pytest.mark.parametrize("empty", [[], {}])
+def test_an_empty_list_or_dict_is_not_a_stated_value(key, empty):
+    case = make_case(fields={"U-01": key})
+    args = perfect(case)
+    args["must_capture"]["U-01"] = empty
+    u01 = next(f for f in score_case(case, args)["fields"] if f["field"] == "U-01")
+    assert u01["outcome"] == ("FN" if key else "TN")
 
 
 def test_scorer_categories_are_the_prompts():
