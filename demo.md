@@ -108,8 +108,8 @@ Reply (posted; edit it to this after Step 52 -- "as at the target commit"
 was wrong: the base read a list or number as text):
 
 Done at the top of `field_value_agrees`: a number is read as its text, a
-dict or list returns False instead of raising, and an empty list or dict
-counts as not stated; tests cover each.
+dict or list returns False instead of raising, and an empty or blank
+answer counts as not stated; tests cover each.
 
 #### 3. score.py `_stem` -- tries/tried, warranty (posted)
 
@@ -238,7 +238,12 @@ the text catches up with round 2. In the PR description:
    > Answers with more items than the key are counted (`extra_items`, per
    > field in the rollup and the scorecard), not held against them; a
    > number answer is read as text, a dict or list does not agree, an
-   > empty one is not stated.
+   > empty or blank one ("", "-", [""]) is not stated.
+
+   And under the README's known limits (or in the PR's limits line):
+
+   > A list answer does not agree even when its one item would (at the
+   > base it was read as text and could agree).
 
 3. At the end of "For AIML-3338", replace "a baseline from runs with fields
    filled, with value_accuracy gated." with:
@@ -252,19 +257,22 @@ the text catches up with round 2. In the PR description:
 Fixed: the extra-items test no longer needs the golden data (it failed in
 CI without it); the extract runner tests skip the wording scan (the suite
 was about 4x slower); a number answer is read as text, as at the base; an
-empty list or dict is not a stated value. No model run: extract() returns
+empty list or dict, or an answer with no letter or digit (" ", "-",
+"n.a."), is not a stated value; a 0 still is. No model run: extract() returns
 text, so no saved value should move.
 
 ### 52a -- take the files, test, re-score
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/9fdd3c0643b9d53af88a6fd25267b12120b8fcc4"
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ef808e0ede9e9f292a922c04de4a4b1ebfb52c46"
 $f52 = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "tests/test_extract_eval_runner.py"
 fp @f52
 foreach ($f in $f52) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
 fp @f52
 Measure-Command { uv run pytest tests -q | Select-Object -Last 1 | Out-Host } | Select-Object -ExpandProperty TotalSeconds
 foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
+uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
+uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
 uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
 ```
 
@@ -273,16 +281,18 @@ Expected:
 - Before (the dev commit a736542): `3002eb20d930` score.py,
   `c03259132cdc` test_agent_eval_score.py, `9aec65ca64b7`
   test_extract_eval_runner.py. If any differs, stop and send the
-  screenshot. After: `2260c19100c7`, `ee27391b28f1`, `44ecf7a26173`.
-- Tests: 662 passed, 1 xfailed (9 new), in well under the last run's time.
-- Both re-scores written, no INVALID; field_flips: 0 values moved.
+  screenshot. After: `3fd83fd5d352`, `7a156e30436e`, `44ecf7a26173`.
+- Tests: 679 passed, 1 xfailed (26 new), in well under the last run's time.
+- Both re-scores written, no INVALID; field_check counts and field_flips:
+  0 values moved (no golden key reads differently; an answer moves only
+  if it is blank-looking). If anything moved, send the screenshot.
 
 ### 52b -- commit and push on dev (after the 52a check)
 
 ```powershell
 git add evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py
 git status --short
-git commit -m "Scorer: numbers read as text, an empty list or dict not stated; tests run without the golden data"
+git commit -m "Scorer: numbers read as text, an empty list or dict not stated; tests run without the golden data and skip the wording scan; blank-looking answers not stated"
 git push
 git log --oneline -1
 ```
