@@ -65,19 +65,19 @@ test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
 ## Step 50 -- Suresh's second review round (six threads)
 
-All six checked locally. Fixed: a value that is not text no longer raises
-(read as text); "tries"/"tried" stem to "try" and "warranty" matches
+All six checked locally. Fixed: an answer that is not text no longer
+raises and does not agree (as at the target commit); "tries"/"tried" stem to "try" and "warranty" matches
 "warranties"; `_GOES_BACK` dropped ("back order" is backorder everywhere);
 the extract and agent runners run the golden-wording check before any model
 call and stop INVALID (exit 2) on a hit, `--require-data` for a gate; the
 scorer counts values with more items than the key (`extra_items`, and a
 "more items than key" column in the scorecard's per-field table). The
-module split (field_values.py) is a follow-up. Locally 781 passed.
+module split (field_values.py) is a follow-up. Locally 782 passed.
 
 ### 50a -- take the files, test, re-score, count
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/eb1aecf4e3909b0584a1e680324c6554261051b3"
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/d7cdfea240ced7fcc199294d551198fad3827260"
 $f50 = "evals/agent_eval/score.py", "evals/README.md", "evals/agent_eval/run.py", "evals/extract_eval/run.py", "evals/golden_wording.py", "tests/test_agent_eval_score.py", "tests/test_golden_wording.py"
 fp @f50
 foreach ($f in $f50) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
@@ -99,10 +99,10 @@ Expected:
   `8b29d8369d27` extract_eval/run.py, `1c27dbb64e7f` golden_wording.py,
   `79744e433d9e` test_agent_eval_score.py, `81e9bb08ca79`
   test_golden_wording.py. If any differs, stop and send the screenshot.
-  After: `58510f8d4846`, `6e29d66854f5`, `925299c3e5ec`, `d55045a0e748`,
-  `b4613603f01b`, `2b22107efdbb`, `20f2289b9587`, and `046ff2092838`
+  After: `3002eb20d930`, `6e29d66854f5`, `925299c3e5ec`, `d55045a0e748`,
+  `b4613603f01b`, `c03259132cdc`, `a9e395bc712e`, and `046ff2092838`
   extra_items.py.
-- Tests: 652 passed, 1 xfailed (11 new). `0 lines hold golden wording
+- Tests: 653 passed, 1 xfailed (12 new). `0 lines hold golden wording
   (42 files)` (exit 0 with the data). Both re-scores written, no INVALID.
 - field_check / field_flips: values can move where an answer says "back
   order" after a verb, "warranties", or an "-ies"/"-ied" word; each change
@@ -125,17 +125,33 @@ git log --oneline -1
 
 1. score.py (move to field_values.py): Agreed; a follow-up so these
    threads keep their line numbers -- listed in AIML-3338.
-2. score.py (non-text values): Added at the top of `field_value_agrees`
-   (expected too); a test covers a dict, a list, None and a number.
+2. score.py (non-text values): Done at the top of `field_value_agrees`: an
+   answer that isn't text returns False (as at the target commit) instead of
+   raising; a test covers a dict, a list, None and a number.
 3. score.py `_stem` / `warranty`: Done: the ies/ied branch skips the vowel
    check (tries/tried = try), and "warranty" matches "warranties".
 4. score.py `_GOES_BACK`: Dropped with its check and rows; "back order" is
    backorder everywhere; your two examples are test rows, "sent it back
    order again" a README limit.
 5. golden_wording.py (unattended): Both eval runners now run it before any
-   model call and stop INVALID (exit 2) on a hit; `--require-data` exits 2
-   without the golden set.
+   model call and stop INVALID (exit 2) on a hit, a test for each;
+   `--require-data` exits 2 without the golden set.
 6. score.py `_SEVERAL` (U-01 several contacts): Added the count: values with
    more items than the key (`extra_items`, per-field column); on the saved
    runs (50a). One contact or all is a CRM question for Jeremy; the prompt
    change and its golden run follow his answer.
+
+### 50d -- Jira and the question for Jeremy
+
+Add to AIML-3338 (reply 1 and 6 say so):
+- Move the field-value rules out of score.py into
+  evals/agent_eval/field_values.py, `field_value_agrees` re-exported, its
+  tests in their own file.
+- U-01: one contact or all of them ("; "), per Jeremy's answer; prompt
+  change, new golden run, scorer to match.
+
+To Jeremy (Teams):
+
+> For U-01 (contact), should the CRM get only the main contact the rep spoke
+> with, or every contact named in the note? The prompt asks for one today;
+> some answers list two.
