@@ -265,33 +265,8 @@ empty list or dict is not a stated value, and text is blank exactly when
 extract() would null it (the scorer imports its rule), so a "-" in the
 record is scored as a value. No model run; whether a saved value moves is read from the re-score below.
 
-### 52a -- take the files, test, re-score
-
-```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/054529c583ebe33d3779c00114ca368514a1a487"
-$f52 = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "tests/test_extract_eval_runner.py"
-fp @f52
-foreach ($f in $f52) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp @f52
-Measure-Command { uv run pytest tests -q | Select-Object -Last 1 | Out-Host } | Select-Object -ExpandProperty TotalSeconds
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
-uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
-```
-
-Expected:
-
-- Before (the dev commit a736542): `3002eb20d930` score.py,
-  `c03259132cdc` test_agent_eval_score.py, `9aec65ca64b7`
-  test_extract_eval_runner.py. If any differs, stop and send the
-  screenshot. After: `b075bb830343`, `40cf39b58b49`, `44ecf7a26173`.
-- Tests: 689 passed, 1 xfailed (36 new), in well under the last run's time.
-- Both re-scores written, no INVALID; field_check counts and field_flips:
-  send the screenshots; an answer can move only if it is a number, an
-  empty list or dict, or text extract() would null. The PR's numbers stand only if nothing moved.
-
-### 52b -- commit and push on dev (after the 52a check)
+### 52b -- commit and push on dev (52a checked: 689 passed, 0 values moved,
+the PR table stands)
 
 ```powershell
 git add evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py
