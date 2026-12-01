@@ -74,15 +74,118 @@ scorer counts values with more items than the key (`extra_items`, and a
 "more items than key" column in the scorecard's per-field table). The
 module split (field_values.py) is a follow-up. Locally 782 passed.
 
-### 50c -- replies still to post (the other three are posted)
+### 50c -- Suresh's six comments and the replies
 
-1. score.py (move to field_values.py): Agreed; a follow-up so these
-   threads keep their line numbers -- listed in AIML-3338.
-2. score.py (non-text values): Done at the top of `field_value_agrees`: an
-   answer that isn't text returns False (as at the target commit) instead of
-   raising; a test covers a dict, a list, None and a number.
-3. score.py `_stem` / `warranty`: Done: the ies/ied branch skips the vowel
-   check (tries/tried = try), and "warranty" matches "warranties".
+Threads 1-3 still to post; 4-6 are posted.
+
+#### 1. score.py -- module size (to post)
+
+> Non-blocking suggestion: score.py was 307 lines before this PR and is 785
+> now. The field-value comparison (stemmer, negation scope, authority, owner
+> and category rules, `_PART_RULES`) is about 500 of them (L103-L618) and
+> shares no state with the event-type/topic/disposition scoring below it.
+> Moving it to `evals/agent_eval/field_values.py`, with `field_value_agrees`
+> re-exported from `score.py`, would keep score.py readable and let its
+> tests live in their own file. Fine as a follow-up if it would hold up this
+> PR.
+
+Reply: Agreed; a follow-up so these threads keep their line numbers --
+listed in AIML-3338.
+
+#### 2. score.py -- non-text values (to post)
+
+> Nit: values are no longer coerced to text before `_parts_agree` reads
+> `actual.count("|")`. Ran: a dict for U-06 (`{"competitor": "Acme",
+> "objection": "price"}`) -> `AttributeError`, where the target commit
+> returned False (U-01 had the same crash at 72144c4; the `_items` coercion
+> fixed it only for the `_SEVERAL` fields). `score_case` has no try around
+> this call, so one odd value from the live agent raises out of scoring. A
+> one-line `actual = actual if isinstance(actual, str) else str(actual or
+> "")` at the top of `field_value_agrees` keeps the old tolerance.
+
+Reply: Done at the top of `field_value_agrees`: an answer that isn't text
+returns False (as at the target commit) instead of raising; a test covers a
+dict, a list, None and a number.
+
+#### 3. score.py `_stem` -- tries/tried, warranty (to post)
+
+> Small regression from the `_base` vowel check: `tr` has no vowel, so
+> `tries` / `tried` now stem to `tri` while `try` stays `try` (the previous
+> version gave `try` for all three). The same ending bites the category
+> list: `warranty` is the only category ending in y, and `_spelled` only
+> adds `(?:e?s)?` (L435), so key `warranty` vs `warranties on the
+> compressors` -> False.
+>
+> Suggest letting the `ies` / `ied` branch skip the vowel check (the `y` it
+> adds is the vowel), and `warrant(?:y|ies)` for that category.
+
+Reply: Done: the ies/ied branch skips the vowel check (tries/tried = try),
+and "warranty" matches "warranties".
+
+#### 4. score.py `_GOES_BACK` (posted)
+
+> Mine to own: the "sent back order again" case in my earlier comment was
+> contrived, and this verb list is a lot of code for it (about 25 verbs,
+> several with `\w*`), with its own misses. Ran with key `backorder`:
+> `supplier put back order on hold, due Friday` -> False and `customer got
+> back order notice for compressors` -> False, both plausible ways to say
+> something is on backorder.
+>
+> The prompt has the model write the category word "backorder", so the
+> merge only matters for free wording like development's. I'd drop
+> `_GOES_BACK` and its check in `_one_word` plus the one test row (accepting
+> the rare "sent it back order again" false positive), or cut the list to
+> the few verbs that really go with "back" (`sent`, `came`, `returned`).
+
+Reply: Dropped with its check and rows; "back order" is backorder
+everywhere; your two examples are test rows, "sent it back order again" a
+README limit.
+
+#### 5. golden_wording.py -- runs unattended (posted)
+
+> Thanks for committing this. As written it still can't run unattended:
+> `main()` returns 0 ("nothing checked") when the golden set is missing,
+> the pytest test skips, and Cloud Build runs `pytest tests/` where the set
+> is never present. So the check only happens if someone remembers the
+> README line after editing a prompt.
+>
+> The eval runners (`evals.extract_eval.run`, `evals.agent_eval.run`)
+> already need the golden set, so they could call `hits(files(),
+> load_cases(...))` in their preflight and end INVALID (exit 2, like a
+> changed golden set) on a hit. A `--require-data` flag that exits non-zero
+> when the set is absent would also make it usable as a gate. Either keeps
+> the check where the data lives.
+
+Reply: Both eval runners now run it before any model call and stop INVALID
+(exit 2) on a hit, a test for each; `--require-data` exits 2 without the
+golden set.
+
+#### 6. score.py `_SEVERAL` -- U-01 several contacts (posted)
+
+> U-01 in `_SEVERAL` accepts several contacts, but the prompt says "The
+> contact" (singular, extract.py L168) and only asks for "; " between
+> outcomes and next steps, so nothing tells the model it may list two
+> people, or how. Two consequences:
+>
+> 1. A two-contact answer is scored as correct but isn't a format the
+>    prompt defines (what should the CRM do with `Alex | | unknown; Jordan |
+>    buyer | orders`?).
+> 2. Extra items aren't held against an answer (already true for U-04/U-09
+>    per the README), so with U-01 added no stated field is penalised for
+>    listing more than the key has. Ran: key `Alex | | orders` vs `Jordan |
+>    | unknown; Pat | | approves; Alex | | orders` -> True; same shape for
+>    U-09.
+>
+> Could the prompt say one contact (the main one), or all of them with "; ",
+> whichever the CRM field wants? And would an `extra_items` count in the
+> rollup (answers with more items than the key) be cheap to add, so hedging
+> shows up instead of passing silently?
+
+Reply: Added `extra_items` (rollup per field, scorecard column). Saved runs:
+U-01 has a second contact 2/192 here (HL-004, MH-014 r3), 7/173 on
+development; U-09 23/86 here, where the prompt asks for every next step. One
+contact or all is a CRM question for Jeremy; the prompt change and its
+golden run follow his answer (AIML-3338).
 
 ### 50d -- Jira and the question for Jeremy
 
