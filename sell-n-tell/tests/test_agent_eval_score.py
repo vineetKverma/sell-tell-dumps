@@ -578,9 +578,10 @@ def test_service_issue_value(expected, actual, ok):
     ("U-09", "send quote | rep |", None),
     ("U-07", "backorder", 3),
 ])
-def test_a_value_that_is_not_text_is_read_as_text(field, expected, actual):
-    # an odd value from the live agent never raises out of scoring
-    assert field_value_agrees(field, expected, actual) in (True, False)
+def test_an_answer_that_is_not_text_does_not_agree(field, expected, actual):
+    # an odd value from the live agent never raises out of scoring, and a
+    # format the field does not allow gets no credit
+    assert field_value_agrees(field, expected, actual) is False
 
 
 def test_scorer_categories_are_the_prompts():

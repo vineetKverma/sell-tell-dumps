@@ -13,6 +13,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from evals import golden_wording as gw  # noqa: E402
+from evals.agent_eval import run as agent_run  # noqa: E402
 from evals.agent_eval.cases import EVALSET, Case, load_cases  # noqa: E402
 from evals.extract_eval import run as extract_run  # noqa: E402
 
@@ -88,6 +89,20 @@ def test_the_extract_runner_stops_invalid_before_any_call(monkeypatch, capsys):
         extract_run.main()
     assert stop.value.code == INVALID
     assert "INVALID: 1 line(s) hold golden wording" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not EVALSET.exists(), reason="golden eval data not present")
+def test_the_agent_runner_stops_invalid_before_the_app_starts(monkeypatch, capsys):
+    def no_app(*args, **kwargs):
+        raise AssertionError("the app was started")
+
+    monkeypatch.setattr(agent_run, "app_running", no_app)
+    monkeypatch.setattr(gw, "preflight", lambda cases: "1 line(s) hold golden wording (x.py:1)")
+    monkeypatch.setattr(sys, "argv", ["run", "quick"])
+    with pytest.raises(SystemExit) as stop:
+        agent_run.main()
+    assert stop.value.code == INVALID
+    assert "INVALID -- 1 line(s) hold golden wording" in capsys.readouterr().err
 
 
 def test_the_agent_prompts_are_checked():

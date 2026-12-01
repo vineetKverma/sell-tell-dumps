@@ -109,10 +109,12 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
     whether it was the target or an alternate -- accepts any answer that says
     the rep spoke with someone -- but not the front desk or a gatekeeper. A key
     that names target or alternate still has to be matched ("spoke with the
-    target" is the same answer). A value that is not text (a dict or a list
-    from the live agent) is compared as its text, never raises."""
+    target" is the same answer). An answer that is not text (a dict or a list
+    from the live agent) is not a value the field's format allows: it does
+    not agree, and never raises out of scoring."""
+    if not isinstance(actual, str):
+        return False
     expected = expected if isinstance(expected, str) else str(expected or "")
-    actual = actual if isinstance(actual, str) else str(actual or "")
     if field_id == "U-02":
         e, a = _spoke_with(expected), _spoke_with(actual)
         if e and a:
