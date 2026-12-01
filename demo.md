@@ -74,7 +74,7 @@ scorer counts values with more items than the key (`extra_items`, and a
 "more items than key" column in the scorecard's per-field table). The
 module split (field_values.py) is a follow-up. Locally 782 passed.
 
-### 50c -- replies
+### 50c -- replies still to post (the other three are posted)
 
 1. score.py (move to field_values.py): Agreed; a follow-up so these
    threads keep their line numbers -- listed in AIML-3338.
@@ -83,18 +83,6 @@ module split (field_values.py) is a follow-up. Locally 782 passed.
    raising; a test covers a dict, a list, None and a number.
 3. score.py `_stem` / `warranty`: Done: the ies/ied branch skips the vowel
    check (tries/tried = try), and "warranty" matches "warranties".
-4. score.py `_GOES_BACK`: Dropped with its check and rows; "back order" is
-   backorder everywhere; your two examples are test rows, "sent it back
-   order again" a README limit.
-5. golden_wording.py (unattended): Both eval runners now run it before any
-   model call and stop INVALID (exit 2) on a hit, a test for each;
-   `--require-data` exits 2 without the golden set.
-6. score.py `_SEVERAL` (U-01 several contacts): Added `extra_items` (rollup
-   per field, scorecard column). Saved runs: U-01 has a second contact 2/192
-   here (HL-004, MH-014 r3), 7/173 on development; U-09 23/86 here, where
-   the prompt asks for every next step. One contact or all is a CRM question
-   for Jeremy; the prompt change and its golden run follow his answer
-   (AIML-3338).
 
 ### 50d -- Jira and the question for Jeremy
 
