@@ -33,15 +33,16 @@ story.
    (another brand or vendor preferred = code 5) is stated as well.
    Answers 5 and 6 (a customer asking for a quote, a rep offering one:
    Create Opportunity) shipped in AIML-3152's quote rule.
-2. One message to the product manager with the question still open (a
-   quote plus another outcome on one topic: which code wins) and the field
-   questions from AIML-3346, so the key changes once:
-   - U-01: the main contact only, or every contact the note names?
-   - U-04: keep outcomes outside its four categories, or drop them? With
-     TR-001's "order placed" for a stated start of ordering.
-   - U-04: the field sheet's description ends "or none" while the prompt
-     asks for a category or null; can the sheet's wording change?
-   - An order placed before the visit: a U-04 value or not?
+2. The product manager's last answers, all before the key fix script runs,
+   so the key changes once:
+   - asked, waiting: a quote plus another outcome on one topic, which code
+     wins (our plan: the other outcome);
+   - asked, waiting: U-01, the main contact only or every contact the
+     note names (he is checking with his architect whether Salesforce
+     links several Contacts to one Event in our instance);
+   - to ask: U-04 outcomes outside its four categories, kept or dropped
+     (with TR-001's stated start of ordering); an order placed before the
+     visit, a U-04 value or not; the field sheet's "or none" wording.
 3. Answer key v1.7, made from golden_v1.6 (AIML-3346's), with one fix
    script and its test, uploaded to gs://sellntell-eval-np/golden_v1.7/:
    - topics and event types: MH-002 (answer 7);
@@ -79,8 +80,7 @@ story.
    guideline stays 7); answer 8 with a control (a different product range
    stays not discussed).
 
-   Still open: the item-2 questions. The fix script runs once, after
-   them.
+   Still open: the item-2 answers. The fix script runs once, after them.
 
 ### Acceptance Criteria
 
@@ -88,7 +88,7 @@ story.
    a control case that must not change (a real brand or property
    guideline stays 7; a different product range stays not discussed); the
    answer on a quote plus another outcome too, with its test.
-2. Every item-2 question has a recorded answer.
+2. Every item-2 question has a recorded answer (in decisions.md).
 3. golden_v1.7 is in the bucket with a manifest listing every edit in
    item 3; each edit matches the answers and the event-type rule; the fix
    script's test passes.
@@ -103,3 +103,25 @@ story.
    with the number of labelled topics disposition needs to be significant.
 
 AIML-3403 (the field story) is created as written; nothing to change.
+
+---
+
+## Teams to Jeremy -- the last three questions (U-04)
+
+> Hi Jeremy, three last ones, all on the Commercial outcome field. Today it
+> takes one of four outcomes: Order placed, Quote created, Quote pending
+> approval, Return/credit.
+>
+> 1. When the outcome fits none of the four -- for example "they'll start
+>    ordering from us next month" or "they signed up for the rebate
+>    program" -- should the field stay empty, or hold the outcome in a few
+>    words?
+> 2. An order placed before the visit -- for example "checked on the order
+>    she placed last week" -- should the field say Order placed, or only
+>    for an order placed during the visit?
+> 3. The field sheet says the field is an order or a quote "or none". We
+>    leave it empty when there is nothing. Is empty fine for the CRM, or
+>    does it expect the word "none"?
+>
+> Something like "1: empty, 2: during the visit only, 3: empty is fine"
+> works perfectly. Thanks!
