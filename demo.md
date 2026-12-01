@@ -76,9 +76,10 @@ module split (field_values.py) is a follow-up. Locally 782 passed.
 
 ### 50c -- Suresh's six comments and the replies
 
-Threads 1-3 still to post; 4-6 are posted.
+All six replies are posted. Resolve each thread only after Suresh says
+"verified".
 
-#### 1. score.py -- module size (to post)
+#### 1. score.py -- module size (posted)
 
 > Non-blocking suggestion: score.py was 307 lines before this PR and is 785
 > now. The field-value comparison (stemmer, negation scope, authority, owner
@@ -92,7 +93,7 @@ Threads 1-3 still to post; 4-6 are posted.
 Reply: Agreed; a follow-up so these threads keep their line numbers --
 listed in AIML-3338.
 
-#### 2. score.py -- non-text values (to post)
+#### 2. score.py -- non-text values (posted)
 
 > Nit: values are no longer coerced to text before `_parts_agree` reads
 > `actual.count("|")`. Ran: a dict for U-06 (`{"competitor": "Acme",
@@ -107,7 +108,7 @@ Reply: Done at the top of `field_value_agrees`: an answer that isn't text
 returns False (as at the target commit) instead of raising; a test covers a
 dict, a list, None and a number.
 
-#### 3. score.py `_stem` -- tries/tried, warranty (to post)
+#### 3. score.py `_stem` -- tries/tried, warranty (posted)
 
 > Small regression from the `_base` vowel check: `tr` has no vowel, so
 > `tries` / `tried` now stem to `tri` while `try` stays `try` (the previous
@@ -189,7 +190,10 @@ golden run follow his answer (AIML-3338).
 
 ### 50d -- Jira and the question for Jeremy
 
-Add to AIML-3338 (reply 1 and 6 say so):
+Where: open AIML-3338 in Jira and add these two bullets to its description,
+in the list of work carried over from AIML-3346 (replies 1 and 6 point
+there):
+
 - Move the field-value rules out of score.py into
   evals/agent_eval/field_values.py, `field_value_agrees` re-exported, its
   tests in their own file.
@@ -198,6 +202,43 @@ Add to AIML-3338 (reply 1 and 6 say so):
 
 To Jeremy (Teams):
 
-> For U-01 (contact), should the CRM get only the main contact the rep spoke
-> with, or every contact named in the note? The prompt asks for one today;
-> some answers list two.
+> Hi Jeremy, a quick question on the Contact field we fill from a rep's
+> visit note.
+>
+> When a note mentions more than one person, should the CRM get only the
+> main contact, or everyone the note names?
+>
+> Example note: "Met the chef and the owner. The chef places the weekly
+> orders; the owner signs off on anything over $5,000."
+>
+> - Option A, main contact only: Chef (places orders)
+> - Option B, everyone: Chef (places orders); Owner (approves large
+>   purchases)
+>
+> Today we ask for one contact, but now and then the system lists two. If
+> it's A, how should the main one be picked: the person the rep mostly
+> talked to, or the one who makes the buying decision?
+
+## Step 51 -- PR description, three small edits
+
+The numbers don't change (the re-score after round 2 flipped nothing); only
+the text catches up with round 2. In the PR description:
+
+1. In the `evals/golden_wording.py` bullet, after "...confirmation prompt's
+   example replaced." add:
+
+   > Both eval runners run it before any model call and stop INVALID
+   > (exit 2) on a hit; `--require-data` makes it usable as a gate.
+
+2. In the Scorer bullet, before "Known limits in the README." add:
+
+   > Answers with more items than the key are counted (`extra_items`, per
+   > field in the rollup and the scorecard), not held against them; an
+   > answer that isn't text does not agree.
+
+3. At the end of "For AIML-3338", replace "a baseline from runs with fields
+   filled, with value_accuracy gated." with:
+
+   > a baseline from runs with fields filled, with value_accuracy gated;
+   > moving the field-value rules to field_values.py; U-01 one contact or
+   > all (a question to Jeremy).
