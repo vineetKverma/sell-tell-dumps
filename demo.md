@@ -74,44 +74,7 @@ scorer counts values with more items than the key (`extra_items`, and a
 "more items than key" column in the scorecard's per-field table). The
 module split (field_values.py) is a follow-up. Locally 782 passed.
 
-### 50a -- take the files, test, re-score, count
-
-```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/d7cdfea240ced7fcc199294d551198fad3827260"
-$f50 = "evals/agent_eval/score.py", "evals/README.md", "evals/agent_eval/run.py", "evals/extract_eval/run.py", "evals/golden_wording.py", "tests/test_agent_eval_score.py", "tests/test_golden_wording.py"
-fp @f50
-foreach ($f in $f50) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-Invoke-WebRequest "$rawc/tools/extra_items.py" -OutFile C:/tmp/extra_items.py -UseBasicParsing
-fp @f50 C:/tmp/extra_items.py
-uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording --require-data | Select-Object -Last 1
-foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
-uv run python C:/tmp/field_check.py $new | Select-String -Pattern "^== "
-uv run python C:/tmp/field_check.py "$dev-v16" | Select-String -Pattern "^== "
-uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
-uv run python C:/tmp/extra_items.py "evals/runs/$new" "evals/runs/$dev-v16"
-```
-
-Expected:
-
-- Before (the dev commit ebbae10): `010946d22e51` score.py,
-  `38ea3a0bc7d2` README.md, `124bd63ffad9` agent_eval/run.py,
-  `8b29d8369d27` extract_eval/run.py, `1c27dbb64e7f` golden_wording.py,
-  `79744e433d9e` test_agent_eval_score.py, `81e9bb08ca79`
-  test_golden_wording.py. If any differs, stop and send the screenshot.
-  After: `3002eb20d930`, `6e29d66854f5`, `925299c3e5ec`, `d55045a0e748`,
-  `b4613603f01b`, `c03259132cdc`, `a9e395bc712e`, and `046ff2092838`
-  extra_items.py.
-- Tests: 653 passed, 1 xfailed (12 new). `0 lines hold golden wording
-  (42 files)` (exit 0 with the data). Both re-scores written, no INVALID.
-- field_check / field_flips: values can move where an answer says "back
-  order" after a verb, "warranties", or an "-ies"/"-ied" word; each change
-  is listed against ebbae10 with its shape. If nothing moved, the numbers
-  stay as the PR table.
-- extra_items: per field, how many captured values list more items than
-  the key, and the ids. Send the screenshots.
-
-### 50b -- commit and push on dev (after the 50a check)
+### 50b -- commit and push on dev (50a checked: 653 passed, 0 golden lines, 0 values moved)
 
 ```powershell
 git add evals/agent_eval/score.py evals/README.md evals/agent_eval/run.py evals/extract_eval/run.py evals/golden_wording.py tests/test_agent_eval_score.py tests/test_golden_wording.py
@@ -121,7 +84,7 @@ git push
 git log --oneline -1
 ```
 
-### 50c -- replies (draft; the U-01 one gets 50a's counts)
+### 50c -- replies
 
 1. score.py (move to field_values.py): Agreed; a follow-up so these
    threads keep their line numbers -- listed in AIML-3338.
@@ -136,10 +99,12 @@ git log --oneline -1
 5. golden_wording.py (unattended): Both eval runners now run it before any
    model call and stop INVALID (exit 2) on a hit, a test for each;
    `--require-data` exits 2 without the golden set.
-6. score.py `_SEVERAL` (U-01 several contacts): Added the count: values with
-   more items than the key (`extra_items`, per-field column); on the saved
-   runs (50a). One contact or all is a CRM question for Jeremy; the prompt
-   change and its golden run follow his answer.
+6. score.py `_SEVERAL` (U-01 several contacts): Added `extra_items` (rollup
+   per field, scorecard column). Saved runs: U-01 has a second contact 2/192
+   here (HL-004, MH-014 r3), 7/173 on development; U-09 23/86 here, where
+   the prompt asks for every next step. One contact or all is a CRM question
+   for Jeremy; the prompt change and its golden run follow his answer
+   (AIML-3338).
 
 ### 50d -- Jira and the question for Jeremy
 
