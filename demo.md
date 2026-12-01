@@ -2,7 +2,7 @@
 
 The PR is open from `feature/AIML-3346-field-values`; the review fixes are
 committed and pushed on dev (47b8ac8, 12 files; ebbae10, the -ed / -ing
-category forms). Review
+category forms; a736542, review round 2: 7 files). Review
 round 1's ten comments and the internal rounds' findings are fixed. The extract() prompt's bytes are unchanged, so no new
 golden run: the saved runs are re-scored. tests/test_dataset_topup.py is not
 a dev file: never commit it. Both rounds, each finding with its change and
@@ -73,16 +73,6 @@ call and stop INVALID (exit 2) on a hit, `--require-data` for a gate; the
 scorer counts values with more items than the key (`extra_items`, and a
 "more items than key" column in the scorecard's per-field table). The
 module split (field_values.py) is a follow-up. Locally 782 passed.
-
-### 50b -- commit and push on dev (50a checked: 653 passed, 0 golden lines, 0 values moved)
-
-```powershell
-git add evals/agent_eval/score.py evals/README.md evals/agent_eval/run.py evals/extract_eval/run.py evals/golden_wording.py tests/test_agent_eval_score.py tests/test_golden_wording.py
-git status --short
-git commit -m "Review fixes: non-text values, -ies stems, back order, extra items counted, runners stop on golden wording"
-git push
-git log --oneline -1
-```
 
 ### 50c -- replies
 
