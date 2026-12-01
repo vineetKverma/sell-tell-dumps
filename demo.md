@@ -2,7 +2,7 @@
 
 The PR is open from `feature/AIML-3346-field-values`; the review fixes are
 committed and pushed on dev (47b8ac8, 12 files; ebbae10, the -ed / -ing
-category forms; a736542, review round 2: 7 files). Review
+category forms; a736542, review round 2: 7 files; Step 52 adds 3). Review
 round 1's ten comments and the internal rounds' findings are fixed. The extract() prompt's bytes are unchanged, so no new
 golden run: the saved runs are re-scored. tests/test_dataset_topup.py is not
 a dev file: never commit it. Both rounds, each finding with its change and
@@ -65,8 +65,8 @@ test_adk_eval_metrics.py, test_prompt_rules.py, test_extract_eval_runner.py.
 
 ## Step 50 -- Suresh's second review round (six threads)
 
-All six checked locally. Fixed: an answer that is not text no longer
-raises and does not agree (as at the target commit); "tries"/"tried" stem to "try" and "warranty" matches
+All six checked locally. Fixed: a number answer is read as text, a dict
+or list no longer raises and does not agree; "tries"/"tried" stem to "try" and "warranty" matches
 "warranties"; `_GOES_BACK` dropped ("back order" is backorder everywhere);
 the extract and agent runners run the golden-wording check before any model
 call and stop INVALID (exit 2) on a hit, `--require-data` for a gate; the
@@ -104,9 +104,12 @@ listed in AIML-3338.
 > one-line `actual = actual if isinstance(actual, str) else str(actual or
 > "")` at the top of `field_value_agrees` keeps the old tolerance.
 
-Reply: Done at the top of `field_value_agrees`: an answer that isn't text
-returns False (as at the target commit) instead of raising; a test covers a
-dict, a list, None and a number.
+Reply (posted; edit it to this after Step 52 -- "as at the target commit"
+was wrong: the base read a list or number as text):
+
+Done at the top of `field_value_agrees`: a number is read as its text, a
+dict or list returns False instead of raising, and an empty list or dict
+counts as not stated; tests cover each.
 
 #### 3. score.py `_stem` -- tries/tried, warranty (posted)
 
@@ -233,8 +236,9 @@ the text catches up with round 2. In the PR description:
 2. In the Scorer bullet, before "Known limits in the README." add:
 
    > Answers with more items than the key are counted (`extra_items`, per
-   > field in the rollup and the scorecard), not held against them; an
-   > answer that isn't text does not agree.
+   > field in the rollup and the scorecard), not held against them; a
+   > number answer is read as text, a dict or list does not agree, an
+   > empty one is not stated.
 
 3. At the end of "For AIML-3338", replace "a baseline from runs with fields
    filled, with value_accuracy gated." with:
@@ -242,3 +246,48 @@ the text catches up with round 2. In the PR description:
    > a baseline from runs with fields filled, with value_accuracy gated;
    > moving the field-value rules to field_values.py; U-01 one contact or
    > all (a question to Jeremy).
+
+## Step 52 -- internal check of round 2: three files
+
+Fixed: the extra-items test no longer needs the golden data (it failed in
+CI without it); the extract runner tests skip the wording scan (the suite
+was about 4x slower); a number answer is read as text, as at the base; an
+empty list or dict is not a stated value. No model run: extract() returns
+text, so no saved value should move.
+
+### 52a -- take the files, test, re-score
+
+```powershell
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/9fdd3c0643b9d53af88a6fd25267b12120b8fcc4"
+$f52 = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "tests/test_extract_eval_runner.py"
+fp @f52
+foreach ($f in $f52) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp @f52
+Measure-Command { uv run pytest tests -q | Select-Object -Last 1 | Out-Host } | Select-Object -ExpandProperty TotalSeconds
+foreach ($r in $new, "$dev-v16") { uv run python -m evals.extract_eval.run --rescore "evals/runs/$r" | Select-String -Pattern "INVALID|written" }
+uv run python C:/tmp/field_flips.py "evals/runs/$new" "evals/runs/$dev-v16" --why
+```
+
+Expected:
+
+- Before (the dev commit a736542): `3002eb20d930` score.py,
+  `c03259132cdc` test_agent_eval_score.py, `9aec65ca64b7`
+  test_extract_eval_runner.py. If any differs, stop and send the
+  screenshot. After: `2260c19100c7`, `ee27391b28f1`, `44ecf7a26173`.
+- Tests: 662 passed, 1 xfailed (9 new), in well under the last run's time.
+- Both re-scores written, no INVALID; field_flips: 0 values moved.
+
+### 52b -- commit and push on dev (after the 52a check)
+
+```powershell
+git add evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py
+git status --short
+git commit -m "Scorer: numbers read as text, an empty list or dict not stated; tests run without the golden data"
+git push
+git log --oneline -1
+```
+
+### 52c -- after the push
+
+- Edit the posted P2-2 reply to the text in 50c (thread 2).
+- Make the PR description edits in Step 51.
