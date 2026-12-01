@@ -2,7 +2,7 @@
 
 The PR is open from `feature/AIML-3346-field-values`; the review fixes are
 committed and pushed on dev (47b8ac8, 12 files; ebbae10, the -ed / -ing
-category forms; a736542, review round 2: 7 files; Step 52 adds 3). Review
+category forms; a736542, review round 2: 7 files; 903a2c8, the internal check: 3 files). Review
 round 1's ten comments and the internal rounds' findings are fixed. The extract() prompt's bytes are unchanged, so no new
 golden run: the saved runs are re-scored. tests/test_dataset_topup.py is not
 a dev file: never commit it. Both rounds, each finding with its change and
@@ -265,40 +265,7 @@ empty list or dict is not a stated value, and text is blank exactly when
 extract() would null it (the scorer imports its rule), so a "-" in the
 record is scored as a value. No model run; the re-score moved no value.
 
-### 52b -- fix the commit message, then push (committed as 903a2c8; the push got 403)
-
-The commit is in but not pushed, so its message can still be corrected.
-The 403 ("credentials lack one or more required privilege scopes") means
-the Bitbucket token git uses can read but not write.
-
-1. Correct the message (only while it is unpushed):
-
-```powershell
-git commit --amend -m "Scorer: numbers read as text, blanks read with the app's rule; tests run without the golden data and skip the wording scan"
-git log --oneline -1
-```
-
-2. In Bitbucket: avatar > Account settings > Security > API tokens >
-   "Create API token with scopes". Pick Bitbucket, and tick
-   `read:repository:bitbucket` and `write:repository:bitbucket`. Copy it.
-
-3. Remove the stored credential, then push; at the prompt give your
-   Bitbucket username (Account settings > Bitbucket profile) and the new
-   token as the password:
-
-```powershell
-cmdkey /list | Select-String bitbucket
-cmdkey /delete:git:https://bitbucket.org
-git push
-git log --oneline -1
-git status -sb | Select-Object -First 1
-```
-
-Expected: the push goes through; the last line shows no "ahead". If the
-sign-in window fails instead of prompting, it is the old Git Credential
-Manager: update Git for Windows and push again. Send the screenshot.
-
-### 52c -- after the push
+### 52c -- after the push (903a2c8 is pushed)
 
 - Edit the posted P2-2 reply to the text in 50c (thread 2).
 - Make the PR description edits in Step 51.
