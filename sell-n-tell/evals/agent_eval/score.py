@@ -109,7 +109,10 @@ def field_value_agrees(field_id: str, expected: str, actual: str) -> bool:
     whether it was the target or an alternate -- accepts any answer that says
     the rep spoke with someone -- but not the front desk or a gatekeeper. A key
     that names target or alternate still has to be matched ("spoke with the
-    target" is the same answer)."""
+    target" is the same answer). A value that is not text (a dict or a list
+    from the live agent) is compared as its text, never raises."""
+    expected = expected if isinstance(expected, str) else str(expected or "")
+    actual = actual if isinstance(actual, str) else str(actual or "")
     if field_id == "U-02":
         e, a = _spoke_with(expected), _spoke_with(actual)
         if e and a:
@@ -164,6 +167,11 @@ def _key_items(field_id: str, expected: str) -> list[str]:
     return out
 
 
+def _key_items_all(field_id: str, expected: str) -> list[str]:
+    """Every item of a key, a comma list's pieces counted one by one."""
+    return [p for e in _items(expected) for p in _key_items(field_id, e)]
+
+
 def _lists_after_category(field_id: str, item: str) -> bool:
     """A category, a comma, and another category among the pieces: a list
     ("backorders, mis picks, ..."), not a detail ("order placed, 12
@@ -211,16 +219,15 @@ def _items(value: str) -> list[str]:
 
 
 # One spelling of a category written as one word or two ("back order",
-# "back-order"): the key and the answer use either -- but not after a verb
-# that goes with "back" ("sent it back order again", "came back, order").
+# "back-order"): the key and the answer use either. Merged everywhere: the
+# prompt has the model write "backorder", so this matters only for free
+# wording, where "back order" means a backorder ("supplier put back order on
+# hold"); the rare "sent it back order again" is accepted as a miss.
 _ONE_WORD = re.compile(r"\bback[\s-]+order")
-_GOES_BACK = re.compile(r"\b(?:send|sent|sending|ship|ships|shipped|shipping|came|come|coming|bring\w*|brought|put\w*|call\w*|went|go|going|"
-                        r"got|get\w*|gave|give\w*|took|take\w*|return\w*|mov\w+|pull\w*|push\w*|drove|driv\w+)"
-                        r"(?:\s+(?:it|them|this|that|these|those|everything))?\s+$")
 
 
 def _one_word(text: str) -> str:
-    return _ONE_WORD.sub(lambda m: m.group(0) if _GOES_BACK.search(text[:m.start()]) else "backorder", text)
+    return _ONE_WORD.sub("backorder", text)
 
 
 def _clean(text: str) -> str:
@@ -259,8 +266,8 @@ def _stem(word: str) -> str:
     design: a few unrelated words still meet ("news"/"new", "evening"/"even")."""
     if word in _REP:
         return "rep"
-    if word.endswith(("ies", "ied")) and _base(word, 3):     # "replies", "replied" -> "reply"
-        word = _base(word, 3) + "y"
+    if word.endswith(("ies", "ied")) and len(word) - 3 >= _MIN_STEM:  # "replies", "tried" -> "reply", "try"
+        word = word[:-3] + "y"         # the "y" it adds is the vowel: no vowel check
     elif word.endswith("es") and (word[-3:-2] in ("s", "x", "z") or word[-4:-2] in ("ch", "sh")) and _base(word, 2):
         word = _base(word, 2)
     elif len(word) > _SHORT_WORD and word.endswith("s") and not word.endswith(("ss", "us", "is")):
@@ -431,6 +438,8 @@ def _spelled(cat: str, inflected: bool = False) -> str:
     "mispicking") -- read in free wording only: an answer that starts with
     one describes ("damaged door on backorder"), it does not name a category."""
     words = _SPLIT_SPELLING.get(cat) or r"[\s/-]*".join(map(re.escape, re.split(r"[ /]", cat)))
+    if words.endswith("y"):         # "warranty": "warranties" (and "warrantied" in free wording)
+        return words[:-1] + (r"(?:y|ies|ied)" if inflected else r"(?:y|ies)") + r"(?![\w/-])"
     if not inflected:
         return words + r"(?:e?s)?(?![\w/-])"
     if words.endswith("e"):
@@ -677,6 +686,10 @@ def score_case(case: Case, actual: dict | None) -> dict:
         item = {"field": fid, "expected": want, "actual": got, "outcome": outcome}
         if outcome == "TP":
             item["value_ok"] = field_value_agrees(fid, want, got)
+            if fid in _SEVERAL:
+                # an answer may list more items than the key without losing
+                # the value; counted, so hedging shows instead of passing silently
+                item["extra_items"] = max(0, len(_items(str(got))) - len(_key_items_all(fid, str(want))))
         out["fields"].append(item)
     return out
 
@@ -762,6 +775,9 @@ def _prf(items: list[dict]) -> dict:
         "fabrication": _rate(c["FP"], c["FP"] + c["TN"]),
         # value accuracy: of the fields captured, how many match the key
         "value_accuracy": _rate(right, c["TP"]),
+        # captured values listing more items than the key ("; "): not wrong,
+        # but a second contact or an extra next step shows here
+        "extra_items": sum(1 for f in items if f.get("extra_items")),
     }
 
 

@@ -14,6 +14,9 @@ if _ROOT not in sys.path:
 
 from evals import golden_wording as gw  # noqa: E402
 from evals.agent_eval.cases import EVALSET, Case, load_cases  # noqa: E402
+from evals.extract_eval import run as extract_run  # noqa: E402
+
+INVALID = 2         # the exit code of a run or gate that cannot be trusted
 
 
 def _case(note: str, fields: dict) -> Case:
@@ -54,6 +57,37 @@ def test_each_kind_of_golden_wording_is_found_and_everyday_words_are_not(tmp_pat
 ])
 def test_name_forms(name, line, found):
     assert gw._named(name, line) is found
+
+
+def test_require_data_fails_without_the_golden_set(tmp_path, monkeypatch):
+    monkeypatch.setattr(gw, "EVALSET", tmp_path / "missing.json")
+    assert gw.main([]) == 0                    # a local check passes, saying nothing was checked
+    assert gw.main(["--require-data"]) == INVALID    # a gate does not
+
+
+def test_preflight_names_the_lines(tmp_path, monkeypatch):
+    case = _case("Talked to Quinn about the walk-in cooler door seals that keep failing.", {"U-01": "Quinn | chef | unknown"})
+    src = tmp_path / "x.py"
+    src.write_text('a = "fine"\n# the walk-in cooler door seals\n', encoding="utf-8")
+    monkeypatch.setattr(gw, "ROOT", tmp_path)
+    monkeypatch.setattr(gw, "files", lambda: [src])
+    assert "x.py:2" in gw.preflight([case])
+    src.write_text('a = "fine"\n', encoding="utf-8")
+    assert gw.preflight([case]) is None
+
+
+@pytest.mark.skipif(not EVALSET.exists(), reason="golden eval data not present")
+def test_the_extract_runner_stops_invalid_before_any_call(monkeypatch, capsys):
+    def no_call(location):
+        raise AssertionError("a model call was made")
+
+    monkeypatch.setattr(extract_run, "_client", no_call)
+    monkeypatch.setattr(gw, "preflight", lambda cases: "1 line(s) hold golden wording (x.py:1)")
+    monkeypatch.setattr(sys, "argv", ["run", "--model", "stand-in", "--no-descriptions"])
+    with pytest.raises(SystemExit) as stop:
+        extract_run.main()
+    assert stop.value.code == INVALID
+    assert "INVALID: 1 line(s) hold golden wording" in capsys.readouterr().out
 
 
 def test_the_agent_prompts_are_checked():

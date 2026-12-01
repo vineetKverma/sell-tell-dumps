@@ -267,7 +267,9 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   an extra item is not held against the answer. For U-01 that means a
   second contact is read on its own: "Alex | | unknown; Jordan | buyer |
   orders" is right for "Alex | | unknown" (Jordan's authority is not
-  Alex's).
+  Alex's). An answer with more items than the key is counted ("more items
+  than key" in the scorecard's per-field table, `extra_items` in the
+  scores), so hedging shows instead of passing silently.
 - A next step's action and an objection agree when every word of the key is
   in the answer, or the answer is shorter, two words or more, all the key's
   ("send" is not "send samples"); filler words dropped, a word's regular
@@ -286,9 +288,9 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   ("me", "rep", "sales rep Sam", "Sam (rep)"), not negated or beside another
   owner ("Dana, not me", "Dana, cc rep" are not the rep); in an answer
   without parts, a rep who acts ("I", "we", "rep": in "call us back" the
-  customer acts). "Back order" is "backorder" ("compressor back order"),
-  except after a verb that goes with "back" ("sent it back order again"), and
-  a full stop is not part of a word.
+  customer acts). "Back order" is "backorder" everywhere ("compressor back
+  order", "supplier put back order on hold"), and a full stop is not part of
+  a word.
 - Known limits of the field rules: an answer with no "|" at all cannot tell
   a role from an authority, so with no role in the key "order desk clerk"
   reads as "orders". The stem is light: a few unrelated words meet
@@ -296,10 +298,12 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   "agreed" is not "agree" (an "-ed" after "ee" stays, as in "need"). A
   negation reaches two words and the words named above, so a longer
   wording ("not at all likely to send") can escape it; "unable" is the only
-  negating adjective read. The verbs that keep "back order" apart are a
-  fixed list, and so are the category spellings (joined words, "-s"/"-es"
-  plurals, "-ed"/"-ing" in free wording); a category reworded ("placed an
-  order", "created a quote") is not read -- none in either golden run. U-04 is one of its four categories or null: a stated outcome
+  negating adjective read. "Back order" after a verb that goes with "back"
+  ("sent it back order again") is read as "backorder" too. The category
+  spellings are a fixed list (joined words, "-s"/"-es"/"-ies" plurals,
+  "-ed"/"-ing" in free wording); a category reworded ("placed an order",
+  "created a quote") is not read -- none in either golden run. U-04 is one
+  of its four categories or null: a stated outcome
   outside them (an order to start later, an order placed before the visit)
   is not recorded, by design of this story; whether the business wants those
   in the CRM is in AIML-3338, with TR-001's key question. The field sheet's
@@ -377,10 +381,16 @@ quoted string (either quote) against the key values, and every line
 (comments, multi-line strings, YAML) for a key's contact, competitor or
 next-step owner name (as written, in Title Case or capitals, with "'s"; a
 name of two words or more in any case -- a one-word name in lower case is
-not read, as several are also words) and five words in a row from a note. After any change
-to them, run it (it prints file, line and case ids, never the line, the note
-or the value; `tests/test_golden_wording.py` runs it too):
+not read, as several are also words) and five words in a row from a note.
+It prints file, line and case ids, never the line, the note or the value.
+The eval runners (`evals.extract_eval.run`, `evals.agent_eval.run`), which
+need the golden set anyway, run it before any model call and stop INVALID
+(exit 2) on a hit, so a prompt change is checked without anyone
+remembering. To run it alone (`tests/test_golden_wording.py` runs it too,
+and skips without the data); `--require-data` exits 2 when the golden set
+is missing, for use as a gate:
 
 ```powershell
 uv run python -m evals.golden_wording
+uv run python -m evals.golden_wording --require-data
 ```

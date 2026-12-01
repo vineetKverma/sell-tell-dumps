@@ -41,6 +41,7 @@ if str(ROOT) not in sys.path:
 from app.extraction import (  # noqa: E402
     DISCUSSED, extract, fields_for, load_catalog, load_dispositions, load_registry)
 from app.extraction.catalog import VERTICALS  # noqa: E402
+from evals import golden_wording  # noqa: E402
 from evals.agent_eval.baseline import compare as compare_to_baseline  # noqa: E402
 from evals.agent_eval.baseline import load as load_baseline  # noqa: E402
 from evals.agent_eval.baseline import summarise  # noqa: E402
@@ -280,6 +281,17 @@ def rescore_rows(cases, rows: list[dict], codes: bool = False) -> list[dict]:
     return out
 
 
+def _stop_on_golden_wording(sets: list[str]) -> None:
+    """A golden note's wording in the prompt, scorer or tests: the run is
+    INVALID (exit 2) before any call -- it would be graded on its own example."""
+    if "golden" not in sets:
+        return
+    problem = golden_wording.preflight(set_cases("golden"))
+    if problem:
+        print(f"INVALID: {problem}", flush=True)
+        raise SystemExit(2)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Score extract() on the eval sets (no live conversation).")
     ap.add_argument("--model", help="the Gemini model extract() uses (required unless --rescore)")
@@ -328,6 +340,7 @@ def main() -> None:
                              "or pass --no-descriptions.")
         for name in args.set:       # a missing set or a repeated id stops the run here, before any call
             set_cases(name)
+        _stop_on_golden_wording(args.set)
         from evals.agent_eval.judge import Judge
         catalog, priorities = load_catalog(GOLDEN_DIR), load_priorities()
         registry = None if args.no_descriptions else load_registry(args.registry)

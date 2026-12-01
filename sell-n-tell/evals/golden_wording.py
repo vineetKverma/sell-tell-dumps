@@ -12,11 +12,15 @@ Checked against the golden set:
 The field categories, the campaign titles and a few everyday phrases are
 allowed (ALLOWED).
 
-    uv run python -m evals.golden_wording        # exit 1 and file:line per hit
+    uv run python -m evals.golden_wording                 # exit 1 and file:line per hit
+    uv run python -m evals.golden_wording --require-data  # also exit 2 without the golden set
 
 It prints file, line and case ids, never the line, the note or the value. The
 golden set holds customer data and may not be on the machine; the check then
-says so and passes (tests/test_golden_wording.py skips).
+says so and passes (tests/test_golden_wording.py skips), unless
+--require-data. The eval runners (evals.extract_eval.run,
+evals.agent_eval.run), which need the golden set anyway, run it before any
+model call (preflight) and stop INVALID, exit 2, on a hit.
 """
 
 from __future__ import annotations
@@ -139,10 +143,26 @@ def files() -> list[Path]:
                    if not p.relative_to(ROOT).as_posix().startswith(SKIP)})
 
 
-def main() -> int:
+def preflight(cases) -> str | None:
+    """For the eval runners, which have the golden set: a problem that makes
+    the run INVALID when the app, scorer, README or tests hold golden wording,
+    else None. Run before any model call, so a prompt example copied from a
+    note stops the run that would be graded on it."""
+    found = hits(files(), cases)
+    if not found:
+        return None
+    where = ", ".join(f"{p}:{n}" for p, n, _ in found[:5])
+    return (f"{len(found)} line(s) hold golden wording ({where}); "
+            "run `python -m evals.golden_wording` and replace them")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Exit 0 clean, 1 on a hit; with --require-data, 2 when the golden set is
+    missing (a gate that must not pass by checking nothing)."""
+    require = "--require-data" in (sys.argv[1:] if argv is None else argv)
     if not EVALSET.exists():
         print(f"golden set not found ({EVALSET}); nothing checked")
-        return 0
+        return 2 if require else 0
     checked = files()
     found = hits(checked, load_cases(strict=False))
     for path, n, ids in found:

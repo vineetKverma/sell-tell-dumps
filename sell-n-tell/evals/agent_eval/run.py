@@ -31,6 +31,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
+from evals import golden_wording
 from evals.agent_eval.baseline import compare as compare_to_baseline
 from evals.agent_eval.baseline import load as load_baseline
 from evals.agent_eval.baseline import summarise
@@ -88,10 +89,11 @@ def scorecard(name: str, runs: list[dict], per_case: list[list[dict]], meta: dic
         lines.append(f"| {p} | {f['stated']} | {f['tp']} | {_pct(f['recall'])} | {_pct(f['precision'])} "
                      f"| {_pct(f['fabrication'])} | {_pct(f['value_accuracy'])} |")
     lines += ["", "<details><summary>Per field</summary>", "",
-              "| field | stated | recall | precision | fabrication |", "|---|---|---|---|---|"]
+              "| field | stated | recall | precision | fabrication | value accuracy | more items than key |",
+              "|---|---|---|---|---|---|---|"]
     for fid, f in allr["per_field"].items():
         lines.append(f"| {fid} | {f['stated']} | {_pct(f['recall'])} | {_pct(f['precision'])} "
-                     f"| {_pct(f['fabrication'])} |")
+                     f"| {_pct(f['fabrication'])} | {_pct(f['value_accuracy'])} | {f.get('extra_items', 0)} |")
     lines += ["", "</details>", ""]
 
     if len(runs) > 1:
@@ -305,6 +307,15 @@ def final_scores(mode: str, name: str, cases, raw: list[dict], rollup: dict, ref
     }
 
 
+def _stop_on_golden_wording(cases) -> None:
+    """A golden note's wording in the prompts, scorer or tests: the run is
+    INVALID (exit 2) before any call -- it would be graded on its own example."""
+    problem = golden_wording.preflight(cases)
+    if problem:
+        print(f"VERDICT: INVALID -- {problem}", file=sys.stderr)
+        raise SystemExit(2)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description="Score the voice agent on the golden set: 'quick' (18 cases) or 'full' (90).")
@@ -330,6 +341,7 @@ def main() -> None:
         out.mkdir(exist_ok=True)
         name = f"{args.rescore.name}/{out.name}"
     else:
+        _stop_on_golden_wording(all_cases)
         name = f"{args.mode}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
         out = RUNS / name
         out.mkdir(parents=True)
