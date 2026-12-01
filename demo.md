@@ -193,7 +193,7 @@ golden run follow his answer (AIML-3338).
 
 ### 50d -- Jira and the question for Jeremy
 
-Where: open AIML-3338 in Jira and add these two bullets to its description,
+Where: open AIML-3338 in Jira and add these three bullets to its description,
 in the list of work carried over from AIML-3346 (replies 1 and 6 point
 there):
 
@@ -202,6 +202,10 @@ there):
   tests in their own file.
 - U-01: one contact or all of them ("; "), per Jeremy's answer; prompt
   change, new golden run, scorer to match.
+- When the agent stages through extract(): its blank values ("None.")
+  become null as extract()'s do (today the scorer reads them as blank, the
+  agent's record keeps them); give the shared rule a public name
+  (is_not_stated) in extract.py for the scorer to import.
 
 To Jeremy (Teams):
 
