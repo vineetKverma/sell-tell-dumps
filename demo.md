@@ -285,7 +285,7 @@ Expected:
 - Tests: 678 passed, 1 xfailed (25 new), in well under the last run's time.
 - Both re-scores written, no INVALID; field_check counts and field_flips:
   send the screenshots; an answer can move only if it is a number or an
-  empty list or dict (extract() saves text, so expect none).
+  empty list or dict. The PR's numbers stand only if nothing moved.
 
 ### 52b -- commit and push on dev (after the 52a check)
 
