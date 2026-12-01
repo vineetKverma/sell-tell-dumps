@@ -263,7 +263,7 @@ CI without it); the extract runner tests skip the wording scan (the suite
 was about 4x slower); a number answer is read as text, as at the base; an
 empty list or dict is not a stated value, and text is blank exactly when
 extract() would null it (the scorer imports its rule), so a "-" in the
-record is scored as a value. No model run; whether a saved value moves is read from the re-score below.
+record is scored as a value. No model run; the re-score moved no value.
 
 ### 52b -- commit and push on dev (52a checked: 689 passed, 0 values moved,
 the PR table stands)
@@ -271,7 +271,7 @@ the PR table stands)
 ```powershell
 git add evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py
 git status --short
-git commit -m "Scorer: numbers read as text, an empty list or dict not stated; tests run without the golden data and skip the wording scan"
+git commit -m "Scorer: numbers read as text, blanks read with the app's rule; tests run without the golden data and skip the wording scan"
 git push
 git log --oneline -1
 ```
