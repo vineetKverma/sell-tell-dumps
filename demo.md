@@ -108,8 +108,8 @@ Reply (posted; edit it to this after Step 52 -- "as at the target commit"
 was wrong: the base read a list or number as text):
 
 Done at the top of `field_value_agrees`: a number is read as its text, a
-dict or list returns False instead of raising, and an empty or blank
-answer counts as not stated; tests cover each.
+dict or list returns False instead of raising, and an empty list or dict
+counts as not stated; tests cover each.
 
 #### 3. score.py `_stem` -- tries/tried, warranty (posted)
 
@@ -238,7 +238,7 @@ the text catches up with round 2. In the PR description:
    > Answers with more items than the key are counted (`extra_items`, per
    > field in the rollup and the scorecard), not held against them; a
    > number answer is read as text, a dict or list does not agree, an
-   > empty or blank one ("", "-", [""]) is not stated.
+   > empty one is not stated.
 
    And under the README's known limits (or in the PR's limits line):
 
@@ -257,14 +257,14 @@ the text catches up with round 2. In the PR description:
 Fixed: the extra-items test no longer needs the golden data (it failed in
 CI without it); the extract runner tests skip the wording scan (the suite
 was about 4x slower); a number answer is read as text, as at the base; an
-empty list or dict, or an answer with no letter or digit (" ", "-",
-"n.a."), is not a stated value; a 0 still is. No model run: extract() returns
-text, so no saved value should move.
+empty list or dict is not a stated value (otherwise the scorer's blanks
+are extract()'s, so a "-" in the record is scored as a value). No model
+run; whether a saved value moves is read from the re-score below.
 
 ### 52a -- take the files, test, re-score
 
 ```powershell
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ef808e0ede9e9f292a922c04de4a4b1ebfb52c46"
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/fb2ae23afccf0dbfcb92b429a506771ea99a95d6"
 $f52 = "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "tests/test_extract_eval_runner.py"
 fp @f52
 foreach ($f in $f52) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
@@ -281,18 +281,18 @@ Expected:
 - Before (the dev commit a736542): `3002eb20d930` score.py,
   `c03259132cdc` test_agent_eval_score.py, `9aec65ca64b7`
   test_extract_eval_runner.py. If any differs, stop and send the
-  screenshot. After: `3fd83fd5d352`, `7a156e30436e`, `44ecf7a26173`.
-- Tests: 679 passed, 1 xfailed (26 new), in well under the last run's time.
+  screenshot. After: `d87de1b65d68`, `6e05f1b48bca`, `44ecf7a26173`.
+- Tests: 678 passed, 1 xfailed (25 new), in well under the last run's time.
 - Both re-scores written, no INVALID; field_check counts and field_flips:
-  0 values moved (no golden key reads differently; an answer moves only
-  if it is blank-looking). If anything moved, send the screenshot.
+  send the screenshots; an answer can move only if it is a number or an
+  empty list or dict (extract() saves text, so expect none).
 
 ### 52b -- commit and push on dev (after the 52a check)
 
 ```powershell
 git add evals/agent_eval/score.py tests/test_agent_eval_score.py tests/test_extract_eval_runner.py
 git status --short
-git commit -m "Scorer: numbers read as text, an empty list or dict not stated; tests run without the golden data and skip the wording scan; blank-looking answers not stated"
+git commit -m "Scorer: numbers read as text, an empty list or dict not stated; tests run without the golden data and skip the wording scan"
 git push
 git log --oneline -1
 ```
