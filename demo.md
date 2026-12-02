@@ -8,17 +8,7 @@ fails its test; 821 passed, 1 xfailed; ruff unchanged.
 
 53a done: fingerprints matched, 692 passed, 1 xfailed; the misspelt flag exits 2.
 
-### 53b -- commit and push (after the 53a check)
-
-```powershell
-git add evals/golden_wording.py tests/test_golden_wording.py
-git status --short
-git commit -m "Wording check: runner tests run without the golden set; an unknown flag exits 2"
-git push
-git status -sb | Select-Object -First 1
-```
-
-Expected: only the two files staged; the last line shows no "ahead".
+53b done: committed and pushed on dev as e196660 (the two files only).
 
 ### 53c -- replies (after the push)
 
