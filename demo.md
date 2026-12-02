@@ -1,3 +1,64 @@
+# AIML-3346 -- Step 53: Suresh's two comments on the wording gate
+
+Both fixed (2 files): the two runner tests now run without the golden set
+(a made-up case stands in), so dropping the check from either runner fails
+CI; `--require-data` is parsed with argparse, so a misspelt flag exits 2
+instead of passing. Checked locally: removing the call from each runner
+fails its test; 821 passed, 1 xfailed; ruff unchanged.
+
+### 53a -- take the files and test (on dev)
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git branch --show-current          # feature/AIML-3346-field-values
+function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/b4fce2dfd88b306853f4f6c3973d7fa1fe4f7fc4"
+$f53 = "evals/golden_wording.py", "tests/test_golden_wording.py"
+fp @f53
+foreach ($f in $f53) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp @f53
+uv run pytest tests/test_golden_wording.py -q | Select-Object -Last 1
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording --require_data; "exit $LASTEXITCODE"
+```
+
+Expected:
+
+- Before: `b4613603f01b` golden_wording.py, `a9e395bc712e`
+  test_golden_wording.py. If either differs, stop and send the screenshot.
+  After: `6a693eaf7b0c`, `156039225def`.
+- test_golden_wording.py: no failures, nothing skipped but the data scan
+  if the golden set is absent.
+- Full suite: no failures; 3 more passed than 689 (5 more if the two
+  runner tests were skipped before).
+- The misspelt flag: an argparse error and `exit 2`.
+
+### 53b -- commit and push (after the 53a check)
+
+```powershell
+git add evals/golden_wording.py tests/test_golden_wording.py
+git status --short
+git commit -m "Wording check: runner tests run without the golden set; an unknown flag exits 2"
+git push
+git status -sb | Select-Object -First 1
+```
+
+Expected: only the two files staged; the last line shows no "ahead".
+
+### 53c -- replies (after the push)
+
+test_golden_wording.py, "Both runner tests skip without the golden set":
+
+> Done: both runner tests stand in a made-up case and stub the loaders and `Judge`, so they run without the golden set; removing the call from either runner fails its test.
+
+golden_wording.py, "Nit on the new gate flag":
+
+> Done: argparse with a `store_true` flag, so an unknown argument exits 2; a test covers three misspellings.
+
+Resolve each only after Suresh says "verified".
+
+---
+
 # AIML-3338 -- corrected description and acceptance criteria (AIML-3403 is created)
 
 How it splits: AIML-3338 keeps the business's answers, the one key version
