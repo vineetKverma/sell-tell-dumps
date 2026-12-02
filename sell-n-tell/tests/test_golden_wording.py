@@ -66,6 +66,14 @@ def test_require_data_fails_without_the_golden_set(tmp_path, monkeypatch):
     assert gw.main(["--require-data"]) == INVALID    # a gate does not
 
 
+@pytest.mark.parametrize("flag", ["--require_data", "--requires-data", "require-data"])
+def test_a_misspelt_flag_stops_instead_of_passing(flag, tmp_path, monkeypatch):
+    monkeypatch.setattr(gw, "EVALSET", tmp_path / "missing.json")
+    with pytest.raises(SystemExit) as stop:
+        gw.main([flag])
+    assert stop.value.code == INVALID
+
+
 def test_preflight_names_the_lines(tmp_path, monkeypatch):
     case = _case("Talked to Quinn about the walk-in cooler door seals that keep failing.", {"U-01": "Quinn | chef | unknown"})
     src = tmp_path / "x.py"
@@ -77,11 +85,13 @@ def test_preflight_names_the_lines(tmp_path, monkeypatch):
     assert gw.preflight([case]) is None
 
 
-@pytest.mark.skipif(not EVALSET.exists(), reason="golden eval data not present")
+# The two runner tests need no golden set (a made-up case stands in), so they
+# run in CI too: dropping the preflight call from either runner fails them.
 def test_the_extract_runner_stops_invalid_before_any_call(monkeypatch, capsys):
     def no_call(location):
         raise AssertionError("a model call was made")
 
+    monkeypatch.setattr(extract_run, "set_cases", lambda name, limit=None: [_case("A made-up note.", {})])
     monkeypatch.setattr(extract_run, "_client", no_call)
     monkeypatch.setattr(gw, "preflight", lambda cases: "1 line(s) hold golden wording (x.py:1)")
     monkeypatch.setattr(sys, "argv", ["run", "--model", "stand-in", "--no-descriptions"])
@@ -91,11 +101,15 @@ def test_the_extract_runner_stops_invalid_before_any_call(monkeypatch, capsys):
     assert "INVALID: 1 line(s) hold golden wording" in capsys.readouterr().out
 
 
-@pytest.mark.skipif(not EVALSET.exists(), reason="golden eval data not present")
 def test_the_agent_runner_stops_invalid_before_the_app_starts(monkeypatch, capsys):
     def no_app(*args, **kwargs):
         raise AssertionError("the app was started")
 
+    cases = [_case("A made-up note.", {})]
+    monkeypatch.setattr(agent_run, "load_cases", lambda *a, **k: cases)
+    monkeypatch.setattr(agent_run, "quick_subset", lambda c: c)
+    monkeypatch.setattr(agent_run, "load_priorities", lambda *a, **k: {})
+    monkeypatch.setattr(agent_run, "Judge", lambda *a, **k: None)   # it builds a model client
     monkeypatch.setattr(agent_run, "app_running", no_app)
     monkeypatch.setattr(gw, "preflight", lambda cases: "1 line(s) hold golden wording (x.py:1)")
     monkeypatch.setattr(sys, "argv", ["run", "quick"])

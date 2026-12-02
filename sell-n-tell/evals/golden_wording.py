@@ -25,6 +25,7 @@ model call (preflight) and stop INVALID, exit 2, on a hit.
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -158,11 +159,15 @@ def preflight(cases) -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     """Exit 0 clean, 1 on a hit; with --require-data, 2 when the golden set is
-    missing (a gate that must not pass by checking nothing)."""
-    require = "--require-data" in (sys.argv[1:] if argv is None else argv)
+    missing (a gate that must not pass by checking nothing). An unknown
+    argument exits 2, so a misspelt flag does not pass by checking nothing."""
+    ap = argparse.ArgumentParser(description="No golden wording in the prompts, scorer or tests.")
+    ap.add_argument("--require-data", action="store_true",
+                    help="exit 2 when the golden set is missing (for a gate)")
+    args = ap.parse_args(argv)
     if not EVALSET.exists():
         print(f"golden set not found ({EVALSET}); nothing checked")
-        return 2 if require else 0
+        return 2 if args.require_data else 0
     checked = files()
     found = hits(checked, load_cases(strict=False))
     for path, n, ids in found:
