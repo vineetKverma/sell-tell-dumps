@@ -1,30 +1,71 @@
-# AIML-3346 -- Step 53: Suresh's two comments on the wording gate
+# AIML-3338 -- the business's answers, key v1.7, the proof against the agent
 
-Both fixed (2 files): the two runner tests now run without the golden set
-(a made-up case stands in), so dropping the check from either runner fails
-CI; `--require-data` is parsed with argparse, so a misspelt flag exits 2
-instead of passing. Checked locally: removing the call from each runner
-fails its test; 821 passed, 1 xfailed; ruff unchanged.
+AIML-3346 is merged. This story's branch: `feature/AIML-3338-answers-key-v17`.
+Jeremy's open answers (a quote plus another outcome; U-01; the three U-04
+questions) are still pending, so the key fix script and the golden run wait.
+What does not depend on them goes first: answers 3, 7 and 8 in extract()'s
+prompt (item 1), checked with four made-up notes (the golden key has no
+"stays 7" case to check against).
 
-53a done: fingerprints matched, 692 passed, 1 xfailed; the misspelt flag exits 2.
+Each step ends with a screenshot; wait for the check before the next one.
+No commit on dev until told.
 
-53b done: committed and pushed on dev as e196660 (the two files only).
+## Step 1 -- the branch, the prompt answers, the probe
 
-### 53c -- replies (after the push)
+### 1a -- create the branch from development
 
-test_golden_wording.py, "Both runner tests skip without the golden set":
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git checkout development
+git pull
+git log --oneline -1
+git checkout -b feature/AIML-3338-answers-key-v17
+git branch --show-current
+```
 
-> Done: both runner tests stand in a made-up case and stub the loaders and `Judge`, so they run without the golden set; removing the call from either runner fails its test.
+Expected: the last development commit is the AIML-3346 merge (b1bf6c4 or
+a later one); the branch is `feature/AIML-3338-answers-key-v17`.
 
-golden_wording.py, "Nit on the new gate flag":
+### 1b -- take the files, test, run the probe
 
-> Done: argparse with a `store_true` flag, so an unknown argument exits 2; a test covers three misspellings.
+```powershell
+function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
+$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/cc4073e92c0f8adff21362b74ead3e8d45583bf2"
+$f1 = "app/extraction/extract.py", "tests/test_extraction.py", "evals/README.md"
+fp @f1
+foreach ($f in $f1) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp @f1
+Invoke-WebRequest "$rawc/tools/answers_probe.py" -OutFile C:/tmp/answers_probe.py -UseBasicParsing
+fp C:/tmp/answers_probe.py
+git status --short
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording | Select-Object -Last 1
+uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash
+```
 
-Resolve each only after Suresh says "verified".
+Expected:
+
+- Before: `6d4f1f211982` extract.py, `bfba6ccbc9f9` test_extraction.py,
+  `6e29d66854f5` README.md. If any differs, stop and send the screenshot.
+  After: `5594cad1256e`, `1a9bbafceaac`, `5252bf774ad8`; the probe
+  `600d1f4a2029`.
+- `git status`: the three files modified (plus the usual untracked ones).
+- Tests: 694 passed, 1 xfailed (2 new). Wording check: 0 lines.
+- Probe: 12 lines and `12/12 as expected` -- answer 7 code 5, its control
+  code 7, answer 8 discussed, its control not discussed. Any MISS: send
+  the screenshot; the prompt wording is adjusted before anything else.
+
+## Later steps (after Jeremy's answers)
+
+- The key fix script (v1.7: every key edit, field ones included) and its
+  test; upload to gs://sellntell-eval-np/golden_v1.7/.
+- Read the four summaries the judge flags (HL-008, IS-007, MH-014, TR-007).
+- One extract() golden run (3 repeats); the agent baseline re-exported on
+  v1.7 (five full runs); the paired report for Suresh.
 
 ---
 
-# AIML-3338 -- corrected description and acceptance criteria (AIML-3403 is created)
+# Jira text: AIML-3338 corrected description and acceptance criteria (paste if not done yet)
 
 How it splits: AIML-3338 keeps the business's answers, the one key version
 (v1.7) and the proof against the agent. The new story takes the field
