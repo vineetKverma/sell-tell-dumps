@@ -54,9 +54,14 @@ discussed, code 5); material or a voicemail left with no one spoken to is not
 discussed. A quote for that topic's products is code 1, whether the rep gave
 it, the customer asked for it or the rep will send it; a quote for other
 products, or asking for an order, is not. `extract()` states the topic rule
-and the quote rule; that another brand preferred is code 5 is stated in
-neither prompt (code 5's cues are about vendors): on the golden set
-`extract()` gives HL-010 code 5 in every repeat, the agent in 2 of 5 runs.
+and the quote rule. From AIML-3338 it also states the business's answers 3
+and 7 (another brand or vendor the customer or its owners prefer or chose
+is code 5; code 7 only for a stated brand or property guideline) and 8
+(other models of the campaign's own kind, talked about because the usual
+ones are unavailable, are discussed; a different product range is not).
+The agent's prompt states none of the three (code 5's cues are about
+vendors): on the golden set it gives HL-010 code 5 in 2 of 5 runs,
+`extract()` (before these answers) in every repeat.
 The agent's prompt states only the quote rule, and in another form:
 `extract()`'s says a quote is code 1 *only when* it is for the topic's
 products (a condition for code 1); the agent's says a quote for the topic's

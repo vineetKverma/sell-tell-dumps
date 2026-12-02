@@ -649,6 +649,26 @@ def test_the_prompt_limits_code_1_to_a_quote_for_that_topic():
     assert "sent later" not in p                     # the rule before the business's answers 5 and 6
 
 
+def test_the_prompt_carries_answers_3_and_7_with_the_guideline_control():
+    # The business's answers 3 and 7 (AIML-3338): another brand or vendor preferred, by the
+    # customer or its owners, is code 5, not 7. Control: a stated guideline stays 7.
+    p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES).split())
+    assert ("Another brand or vendor that the customer, or its owners, prefer or have chosen "
+            "is code 5, not 7;") in p
+    assert "code 7 is only for a product that fails a stated brand or property guideline." in p
+    assert "code 5, not 7" not in " ".join(build_prompt(NOTE, PLANNED, "HS").split())   # codes only when asked
+
+
+def test_the_prompt_carries_answer_8_with_the_product_range_control():
+    # The business's answer 8 (AIML-3338): other models of the campaign's own kind, talked
+    # about because the usual ones are unavailable, are discussed. Control: a different
+    # product range is still not.
+    p = " ".join(build_prompt(NOTE, PLANNED, "HS").split())
+    assert ("Other models of the campaign's own kind of product, talked about because the usual "
+            "ones are unavailable, count as discussing it; a different product range still does not.") in p
+    assert "neither does a related but different product" in p                    # the rule it refines
+
+
 def test_sentence_numbers_never_reach_the_record():
     # The summaries are the model's prose: every bracketed number goes, glued to a word
     # ("shared[1]", the usual citation shape) or out of range ("[7]" in a 2-sentence note).

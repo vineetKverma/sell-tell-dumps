@@ -158,7 +158,9 @@ Rules:
   offer, its products or its brand: the rep presenting it, or the customer's reaction to it
   (including a refusal, or preferring another brand or vendor). Material, a flyer or a
   voicemail left about it with no one spoken to does not count, and neither does a related
-  but different product (use the description to tell). The dictation's sentences are
+  but different product (use the description to tell). Other models of the campaign's own
+  kind of product, talked about because the usual ones are unavailable, count as
+  discussing it; a different product range still does not. The dictation's sentences are
   numbered [1], [2], ... For a discussed topic, "evidence_lines" must list the numbers of
   the sentences where the rep talks about it. If no sentence does, the topic is
   "not_discussed". Never put the numbers in a summary or a field.
@@ -210,7 +212,9 @@ CODES_RULE = """- Outcome codes: for each discussed topic, choose the code below
   the code is 99: never pick a code because it sounds close. A topic that was not
   discussed has no code. A quote is code 1 only when it is for that topic's products:
   one the rep has given, one the customer asked for, or one the rep will send. A quote for
-  other products, or the rep asking the customer to order, is not code 1."""
+  other products, or the rep asking the customer to order, is not code 1. Another brand or
+  vendor that the customer, or its owners, prefer or have chosen is code 5, not 7; code 7
+  is only for a product that fails a stated brand or property guideline."""
 
 
 def build_prompt(note: str, planned: list[str], vertical: str,
