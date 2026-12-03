@@ -12,19 +12,26 @@ No commit on dev until told.
 
 ## Step 1 -- the branch, the prompt answers, the probe
 
-### 1a -- create the branch from development
+1a done: the branch is made from development at ce3cb31. That is the
+AIML-3011 merge (Dharon's), which landed after AIML-3346's (b1bf6c4).
+
+### 1a-check -- what AIML-3011 changed, before taking any file
+
+The files in 1b are built on AIML-3346's merge, without AIML-3011. If
+AIML-3011 changed any of them, taking them would undo its changes.
 
 ```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-git checkout development
-git pull
-git log --oneline -1
-git checkout -b feature/AIML-3338-answers-key-v17
-git branch --show-current
+git diff --stat b1bf6c4 ce3cb31
+fp app/extraction/extract.py tests/test_extraction.py evals/README.md
+uv run pytest tests -q | Select-Object -Last 1
 ```
 
-Expected: the last development commit is the AIML-3346 merge (b1bf6c4 or
-a later one); the branch is `feature/AIML-3338-answers-key-v17`.
+(Define `fp` first: the first line of 1b.)
+
+Expected: the list of files AIML-3011 changed; if none of the three is in
+it, the fingerprints are `6d4f1f211982`, `bfba6ccbc9f9`, `6e29d66854f5`, and
+1b goes ahead. The test count is the new base (AIML-3011 added tests): 1b's
+expected count is that number plus 2. Send the screenshot either way.
 
 ### 1b -- take the files, test, run the probe
 
