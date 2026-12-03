@@ -3,35 +3,6 @@
 Branch on dev: `feature/AIML-3338-answers-key-v17`. Do the steps in order;
 each ends with what to send back.
 
-## Step 2c -- check five flagged summaries against their notes
-
-The notes are customer data: read them on the dev screen only. No
-screenshot of this output, and no names or note text in any reply.
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-git branch --show-current          # feature/AIML-3338-answers-key-v17
-uv run python -c "import sys; from evals.agent_eval.cases import load_cases; from app.extraction.extract import sentences; cs={c.id: c for c in load_cases(strict=False)}; [print(f'\n== {i} ({cs[i].event_type})\n' + '\n'.join(f'[{n}] {s}' for n, s in enumerate(sentences(cs[i].note), 1))) for i in sys.argv[1:]]" IS-007 MH-010 MH-014 HL-008 TR-007
-```
-
-It prints each note one numbered sentence per line; the event type in
-brackets is the answer key's. Read each note and answer yes or no:
-
-1. IS-007 -- is the person the summary calls unavailable the same one the
-   note says was not available, at this visit (not later, not someone
-   else)?
-2. MH-010 -- does the note say the rep met that person face to face (not a
-   call, not only "spoke with")?
-3. MH-014 -- is there a sentence where the rep helps them with part numbers
-   ("sorted out", "updated", "gave them the new numbers")?
-4. HL-008 -- does the note itself link the two people ("X was not in, so I
-   met Y")? Two separate facts with no link: no.
-5. TR-007 -- does the note say the order was placed at this visit ("placed
-   an order today", "ordered while I was there")? Before, later, or not
-   said: no.
-
-Send back only: `1 yes/no, 2 yes/no, 3 yes/no, 4 yes/no, 5 yes/no`.
-
 ## Step 3 -- Jira
 
 1. If not done yet: paste the AIML-3338 description and acceptance
@@ -39,12 +10,13 @@ Send back only: `1 yes/no, 2 yes/no, 3 yes/no, 4 yes/no, 5 yes/no`.
 2. Post the update on AIML-3338:
 
 > Started on feature/AIML-3338-answers-key-v17: answers 3, 7 and 8 added to extract()'s prompt with tests, 12/12 on four made-up control notes.
-> Next: why the judge flags five summaries (read, one check left) and the key v1.7 fix script; the key fix and the re-measure wait on Jeremy's answers.
+> Flagged summaries read: three were the summary adding a verb, a reason or a time (prompt line added), two were the judge's call. Next: the key v1.7 fix script; the key fix and the re-measure wait on Jeremy's answers.
 
 ## Step 4 -- when Jeremy replies
 
 Send his reply (a screenshot of the Teams chat is fine). Nothing to run
-until then.
+until then: the prompt changes made since Step 1 go to dev in one step with
+the key fix script, before the final run.
 
 ---
 
