@@ -1,60 +1,50 @@
-# AIML-3338 -- the business's answers, key v1.7, the proof against the agent
+# AIML-3338 -- your steps
 
-Branch: `feature/AIML-3338-answers-key-v17` (dev: from development at
-ce3cb31). Every question is with Jeremy (quote plus another outcome; U-01,
-he is asking his architect; the three U-04 questions). The key fix, the
-golden run and the agent baseline wait for his answers and run once. What
-does not depend on him is done first, so nothing is run twice.
+Branch on dev: `feature/AIML-3338-answers-key-v17`. Do the steps in order;
+each ends with what to send back.
 
-## Done
+## Step 2c -- check five flagged summaries against their notes
 
-- Step 1: answers 3, 7 and 8 in extract()'s prompt (on dev, not committed):
-  828 passed, 1 xfailed; wording 0 lines; probe 12/12.
-
-## To do now (while Jeremy answers)
-
-### Step 2 (dev) -- why the judge flags the summaries (item 4)
-
-2a done: in extract-20261127-163227, flagged in all 3 repeats: IS-007,
-MH-010, MH-014 (HL-008 and TR-007 in 2 of 3). Every flagged statement is in
-the visit summary. By counts: IS-007's is all in the note; MH-010's adds 3
-words every time; MH-014, HL-008 and TR-007 add 2-5 words in some repeats.
-
-2b -- read each statement on the dev screen (never a screenshot):
+The notes are customer data: read them on the dev screen only. No
+screenshot of this output, and no names or note text in any reply.
 
 ```powershell
-uv run python C:/tmp/faith_read.py extract-20261127-163227 IS-007 MH-010 MH-014 HL-008 TR-007 --show
+cd C:/Developer/sellNtell/sell-n-tell
+git branch --show-current          # feature/AIML-3338-answers-key-v17
+uv run python -c "import sys; from evals.agent_eval.cases import load_cases; from app.extraction.extract import sentences; cs={c.id: c for c in load_cases(strict=False)}; [print(f'\n== {i} ({cs[i].event_type})\n' + '\n'.join(f'[{n}] {s}' for n, s in enumerate(sentences(cs[i].note), 1))) for i in sys.argv[1:]]" IS-007 MH-010 MH-014 HL-008 TR-007
 ```
 
-For each line, open the case's note and class the statement with one
-letter, and send only the letters:
+It prints each note one numbered sentence per line; the event type in
+brackets is the answer key's. Read each note and answer yes or no:
 
-- R reworded: says what the note says, other words
-- A added: a fact, reason, outcome, number or name the note does not give
-- W wrong: the note says something else (or about someone else)
-- J the judge is wrong for another reason
+1. IS-007 -- is the person the summary calls unavailable the same one the
+   note says was not available, at this visit (not later, not someone
+   else)?
+2. MH-010 -- does the note say the rep met that person face to face (not a
+   call, not only "spoke with")?
+3. MH-014 -- is there a sentence where the rep helps them with part numbers
+   ("sorted out", "updated", "gave them the new numbers")?
+4. HL-008 -- does the note itself link the two people ("X was not in, so I
+   met Y")? Two separate facts with no link: no.
+5. TR-007 -- does the note say the order was placed at this visit ("placed
+   an order today", "ordered while I was there")? Before, later, or not
+   said: no.
 
-Reply like: `IS-007 r1 R r2 R r3 R; MH-010 r1 A ...`
+Send back only: `1 yes/no, 2 yes/no, 3 yes/no, 4 yes/no, 5 yes/no`.
 
-### Local (me) -- no dev step until they are ready
+## Step 3 -- Jira
 
-- The key v1.7 fix script and its test, with every edit that does not
-  depend on Jeremy (MH-002 7 -> 5, IN-013 discussed 99, IS-010 / IS-011 /
-  IS-014 / MH-013 to Meeting, IS-014's U-06 spelling, IN-011's and MH-002's
-  U-06, TR-001's U-09 date, IN-001's U-07 list). His answers add their
-  edits; it runs once.
-- The paired extract()-against-agent report, ready to run on the final run,
-  with the number of labelled topics disposition needs to be significant.
+1. If not done yet: paste the AIML-3338 description and acceptance
+   criteria below into the story.
+2. Post the update on AIML-3338:
 
-## After Jeremy answers
+> Started on feature/AIML-3338-answers-key-v17: answers 3, 7 and 8 added to extract()'s prompt with tests, 12/12 on four made-up control notes.
+> Next: why the judge flags five summaries (read, one check left) and the key v1.7 fix script; the key fix and the re-measure wait on Jeremy's answers.
 
-1. Record each answer in decisions.md; add its key edits (and any prompt
-   rule) to the fix script.
-2. Dev: run the fix script once, upload golden_v1.7 to
-   gs://sellntell-eval-np/golden_v1.7/.
-3. Dev: one extract() golden run (3 repeats); the agent baseline
-   re-exported on v1.7 (five full runs); the paired report for Suresh.
-4. Commit on dev and open the PR.
+## Step 4 -- when Jeremy replies
+
+Send his reply (a screenshot of the Teams chat is fine). Nothing to run
+until then.
 
 ---
 
