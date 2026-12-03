@@ -20,7 +20,7 @@ Post the update on AIML-3338 (if not done yet):
 > 4. An order placed before the visit: Order placed, or only for an order placed during the visit?
 > 5. Nothing to record: is empty fine for the CRM, or does it expect "none"?
 >
-> Something like "1: quote wins, 2: main contact for now, 3: empty, 4: during the visit only, 5: empty is fine" works perfectly. Thanks!
+> Something like "1: yes, 2: main contact for now, 3: empty, 4: during the visit only, 5: empty is fine" works perfectly. Thanks!
 
 ## Step 4 -- when Jeremy replies
 
