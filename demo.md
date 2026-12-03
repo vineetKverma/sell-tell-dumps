@@ -15,23 +15,8 @@ No commit on dev until told.
 1a done: the branch is made from development at ce3cb31. That is the
 AIML-3011 merge (Dharon's), which landed after AIML-3346's (b1bf6c4).
 
-### 1a-check -- what AIML-3011 changed, before taking any file
-
-The files in 1b are built on AIML-3346's merge, without AIML-3011. If
-AIML-3011 changed any of them, taking them would undo its changes.
-
-```powershell
-git diff --stat b1bf6c4 ce3cb31
-fp app/extraction/extract.py tests/test_extraction.py evals/README.md
-uv run pytest tests -q | Select-Object -Last 1
-```
-
-(Define `fp` first: the first line of 1b.)
-
-Expected: the list of files AIML-3011 changed; if none of the three is in
-it, the fingerprints are `6d4f1f211982`, `bfba6ccbc9f9`, `6e29d66854f5`, and
-1b goes ahead. The test count is the new base (AIML-3011 added tests): 1b's
-expected count is that number plus 2. Send the screenshot either way.
+1a-check done: AIML-3011 changed none of the three files; the new base
+is 826 passed, 1 xfailed.
 
 ### 1b -- take the files, test, run the probe
 
@@ -57,7 +42,7 @@ Expected:
   After: `5594cad1256e`, `1a9bbafceaac`, `5252bf774ad8`; the probe
   `600d1f4a2029`.
 - `git status`: the three files modified (plus the usual untracked ones).
-- Tests: 694 passed, 1 xfailed (2 new). Wording check: 0 lines.
+- Tests: 828 passed, 1 xfailed (2 new). Wording check: 0 lines.
 - Probe: 12 lines and `12/12 as expected` -- answer 7 code 5, its control
   code 7, answer 8 discussed, its control not discussed. Any MISS: send
   the screenshot; the prompt wording is adjusted before anything else.
