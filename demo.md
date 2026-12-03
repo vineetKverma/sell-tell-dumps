@@ -1,27 +1,57 @@
 # AIML-3338 -- the business's answers, key v1.7, the proof against the agent
 
-AIML-3346 is merged. This story's branch: `feature/AIML-3338-answers-key-v17`.
-Jeremy's open answers (a quote plus another outcome; U-01; the three U-04
-questions) are still pending, so the key fix script and the golden run wait.
-What does not depend on them goes first: answers 3, 7 and 8 in extract()'s
-prompt (item 1), checked with four made-up notes (the golden key has no
-"stays 7" case to check against).
+Branch: `feature/AIML-3338-answers-key-v17` (dev: from development at
+ce3cb31). Every question is with Jeremy (quote plus another outcome; U-01,
+he is asking his architect; the three U-04 questions). The key fix, the
+golden run and the agent baseline wait for his answers and run once. What
+does not depend on him is done first, so nothing is run twice.
 
-Each step ends with a screenshot; wait for the check before the next one.
-No commit on dev until told.
+## Done
 
-## Step 1 -- done
+- Step 1: answers 3, 7 and 8 in extract()'s prompt (on dev, not committed):
+  828 passed, 1 xfailed; wording 0 lines; probe 12/12.
 
-On dev, from development at ce3cb31: the three files taken (not committed),
-828 passed, 1 xfailed, wording 0 lines, probe 12/12.
+## To do now (while Jeremy answers)
 
-## Later steps (after Jeremy's answers)
+### Step 2 (dev) -- why the judge flags four summaries (item 4)
 
-- The key fix script (v1.7: every key edit, field ones included) and its
-  test; upload to gs://sellntell-eval-np/golden_v1.7/.
-- Read the four summaries the judge flags (HL-008, IS-007, MH-014, TR-007).
-- One extract() golden run (3 repeats); the agent baseline re-exported on
-  v1.7 (five full runs); the paired report for Suresh.
+Read-only, no model calls, on the AIML-3346 final run. Prints counts only.
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git branch --show-current          # feature/AIML-3338-answers-key-v17
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/96b3b64074d28798ea3781935d30d92447833db0/tools/faith_read.py" -OutFile C:/tmp/faith_read.py -UseBasicParsing
+fp C:/tmp/faith_read.py
+uv run python C:/tmp/faith_read.py extract-20261127-163227
+uv run python C:/tmp/faith_read.py extract-20261127-163227 HL-008 IS-007 MH-014 TR-007
+```
+
+Expected: the probe file `50367f03e609` (define `fp` as in Step 1 if the shell is
+new). The first run lists the cases flagged in all 3 repeats; the second
+prints, for each statement the judge called unsupported, its share of words
+in the note and where it comes from. Send the screenshot of the output
+only. If needed, `--show` prints the statements: read them on the dev
+screen only, never in a screenshot.
+
+### Local (me) -- no dev step until they are ready
+
+- The key v1.7 fix script and its test, with every edit that does not
+  depend on Jeremy (MH-002 7 -> 5, IN-013 discussed 99, IS-010 / IS-011 /
+  IS-014 / MH-013 to Meeting, IS-014's U-06 spelling, IN-011's and MH-002's
+  U-06, TR-001's U-09 date, IN-001's U-07 list). His answers add their
+  edits; it runs once.
+- The paired extract()-against-agent report, ready to run on the final run,
+  with the number of labelled topics disposition needs to be significant.
+
+## After Jeremy answers
+
+1. Record each answer in decisions.md; add its key edits (and any prompt
+   rule) to the fix script.
+2. Dev: run the fix script once, upload golden_v1.7 to
+   gs://sellntell-eval-np/golden_v1.7/.
+3. Dev: one extract() golden run (3 repeats); the agent baseline
+   re-exported on v1.7 (five full runs); the paired report for Suresh.
+4. Commit on dev and open the PR.
 
 ---
 
@@ -130,25 +160,3 @@ story.
    with the number of labelled topics disposition needs to be significant.
 
 AIML-3403 (the field story) is created as written; nothing to change.
-
----
-
-## Teams to Jeremy -- the last three questions (U-04)
-
-> Hi Jeremy, three last ones, all on the Commercial outcome field. Today it
-> takes one of four outcomes: Order placed, Quote created, Quote pending
-> approval, Return/credit.
->
-> 1. When the outcome fits none of the four -- for example "they'll start
->    ordering from us next month" or "they signed up for the rebate
->    program" -- should the field stay empty, or hold the outcome in a few
->    words?
-> 2. An order placed before the visit -- for example "checked on the order
->    she placed last week" -- should the field say Order placed, or only
->    for an order placed during the visit?
-> 3. The field sheet says the field is an order or a quote "or none". We
->    leave it empty when there is nothing. Is empty fine for the CRM, or
->    does it expect the word "none"?
->
-> Something like "1: empty, 2: during the visit only, 3: empty is fine"
-> works perfectly. Thanks!
