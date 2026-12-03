@@ -3,6 +3,25 @@
 Branch on dev: `feature/AIML-3338-answers-key-v17`. Do the steps in order;
 each ends with what to send back.
 
+## Step 2 -- Is the branch up to date with development?
+
+On dev, PowerShell:
+
+```powershell
+cd C:\Developer\sellNtell
+git switch feature/AIML-3338-answers-key-v17
+git fetch origin
+git status -sb
+git log --oneline HEAD..origin/development
+git diff --stat HEAD origin/development
+```
+
+- The `git log` line prints nothing: the branch is up to date. Send a
+  screenshot; nothing else to do.
+- It lists commits: don't merge yet. Send a screenshot of the `git log` and
+  `git diff --stat` output; I'll check them against our files (extract.py,
+  test_extraction.py, evals/README.md) and give the update command.
+
 ## Step 3 -- Jira
 
 Post the update on AIML-3338 (if not done yet):
