@@ -10,42 +10,10 @@ prompt (item 1), checked with four made-up notes (the golden key has no
 Each step ends with a screenshot; wait for the check before the next one.
 No commit on dev until told.
 
-## Step 1 -- the branch, the prompt answers, the probe
+## Step 1 -- done
 
-1a done: the branch is made from development at ce3cb31. That is the
-AIML-3011 merge (Dharon's), which landed after AIML-3346's (b1bf6c4).
-
-1a-check done: AIML-3011 changed none of the three files; the new base
-is 826 passed, 1 xfailed.
-
-### 1b -- take the files, test, run the probe
-
-```powershell
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$rawc = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/cc4073e92c0f8adff21362b74ead3e8d45583bf2"
-$f1 = "app/extraction/extract.py", "tests/test_extraction.py", "evals/README.md"
-fp @f1
-foreach ($f in $f1) { Invoke-WebRequest "$rawc/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp @f1
-Invoke-WebRequest "$rawc/tools/answers_probe.py" -OutFile C:/tmp/answers_probe.py -UseBasicParsing
-fp C:/tmp/answers_probe.py
-git status --short
-uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
-uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash
-```
-
-Expected:
-
-- Before: `6d4f1f211982` extract.py, `bfba6ccbc9f9` test_extraction.py,
-  `6e29d66854f5` README.md. If any differs, stop and send the screenshot.
-  After: `5594cad1256e`, `1a9bbafceaac`, `5252bf774ad8`; the probe
-  `600d1f4a2029`.
-- `git status`: the three files modified (plus the usual untracked ones).
-- Tests: 828 passed, 1 xfailed (2 new). Wording check: 0 lines.
-- Probe: 12 lines and `12/12 as expected` -- answer 7 code 5, its control
-  code 7, answer 8 discussed, its control not discussed. Any MISS: send
-  the screenshot; the prompt wording is adjusted before anything else.
+On dev, from development at ce3cb31: the three files taken (not committed),
+828 passed, 1 xfailed, wording 0 lines, probe 12/12.
 
 ## Later steps (after Jeremy's answers)
 
