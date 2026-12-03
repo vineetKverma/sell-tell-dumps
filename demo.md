@@ -26,7 +26,7 @@ uv run python C:/tmp/faith_read.py extract-20261127-163227
 uv run python C:/tmp/faith_read.py extract-20261127-163227 HL-008 IS-007 MH-014 TR-007
 ```
 
-Expected: the probe file `50367f03e609` (define `fp` as in Step 1 if the shell is
+Expected: the file `50367f03e609` (define `fp` as in Step 1 if the shell is
 new). The first run lists the cases flagged in all 3 repeats; the second
 prints, for each statement the judge called unsupported, its share of words
 in the note and where it comes from. Send the screenshot of the output
@@ -97,7 +97,7 @@ story.
    - asked, waiting: U-01, the main contact only or every contact the
      note names (he is checking with his architect whether Salesforce
      links several Contacts to one Event in our instance);
-   - to ask: U-04 outcomes outside its four categories, kept or dropped
+   - asked, waiting: U-04 outcomes outside its four categories, kept or dropped
      (with TR-001's stated start of ordering); an order placed before the
      visit, a U-04 value or not; the field sheet's "or none" wording.
 3. Answer key v1.7, made from golden_v1.6 (AIML-3346's), with one fix
