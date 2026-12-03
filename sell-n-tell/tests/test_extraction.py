@@ -659,6 +659,18 @@ def test_the_prompt_carries_answers_3_and_7_with_the_guideline_control():
     assert "code 5, not 7" not in " ".join(build_prompt(NOTE, PLANNED, "HS").split())   # codes only when asked
 
 
+def test_the_summary_rule_keeps_the_reps_verb_links_and_timing():
+    # AIML-3338 item 4: the summaries the judge flagged in every repeat turned "spoke with"
+    # into "met", joined two separate facts with "because", and placed an order "during the
+    # visit" when the rep gave no time. Each is an added fact; the rule names all three.
+    p = " ".join(build_prompt(NOTE, PLANNED, "HS").split())
+    assert ('Keep the rep\'s own verb for the contact ("spoke with" stays "spoke with", not "met");'
+            in p)
+    assert 'do not link two facts with "because" or "so" unless the rep does;' in p
+    assert "do not say when something happened (such as during the visit) unless the rep does." in p
+    assert "Do not add reasons, outcomes, names or numbers the rep did not give." in p   # the rule it extends
+
+
 def test_the_prompt_carries_answer_8_with_the_product_range_control():
     # The business's answer 8 (AIML-3338): other models of the campaign's own kind, talked
     # about because the usual ones are unavailable, are discussed. Control: a different

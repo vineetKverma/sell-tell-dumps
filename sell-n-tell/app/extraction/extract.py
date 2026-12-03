@@ -194,7 +194,9 @@ Rules:
   rep states several next steps -- the rep's and the customer's -- record each, "; "
   between them. Never invent an owner, a date or an action.
 - Summaries say only what the rep said. Do not add reasons, outcomes, names or numbers
-  the rep did not give.
+  the rep did not give. Keep the rep's own verb for the contact ("spoke with" stays
+  "spoke with", not "met"); do not link two facts with "because" or "so" unless the rep
+  does; do not say when something happened (such as during the visit) unless the rep does.
 """
 
 
