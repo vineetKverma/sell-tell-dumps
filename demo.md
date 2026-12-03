@@ -13,25 +13,28 @@ does not depend on him is done first, so nothing is run twice.
 
 ## To do now (while Jeremy answers)
 
-### Step 2 (dev) -- why the judge flags four summaries (item 4)
+### Step 2 (dev) -- why the judge flags the summaries (item 4)
 
-Read-only, no model calls, on the AIML-3346 final run. Prints counts only.
+2a done: in extract-20261127-163227, flagged in all 3 repeats: IS-007,
+MH-010, MH-014 (HL-008 and TR-007 in 2 of 3). Every flagged statement is in
+the visit summary. By counts: IS-007's is all in the note; MH-010's adds 3
+words every time; MH-014, HL-008 and TR-007 add 2-5 words in some repeats.
+
+2b -- read each statement on the dev screen (never a screenshot):
 
 ```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-git branch --show-current          # feature/AIML-3338-answers-key-v17
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/96b3b64074d28798ea3781935d30d92447833db0/tools/faith_read.py" -OutFile C:/tmp/faith_read.py -UseBasicParsing
-fp C:/tmp/faith_read.py
-uv run python C:/tmp/faith_read.py extract-20261127-163227
-uv run python C:/tmp/faith_read.py extract-20261127-163227 HL-008 IS-007 MH-014 TR-007
+uv run python C:/tmp/faith_read.py extract-20261127-163227 IS-007 MH-010 MH-014 HL-008 TR-007 --show
 ```
 
-Expected: the file `50367f03e609` (define `fp` as in Step 1 if the shell is
-new). The first run lists the cases flagged in all 3 repeats; the second
-prints, for each statement the judge called unsupported, its share of words
-in the note and where it comes from. Send the screenshot of the output
-only. If needed, `--show` prints the statements: read them on the dev
-screen only, never in a screenshot.
+For each line, open the case's note and class the statement with one
+letter, and send only the letters:
+
+- R reworded: says what the note says, other words
+- A added: a fact, reason, outcome, number or name the note does not give
+- W wrong: the note says something else (or about someone else)
+- J the judge is wrong for another reason
+
+Reply like: `IS-007 r1 R r2 R r3 R; MH-010 r1 A ...`
 
 ### Local (me) -- no dev step until they are ready
 
