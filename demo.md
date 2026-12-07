@@ -3,19 +3,6 @@
 Branch on dev: `feature/AIML-3338-answers-key-v17`. Do the steps in order;
 each ends with what to send back.
 
-## Step 2 -- Is AIML-3195 (reference data in Cloud Storage) done?
-
-In Jira: AIML-3195's status and owner. On dev, PowerShell:
-
-```powershell
-cd C:\Developer\sellNtell
-git fetch origin
-git log --oneline origin/development | Select-String "3195|reference|catalog"
-```
-
-Send both (status + owner, and the output). Don't switch branches yet: the
-AIML-3338 changes on dev are not committed.
-
 ## Step 3 -- Jira
 
 Post the update on AIML-3338 (if not done yet):
