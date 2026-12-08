@@ -24,11 +24,12 @@ $sync = ".gitignore", "app/.env.example", "app/main.py", "app/voice_notes_agent/
   "cloudbuild.yaml", "docs/AIML-2936-e2e-deployment-testing.md", "evals/baselines/golden_v1.json",
   "scripts/_deployed.py", "scripts/run_smoke_test.ps1", "scripts/ws_audio_smoke_test.py",
   "tests/test_aiml_3013_resilience.py", "tests/test_dialogue_state.py", "tests/test_session_create_endpoint.py"
-powershell -ExecutionPolicy Bypass -File C:\tmp\export-files-md.ps1 -Out C:\tmp\sync\files.md -Files $sync
+Set-ExecutionPolicy -Scope Process Bypass -Force
+& C:\tmp\export-files-md.ps1 -Out \\tsclient\C\tmp\sync\files.md -Files $sync
 ```
 
-Expect: `done -> C:\tmp\sync\files.md  (23 files)`. Then put `files.md` in
-`C:\tmp\sync\` here, and tell me.
+Expect: `done -> \\tsclient\C\tmp\sync\files.md  (23 files)`. It lands on this
+machine directly; tell me when it is done.
 
 ## Step 4 -- GCP facts for the bucket (read-only, creates nothing)
 
