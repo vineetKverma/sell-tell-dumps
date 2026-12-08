@@ -10,14 +10,31 @@ replies; its steps come back then.
 
 > Hi Suresh, FYI on AIML-3195: the reference data gets its own bucket in prj-hds-np-data, not a folder in the eval bucket, so the app's service account never gets read access to the golden notes. Each file version goes in its own folder with a manifest naming the current ones. Sainitheesh asked that the bucket and its access go in through agent-infra, so I'll raise that PR there. Shout if you'd rather do it differently.
 
-## Step 7 -- Teams: the app bucket question (same group)
+## Step 8 -- Teams: reply to Sainitheesh (same group)
 
-> Sainitheesh, I went through hds-agent-infra. sell-n-tell is an app (apps/sell-n-tell/app.yaml), and apps can declare BigQuery `datasets` with per-dataset `access`, but not buckets yet; only agents get one (storage_bucket in agent_core). The variable is one line under environments.dev.env, no problem there. For the bucket I'd rather not add roles/storage.objectViewer to runtime_roles, since that reads every bucket in the project, the eval data included.
+> Thanks Sainitheesh, clear, I'll follow all eight points and the order. On the files: six small files that extract() reads at startup, none with customer notes:
+> - campaigns/v1/campaign_topics.csv (the Campaign Topics export: titles, descriptions, industry)
+> - catalog/v1/universal_fields.csv and vertical_fields.csv (the must-capture field definitions)
+> - event_types/v1/event_types.yaml (Meeting / On-site visit / Phone Call, and the rule for choosing one)
+> - dispositions/v1/dispositions.yaml (the outcome codes)
+> - manifest.json (which version of each the app uses)
 >
-> What I'd need is a `buckets` block in app.yaml that works like `datasets`: Terraform creates the bucket (us-central1, versioning on, uniform access) and grants `service` roles/storage.objectViewer on that bucket only, plus a way to give whoever uploads the files object create on it (the np ML admins group, if that fits).
->
-> Is that something your team would add, or should I add it to app_manifest / app_workload / the schema and tests under your review? Either works for me; I just don't want to change the platform modules without you agreeing to the shape.
+> They aren't copied by hand: a command in the sell-n-tell repo checks each file and uploads it as a new numbered version, never overwriting an old one, so a new quarter's campaign list is just the next version.
 
-Send: their reply.
+Send: their reply, if any.
 
-Step 4 (reply to Sainitheesh) is sent; waiting on his answer.
+## Step 9 -- dev: the rest of what the platform change touches
+
+Same PowerShell window as before (it only reads):
+
+    cd C:\Developer\hds-agent-infra
+    git pull
+    $f = @(git ls-files terraform/modules/app_workload docs/runbooks Makefile scripts/ci .checkov.yaml .checkov.baseline .tflint.hcl apps/sell-n-tell)
+    $f += @(git grep -l -i "datasets" -- docs terraform/modules tests scripts)
+    $f = $f | Sort-Object -Unique | Where-Object { $_ -notmatch '\.(png|jpg|lock)$' }
+    $f.Count
+    & C:\tmp\export-files-md.ps1 -Files $f -Out \\tsclient\C\tmp\infra\files3.md
+    Get-Command terraform, tflint, checkov -ErrorAction SilentlyContinue | Select-Object Name, Version
+
+Send: the count, the last command's output (which tools dev has), and say
+when it's done.
