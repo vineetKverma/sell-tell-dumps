@@ -3,21 +3,8 @@
 Branch on dev: `feature/AIML-3195-reference-data`, from the latest
 development. Do the steps in order; each ends with what to send back.
 
-AIML-3338 is parked on its own branch until Jeremy replies; its steps come
-back then.
-
-## Step 1 -- Park AIML-3338 (commit on its branch, no push)
-
-```powershell
-cd C:\Developer\sellNtell\sell-n-tell
-git switch feature/AIML-3338-answers-key-v17
-git add app/extraction/extract.py evals/README.md tests/test_extraction.py
-git commit -m "extract() prompt: the business's answers 3, 7 and 8"
-git status -sb
-```
-
-Expect: the commit, then only `??` lines (evals/dataset/ and the
-test_dataset_fix_* files stay untracked, as always).
+AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
+replies; its steps come back then.
 
 ## Step 2 -- New branch from the latest development
 
