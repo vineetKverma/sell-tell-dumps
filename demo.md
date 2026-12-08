@@ -6,25 +6,22 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 4a -- Look up the dev service yourself (read-only)
+## Step 4a -- The three SellNTell services (read-only, names only)
 
-Console: Cloud Run (project prj-hds-np-data) -> the SellNTell service ->
-- Revisions -> the serving revision -> "Deployed by", the image, and
-  "Variables & secrets" (variable names only);
-- Security -> the service account.
-
-Or on dev, PowerShell (changes nothing; names only, no values):
+The list shows three: `sellntell-dev` and `sellntell-private-dev`
+(us-central1, both run as sa-sellntell-dev-run) and `sell-n-tell`
+(us-east4, the default compute account). For each: the image, when it last
+changed, its ingress, and its variable names (never values).
 
 ```powershell
-gcloud run services list --project prj-hds-np-data --format="table(metadata.name,region,spec.template.spec.serviceAccountName,metadata.annotations.'serving.knative.dev/lastModifier')"
-$svc = "<the SellNTell service name from the list>"
-gcloud run services describe $svc --project prj-hds-np-data --region us-central1 --format="value(spec.template.spec.containers[0].image)"
-gcloud run services describe $svc --project prj-hds-np-data --region us-central1 --format="value(spec.template.spec.containers[0].env[].name)"
+foreach ($s in @(@("sellntell-dev","us-central1"), @("sellntell-private-dev","us-central1"), @("sell-n-tell","us-east4"))) {
+  "=== $($s[0])"
+  gcloud run services describe $s[0] --project prj-hds-np-data --region $s[1] --format="value(spec.template.spec.containers[0].image,metadata.annotations.'run.googleapis.com/ingress',status.conditions[0].lastTransitionTime)"
+  gcloud run services describe $s[0] --project prj-hds-np-data --region $s[1] --format="value(spec.template.spec.containers[0].env[].name)"
+}
 ```
 
-Send: service name, region, service account, who deployed the serving
-revision (a person or a Cloud Build account), the image path, and the
-variable names. Never the values (some can be secrets).
+Send: the screenshot.
 
 ## Step 4b -- Teams: how dev is deployed (group with Dharun and Sainitheesh)
 
