@@ -8,7 +8,7 @@ replies; its steps come back then.
 
 ## Step 4 -- Teams: reply to Sainitheesh (same group)
 
-> Sounds good, Sainitheesh. I'll raise a PR in hds-agent-infra (feature branch to master) for np: the new bucket, read access on it for sa-sellntell-dev-run, and the new variable on the service, and keep the app work in sellNtell. I'll tag you both on it.
+> Agreed, thanks Sainitheesh, and thanks for the load balancer FYI. So the order is: (1) my hds-agent-infra PR for np with the bucket and read access for sa-sellntell-dev-run, (2) the sellNtell PR, (3) you add the new image digest to the sellntell module. Two things I'd like to put in the first PR too: the new variable on sellntell-dev (the current image just ignores it, so the image bump needs nothing more), and upload access on the bucket for whoever loads the reference files, since the files must be in the bucket before the new image starts. Does that work?
 
 Send: their reply.
 
