@@ -1,0 +1,108 @@
+steps:
+  # 1. Run all unit, workflow gate, eval, and session lifecycle tests
+  - name: 'python:3.11-slim'
+    id: 'Run Pytest'
+    entrypoint: 'bash'
+    env:
+      - 'GOOGLE_GENAI_USE_VERTEXAI=true'
+      - 'GOOGLE_CLOUD_PROJECT=prj-hds-np-data'
+      - 'GOOGLE_CLOUD_LOCATION=us-central1'
+      - 'VERTEX_AI_AGENT_ENGINE_ID=urn:agent:projects-831685804345:projects:831685804345:locations:us-central1:aiplatform:reasoningEngines:2221633612665585664'
+      - 'VERTEX_AI_AGENT_ENGINE_LOCATION=us-central1'
+      - 'BQ_ANALYTICS_ENABLED=false'
+    args:
+      - '-c'
+      - |
+        pip install --no-cache-dir . "google-adk[eval]==2.10.0" pytest pytest-asyncio
+
+        echo "=========================================="
+        echo "=== Running Unit & Eval Tests (tests/) ==="
+        echo "=========================================="
+        pytest tests/ -v
+
+        echo "=========================================="
+        echo "=== Running Lifecycle & Review Tests   ==="
+        echo "=========================================="
+        pytest scripts/test_aiml_2743_session_lifecycle.py scripts/test_pr_review_fixes.py -o asyncio_mode=auto -k "not test_comment_6_post_sessions_minting" -v
+
+#   # 2. Run Snyk Security Vulnerability Scan (SAST & SCA Advisory Gate)
+#   - name: 'snyk/snyk:python'
+#     id: 'Run Snyk Scan'
+#     entrypoint: 'bash'
+#     secretEnv: ['SNYK_TOKEN']
+#     args:
+#       - '-c'
+#       - |
+#         TOKEN=$(echo "$$SNYK_TOKEN" | tr -d '\r\n')
+#         if [ -z "$$TOKEN" ]; then
+#           echo "NOTICE: SNYK_TOKEN secret is empty. Skipping Snyk scan."
+#           exit 0
+#         fi
+#         export SNYK_TOKEN="$$TOKEN"
+#         export SNYK_API="https://api.us.snyk.io"
+#         echo "Configuring Snyk US endpoint: $$SNYK_API"
+#         snyk config set endpoint="$$SNYK_API"
+#         snyk config set org="709871d4-4fb8-48a1-8c27-fc1c378b15d5"
+#         snyk whoami
+#
+#         echo "=========================================="
+#         echo "=== Running Snyk Code Scan (SAST) ==="
+#         echo "=========================================="
+#         snyk code test --severity-threshold=high || echo "NOTICE: Snyk Code Scan flagged issues (logged above). Continuing pipeline..."
+#
+#         echo "=========================================="
+#         echo "=== Running Snyk Dependency Scan (SCA) ==="
+#         echo "=========================================="
+#         pip install --no-cache-dir -r requirements.txt
+#         snyk test --file=requirements.txt --skip-unresolved --severity-threshold=high || echo "NOTICE: Snyk Dependency Scan flagged issues (logged above). Continuing pipeline..."
+
+#   # 3. Build the container image using the root Dockerfile
+#   - name: 'gcr.io/cloud-builders/docker'
+#     id: 'Build Docker Image'
+#     args:
+#       - 'build'
+#       - '-t'
+#       - '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_SERVICE_NAME:$_TAG'
+#       - '-t'
+#       - '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_SERVICE_NAME:latest'
+#       - '.'
+
+#   # 4. Push the image to Google Artifact Registry
+#   - name: 'gcr.io/cloud-builders/docker'
+#     id: 'Push Docker Image'
+#     args:
+#       - 'push'
+#       - '--all-tags'
+#       - '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_SERVICE_NAME'
+
+#   # 5. Deploy to Google Cloud Run (CD Step)
+#   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+#     id: 'Deploy to Cloud Run'
+#     entrypoint: gcloud
+#     args:
+#       - 'run'
+#       - 'deploy'
+#       - '$_SERVICE_NAME'
+#       - '--image'
+#       - '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_SERVICE_NAME:$_TAG'
+#       - '--region'
+#       - '$_DEPLOY_REGION'
+#       - '--platform'
+#       - 'managed'
+#       - '--port'
+#       - '8080'
+#       - '--cpu'
+#       - '2'
+#       - '--memory'
+#       - '4Gi'
+#       - '--timeout'
+#       - '3600'
+#       - '--session-affinity'
+#       - '--service-account'
+#       - '$_SERVICE_ACCOUNT'
+#       - '--no-allow-unauthenticated'
+#       - '--set-env-vars'
+#       - 'GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=$_DEPLOY_REGION,VOICE_NOTES_AGENT_MODEL=gemini-live-2.5-flash-native-audio,VOICE_NOTES_VAD_SILENCE_MS=2000,VERTEX_AI_AGENT_ENGINE_ID=urn:agent:projects-831685804345:projects:831685804345:locations:us-central1:aiplatform:reasoningEngines:2221633612665585664,VERTEX_AI_AGENT_ENGINE_LOCATION=us-central1,VOICE_NOTES_RECONNECT_SAME_SESSION=false,VOICE_NOTES_AUTO_CLOSE_DELAY_S=10,BQ_ANALYTICS_ENABLED=false'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

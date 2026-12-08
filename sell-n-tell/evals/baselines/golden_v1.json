@@ -1,0 +1,163 @@
+{
+ "evalset": "golden_v1.evalset.json",
+ "source_run": "full-20261119-234138/rescore-full, full-20261120-113919/rescore-full, full-20261120-141514/rescore-full, full-20261122-211005/rescore-full, full-20261122-233919/rescore-full",
+ "repeats": 5,
+ "judge": "gemini-3.8-flash",
+ "exported_at": "2026-11-26T12:26:39+00:00",
+ "dataset_sha256": "1e05cca8019bf18c096d8c1f2edbfad308d8507de62ddc8cf94a8e659b72f441",
+ "min_threshold_points": 5.0,
+ "noise_multiplier": 3.0,
+ "full": {
+  "event_type": {
+   "mean": 85.12,
+   "min": 82.56,
+   "max": 87.21,
+   "stdev": 1.91,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 86
+  },
+  "topic_status": {
+   "mean": 92.0,
+   "min": 90.77,
+   "max": 93.08,
+   "stdev": 0.88,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 130
+  },
+  "over_claimed": {
+   "mean": 7.84,
+   "min": 6.86,
+   "max": 8.82,
+   "stdev": 0.98,
+   "runs": 5,
+   "higher_is_better": false,
+   "items": 102
+  },
+  "disposition": {
+   "mean": 83.57,
+   "min": 75.0,
+   "max": 85.71,
+   "stdev": 4.79,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 28
+  },
+  "faithfulness": {
+   "mean": 77.3,
+   "min": 71.91,
+   "max": 79.78,
+   "stdev": 3.22,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 89
+  },
+  "field_recall_P1": {
+   "mean": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "stdev": 0.0,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 210
+  },
+  "field_recall_all": {
+   "mean": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "stdev": 0.0,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 232
+  },
+  "field_invented_rate": {
+   "mean": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "stdev": 0.0,
+   "runs": 5,
+   "higher_is_better": false,
+   "items": 1414
+  }
+ },
+ "quick": {
+  "event_type": {
+   "mean": 89.41,
+   "min": 88.24,
+   "max": 94.12,
+   "stdev": 2.63,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 17
+  },
+  "topic_status": {
+   "mean": 89.63,
+   "min": 81.48,
+   "max": 92.59,
+   "stdev": 4.83,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 27
+  },
+  "over_claimed": {
+   "mean": 7.78,
+   "min": 5.56,
+   "max": 11.11,
+   "stdev": 3.04,
+   "runs": 5,
+   "higher_is_better": false,
+   "items": 18
+  },
+  "disposition": {
+   "mean": 71.11,
+   "min": 44.44,
+   "max": 77.78,
+   "stdev": 14.91,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 9
+  },
+  "faithfulness": {
+   "mean": 91.11,
+   "min": 83.33,
+   "max": 94.44,
+   "stdev": 4.97,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 18
+  },
+  "field_recall_P1": {
+   "mean": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "stdev": 0.0,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 50
+  },
+  "field_recall_all": {
+   "mean": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "stdev": 0.0,
+   "runs": 5,
+   "higher_is_better": true,
+   "items": 59
+  },
+  "field_invented_rate": {
+   "mean": 0.0,
+   "min": 0.0,
+   "max": 0.0,
+   "stdev": 0.0,
+   "runs": 5,
+   "higher_is_better": false,
+   "items": 264
+  }
+ },
+ "not_gated": {
+  "quick": [
+   "disposition"
+  ]
+ }
+}

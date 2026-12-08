@@ -386,7 +386,7 @@ class TestCommitVisitNotesIntentGate:
         monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
         monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
 
-        async def _mock_interpret_async(text, client=None):
+        async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(
                 intent="correction", correction_detail="change date to tomorrow"
             )
@@ -416,7 +416,7 @@ class TestCommitVisitNotesIntentGate:
         monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
         monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
 
-        async def _mock_interpret_async(text, client=None):
+        async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(intent="skip")
 
         monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)
@@ -445,7 +445,7 @@ class TestCommitVisitNotesIntentGate:
         monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
         monkeypatch.setattr(tools, "CONFIRMATION_TIMEOUT_S", 0.05)
 
-        async def _slow_interpret_async(text, client=None):
+        async def _slow_interpret_async(text, client=None, **kwargs):
             await asyncio.sleep(1.0)
             return confirmation.ConfirmationResult(intent="confirm")
 
@@ -453,7 +453,9 @@ class TestCommitVisitNotesIntentGate:
 
         res = _run_tool_coro(tools.commit_visit_notes(mock_context))
         assert res["status"] == "error"
-        assert res["error"] == "unclear_confirmation"
+        # AIML-3013: Timeout across retries emits typed error save_failed and spoken fallback
+        assert res["error"] == "save_failed"
+        assert res["spoken_fallback"] == "I couldn't save that, your notes are kept."
 
     def test_commit_visit_notes_retries_once_on_timeout_and_succeeds(self, monkeypatch):
         from unittest.mock import MagicMock
@@ -481,7 +483,7 @@ class TestCommitVisitNotesIntentGate:
 
         call_count = 0
 
-        async def _mock_interpret_async(text, client=None):
+        async def _mock_interpret_async(text, client=None, **kwargs):
             nonlocal call_count
             call_count += 1
             if call_count == 1:
@@ -507,7 +509,7 @@ class TestCommitVisitNotesIntentGate:
         assert res["session_id"] == session_id
         assert call_count == 2
 
-    def test_commit_visit_notes_fatal_exception_does_not_retry(self, monkeypatch):
+    def test_commit_visit_notes_exception_retries_and_fails_safe(self, monkeypatch):
         from unittest.mock import MagicMock
 
         from app.voice_notes_agent import confirmation, tools, turn_guard
@@ -527,17 +529,19 @@ class TestCommitVisitNotesIntentGate:
 
         call_count = 0
 
-        async def _failing_interpret_async(text, client=None):
+        async def _failing_interpret_async(text, client=None, **kwargs):
             nonlocal call_count
             call_count += 1
-            raise RuntimeError("Fatal client crash")
+            raise ConnectionError("Transient network failure")
 
         monkeypatch.setattr(confirmation, "interpret_async", _failing_interpret_async)
 
         res = _run_tool_coro(tools.commit_visit_notes(mock_context))
         assert res["status"] == "error"
-        assert res["error"] == "unclear_confirmation"
-        assert call_count == 1
+        # AIML-3013: Retries once on failure, then emits typed error save_failed
+        assert res["error"] == "save_failed"
+        assert res["spoken_fallback"] == "I couldn't save that, your notes are kept."
+        assert call_count == 2
 
     def test_happy_path_confirmation_proceeds_to_commit(self, monkeypatch):
         from unittest.mock import MagicMock
@@ -562,7 +566,7 @@ class TestCommitVisitNotesIntentGate:
         monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
         monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
 
-        async def _confirm_interpret_async(text, client=None):
+        async def _confirm_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(intent="confirm")
 
         monkeypatch.setattr(confirmation, "interpret_async", _confirm_interpret_async)
@@ -600,7 +604,7 @@ class TestCommitVisitNotesIntentGate:
 
         monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
 
-        async def _mock_interpret_async(text, client=None):
+        async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(
                 intent="correction", correction_detail="change contact to Jane"
             )
@@ -646,7 +650,7 @@ class TestCommitVisitNotesIntentGate:
         monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
         monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
 
-        async def _confirm_interpret_async(text, client=None):
+        async def _confirm_interpret_async(text, client=None, **kwargs):
             assert text == "yes, go ahead and save it"
             return confirmation.ConfirmationResult(intent="confirm")
 
@@ -691,7 +695,7 @@ class TestCommitVisitNotesIntentGate:
         monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
         monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
 
-        async def _mock_interpret_async(text, client=None):
+        async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(intent=expected_intent)
 
         monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)

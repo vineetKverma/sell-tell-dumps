@@ -7,10 +7,6 @@ requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 
 dependencies = [
-    # Pinned exactly: uv.lock, the Docker image and every branch run this one
-    # version. [gcp] brings google-cloud-aiplatform, which the Agent Engine
-    # session service needs at startup.
-    "google-adk[gcp]==2.10.0",
     "fastapi>=0.115.0",
     "python-dotenv>=1.0.0",
     "uvicorn[standard]>=0.32.0",
@@ -19,6 +15,8 @@ dependencies = [
     "google-cloud-storage>=3.13.1",
     "google-cloud-bigquery-storage>=2.41.0",
     "pyarrow>=25.0.1",
+    "google-adk==2.10.0",
+    "google-cloud-aiplatform[agent-engines]>=1.148.1,<2",
 ]
 
 # A dependency group rather than an optional-dependencies extra: `uv run` and
@@ -27,23 +25,10 @@ dependencies = [
 # failed with "program not found".
 [dependency-groups]
 dev = [
+    "google-adk[eval]==2.10.0",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
-    # ADK's evaluation service (evals/adk_eval), same version as the app.
-    "google-adk[eval]==2.10.0",
 ]
-# Golden dataset curation (AIML-2898) only -- reading the .xlsb source export.
-# Opt-in: `uv run --group dataset ...`. Kept out of `dev` so the unit tests
-# don't pull in pandas.
-dataset = [
-    "pandas>=2.2.0",
-    "pyxlsb>=1.0.10",
-    "openpyxl>=3.1.0",
-]
-
-[tool.pytest.ini_options]
-# Lets tests import the `evals` package from the repo root.
-pythonpath = ["."]
 
 [build-system]
 requires = ["hatchling"]
@@ -80,3 +65,7 @@ indent-style = "space"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+

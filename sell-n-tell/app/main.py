@@ -33,7 +33,7 @@ from typing import Any
 
 import pydantic
 from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from google.adk.agents.live_request_queue import LiveRequestQueue
@@ -656,12 +656,9 @@ async def create_session_endpoint(
             "session_id": session.id,
             "user_id": session.user_id,
         }
-    except Exception as exc:
-        logger.exception("Failed to create session in session_service: %s", exc)
-        return {
-            "status": "error",
-            "error": str(exc),
-        }
+    except Exception:
+        logger.exception("Failed to create session in session_service")
+        raise HTTPException(status_code=503, detail="Failed to create session")
 
 
 # ============================================================================

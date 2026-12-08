@@ -29,7 +29,6 @@ logger = logging.getLogger(__name__)
 DEFAULT_INTERPRET_MODEL = os.getenv("CONFIRMATION_INTENT_MODEL", "gemini-3.8-flash")
 CONFIRMATION_LOCATION = os.getenv("CONFIRMATION_LOCATION", "global")
 CONFIRMATION_TIMEOUT_S = float(os.getenv("CONFIRMATION_TIMEOUT_S", "4.0"))
-CONFIRMATION_MAX_ATTEMPTS = int(os.getenv("CONFIRMATION_MAX_ATTEMPTS", "2"))
 
 # Known transcriber noise and acoustic tags that represent non-speech or background sound
 _NOISE_TOKENS = frozenset(
@@ -153,6 +152,15 @@ def prewarm_confirmation_client(client=None):
     """
     if client is not None:
         _CLIENT_CACHE["client"] = client
+        try:
+            from .live_credentials import GoogleCredentialsManager
+
+            GoogleCredentialsManager.register_client(client)
+        except Exception as exc:
+            logger.warning(
+                "Could not register confirmation client with GoogleCredentialsManager: %s",
+                type(exc).__name__,
+            )
         return _CLIENT_CACHE["client"]
 
     if _CLIENT_CACHE["client"] is not None:
@@ -167,21 +175,35 @@ def prewarm_confirmation_client(client=None):
 
     creds = None
     try:
-        from .agent import live_client
+        import sys
 
-        if live_client is not None:
-            creds = getattr(
-                getattr(live_client, "_api_client", None), "_credentials", None
-            )
-            if project is None:
-                project = getattr(
-                    getattr(live_client, "_api_client", None), "project", None
+        pkg_prefix = __name__.rsplit(".", 1)[0]
+        agent_mod = sys.modules.get(f"{pkg_prefix}.agent")
+        if agent_mod is not None:
+            live_c = getattr(agent_mod, "live_client", None)
+            if live_c is not None:
+                creds = getattr(
+                    getattr(live_c, "_api_client", None), "_credentials", None
                 )
-    except Exception as exc:
-        logger.warning(
-            "Could not extract pre-warmed credentials from live_client (%s); attempting credential resolution",
-            type(exc).__name__,
-        )
+                if project is None:
+                    project = getattr(
+                        getattr(live_c, "_api_client", None), "project", None
+                    )
+    except Exception:
+        pass
+
+    if creds is None:
+        try:
+            from .live_credentials import GoogleCredentialsManager
+
+            creds = GoogleCredentialsManager.get_credentials()
+            if project is None:
+                project = GoogleCredentialsManager.get_project()
+        except Exception as exc:
+            logger.warning(
+                "Could not get credentials from GoogleCredentialsManager: %s",
+                type(exc).__name__,
+            )
 
     if creds is None and use_vertex:
         try:
@@ -225,6 +247,16 @@ def prewarm_confirmation_client(client=None):
             type(exc).__name__,
         )
         _CLIENT_CACHE["client"] = Client(location=location)
+
+    try:
+        from .live_credentials import GoogleCredentialsManager
+
+        GoogleCredentialsManager.register_client(_CLIENT_CACHE["client"])
+    except Exception as exc:
+        logger.warning(
+            "Could not register confirmation client with GoogleCredentialsManager: %s",
+            type(exc).__name__,
+        )
 
     return _CLIENT_CACHE["client"]
 
@@ -327,6 +359,7 @@ def interpret(
     *,
     client=None,
     model: str = DEFAULT_INTERPRET_MODEL,
+    raise_on_error: bool = False,
 ) -> ConfirmationResult:
     """Classify the rep's confirmation reply.
 
@@ -334,6 +367,7 @@ def interpret(
         transcript: Spoken text transcript from the user.
         client: Optional google.genai.Client instance. If None, cached singleton is used.
         model: Gemini model to use for classification (default: gemini-3.8-flash).
+        raise_on_error: If True, re-raise underlying exceptions instead of returning unclear.
 
     Returns:
         ConfirmationResult with intent ('confirm', 'correction', 'skip', 'unclear').
@@ -377,6 +411,8 @@ def interpret(
             len(transcript),
             type(exc).__name__,
         )
+        if raise_on_error:
+            raise
         # Fail safe: when classification fails or raises, default to 'unclear' so the
         # agent re-prompts the user instead of committing prematurely.
         return ConfirmationResult(
@@ -390,6 +426,7 @@ async def interpret_async(
     *,
     client=None,
     model: str = DEFAULT_INTERPRET_MODEL,
+    raise_on_error: bool = False,
 ) -> ConfirmationResult:
     """Async variant of interpret()."""
     # 1. 0ms Fast Path Filter
@@ -431,6 +468,8 @@ async def interpret_async(
             len(transcript),
             type(exc).__name__,
         )
+        if raise_on_error:
+            raise
         return ConfirmationResult(
             intent="unclear",
             reasoning=f"Classification failed with exception: {type(exc).__name__}",

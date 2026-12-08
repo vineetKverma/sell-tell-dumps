@@ -165,6 +165,7 @@ junit*.xml
 *.webm
 *.mp3
 *.wav
+!scripts/audio_cache/*.wav
 
 .agents/
 .adk/

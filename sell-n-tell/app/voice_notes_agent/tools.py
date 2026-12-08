@@ -23,7 +23,6 @@ Two tools cover the whole flow:
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -31,6 +30,12 @@ import os
 from google.adk.tools import ToolContext
 
 from . import notes_workflow, turn_guard
+from .confirmation import ConfirmationResult
+from .resilience import (
+    DependencyFailureError,
+    format_save_failure_response,
+    resilient_interpret,
+)
 from .schemas import DiscussionTopic
 
 logger = logging.getLogger(__name__)
@@ -45,9 +50,8 @@ _STAGED_SESSION_KEY = "crm_staged_session_id"
 _LAST_CONFIRMATION_KEY = "crm_last_confirmation_text"
 _CLOSING_STATEMENT = notes_workflow._CLOSING_STATEMENT
 
-# AIML-3012: Per-attempt timeout budget and retry attempts for confirmation intent classification
+# AIML-3012: Per-attempt timeout budget for confirmation intent classification
 CONFIRMATION_TIMEOUT_S = float(os.getenv("CONFIRMATION_TIMEOUT_S", "4.0"))
-CONFIRMATION_MAX_ATTEMPTS = int(os.getenv("CONFIRMATION_MAX_ATTEMPTS", "2"))
 
 # The disposition registry is universal now (no campaign_type, no per-session
 # fetch) -- codes legal for a topic are just every code notes_workflow knows
@@ -307,6 +311,8 @@ async def stage_visit_notes(
     raw_staged = notes_workflow.get_staged(data["session_id"])
     if raw_staged:
         tool_context.state["staged_record"] = dict(raw_staged)
+    if raw_transcript_backup:
+        tool_context.state["transcript"] = raw_transcript_backup
 
     # Clear prior commit tracking so a newly staged note in the same session
     # is never blocked by or replays an earlier visit's commit result:
@@ -365,6 +371,27 @@ async def commit_visit_notes(tool_context: ToolContext) -> dict:
     """
     session_id = tool_context.state.get(_STAGED_SESSION_KEY)
     staged_record = tool_context.state.get("staged_record")
+
+    # Idempotent replay: if the current staged note was already committed (e.g. model
+    # re-invokes commit_visit_notes without fresh staging), replay the stored result
+    # immediately without re-checking turn guards or re-executing commit logic.
+    if (
+        tool_context.state.get("committed")
+        and tool_context.state.get("commit_result")
+        and not session_id
+    ):
+        logger.info("commit_visit_notes: replaying stored commit_result idempotently")
+        stored_payload = tool_context.state["commit_result"]
+        closing = stored_payload.get("closing_statement", _CLOSING_STATEMENT)
+        return {
+            "status": "success",
+            **stored_payload,
+            "instruction_for_model": (
+                f"Say out loud to the user right now, verbatim: \"{closing}\". "
+                "Do not stay silent. You MUST speak this sentence aloud before ending."
+            ),
+        }
+
     if not session_id and not staged_record:
         logger.warning("commit_visit_notes called with no staged session")
         return {
@@ -387,7 +414,6 @@ async def commit_visit_notes(tool_context: ToolContext) -> dict:
             session_id,
         )
         notes_workflow.rehydrate_staged(session_id, staged_record)
-
 
     # Hard backstop: refuse to commit unless a genuine NEW rep utterance has
     # arrived since the confirmation question was staged/asked. This blocks
@@ -476,49 +502,28 @@ async def commit_visit_notes(tool_context: ToolContext) -> dict:
             ),
         }
 
-    from .confirmation import ConfirmationResult, interpret_async
-
-    intent_result = None
-    for attempt in range(1, CONFIRMATION_MAX_ATTEMPTS + 1):
-        try:
-            intent_result = await asyncio.wait_for(
-                interpret_async(user_reply),
-                timeout=CONFIRMATION_TIMEOUT_S,
-            )
-            break
-        except asyncio.TimeoutError:
-            if attempt < CONFIRMATION_MAX_ATTEMPTS:
-                logger.info(
-                    "Confirmation classification timed out (attempt %d/%d); retrying...",
-                    attempt,
-                    CONFIRMATION_MAX_ATTEMPTS,
-                )
-                continue
-            logger.warning(
-                "Confirmation classification timed out after %d attempts: session_id=%s",
-                CONFIRMATION_MAX_ATTEMPTS,
-                session_id,
-            )
-            intent_result = ConfirmationResult(
-                intent="unclear",
-                reasoning=f"Async classification timed out after {CONFIRMATION_MAX_ATTEMPTS} attempts",
-            )
-        except Exception as exc:
-            logger.warning(
-                "Confirmation classification failed: session_id=%s, exc=%s",
-                session_id,
-                type(exc).__name__,
-            )
-            intent_result = ConfirmationResult(
-                intent="unclear",
-                reasoning=f"Async classification failed: {type(exc).__name__}",
-            )
-            break
-
-    if intent_result is None:
+    try:
+        intent_result = await resilient_interpret(
+            user_reply,
+            timeout_s=CONFIRMATION_TIMEOUT_S,
+        )
+    except DependencyFailureError as exc:
+        logger.warning(
+            "commit_visit_notes: resilient_interpret failed after retry: session_id=%s, exc=%s",
+            session_id,
+            type(exc).__name__,
+        )
+        turn_guard.snapshot(tool_context)
+        return format_save_failure_response("interpret", exc)
+    except Exception as exc:
+        logger.warning(
+            "Confirmation classification failed: session_id=%s, exc=%s",
+            session_id,
+            type(exc).__name__,
+        )
         intent_result = ConfirmationResult(
             intent="unclear",
-            reasoning="Async classification failed: no attempts executed",
+            reasoning=f"Async classification failed: {type(exc).__name__}",
         )
 
     if intent_result.intent != "confirm":
@@ -651,6 +656,7 @@ async def commit_visit_notes(tool_context: ToolContext) -> dict:
     commit_payload = (
         result.model_dump() if hasattr(result, "model_dump") else dict(result)
     )
+
     # Persist commit result to tool_context.state so restarts and reconnects survive
     tool_context.state["commit_result"] = commit_payload
     tool_context.state["committed"] = True
@@ -663,6 +669,9 @@ async def commit_visit_notes(tool_context: ToolContext) -> dict:
 
     # Clear staged session so a fresh dictation starts clean.
     tool_context.state[_STAGED_SESSION_KEY] = None
+
+    # Snapshot turn guard on successful commit
+    turn_guard.snapshot(tool_context)
 
     # Output2: the commit tool's own, authoritative response -- the UI
     # renders from this directly instead of reconstructing it from earlier
