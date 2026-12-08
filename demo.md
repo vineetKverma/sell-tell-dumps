@@ -6,32 +6,14 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 4a -- The three SellNTell services (read-only, names only)
+## Step 4 -- Teams: the dev Terraform (group with Dharun and Sainitheesh)
 
-The list shows three: `sellntell-dev` and `sellntell-private-dev`
-(us-central1, both run as sa-sellntell-dev-run) and `sell-n-tell`
-(us-east4, the default compute account). For each: the image, when it last
-changed, its ingress, and its variable names (never values).
-
-```powershell
-foreach ($s in @(@("sellntell-dev","us-central1"), @("sellntell-private-dev","us-central1"), @("sell-n-tell","us-east4"))) {
-  "=== $($s[0])"
-  gcloud run services describe $s[0] --project prj-hds-np-data --region $s[1] --format="value(spec.template.spec.containers[0].image,metadata.annotations.'run.googleapis.com/ingress',status.conditions[0].lastTransitionTime)"
-  gcloud run services describe $s[0] --project prj-hds-np-data --region $s[1] --format="value(spec.template.spec.containers[0].env[].name)"
-}
-```
-
-Send: the screenshot.
-
-## Step 4b -- Teams: how dev is deployed (group with Dharun and Sainitheesh)
-
-> Hi Dharun, Sainitheesh, a quick question on the dev SellNTell service. I'm on AIML-3195, which moves extract()'s reference data (campaign list, field catalog, event types and disposition codes) into a Cloud Storage bucket the app reads at startup.
+> Hi Dharun, Sainitheesh, I'm on AIML-3195, which moves extract()'s reference data (campaign list, field catalog, event types and disposition codes) into a Cloud Storage bucket the app reads at startup.
 >
-> Why I'm asking: once it lands, the app needs one new environment variable (the bucket name), and the service account it runs as needs read access to that bucket. Without them the app stops at startup, on purpose, so I want to set both up with you before it merges and not break dev.
+> Why I'm asking: from what I can see, sellntell-dev is deployed by Terraform (image pinned by digest, variables set there) and runs as sa-sellntell-dev-run. When the next image with this change goes out, the service needs one new variable (the bucket name) and that account needs read access to the bucket, or the app stops at startup, on purpose. I'd like that change to go in with the image bump, not after.
 >
-> 1. How is the dev service deployed today: a gcloud run deploy command, a script or a pipeline? (cloudbuild.yaml in the repo only runs the tests.) Who usually runs it?
-> 2. Which Cloud Run service and region is it, and which service account does it run as?
-> 3. Where are its environment variables set, so the new one can go there too?
+> 1. Which repo holds the sellntell-dev Terraform, and who applies it? Can I raise the change there, or should I hand it to you?
+> 2. Is sellntell-private-dev (the hand-deployed one) something I should update too, or is it a personal test service?
 >
 > Thanks!
 
