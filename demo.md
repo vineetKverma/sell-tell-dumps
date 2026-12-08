@@ -14,6 +14,10 @@ replies; its steps come back then.
 
 > Loaders done: reference data is read from a versioned bucket at startup, with the version ids on every result. Blocked by AIML-3446 (the bucket in hds-agent-infra, PR in review); next, once it merges: upload v1 of the files and raise the sell-n-tell PR.
 
+## Step 12c -- Jira: comment on AIML-3446
+
+> hds-agent-infra PR raised (two commits: buckets for apps, and sell-n-tell's reference bucket for dev); the plan build passes, CI fails only at checkov on bucket access logging. Next: fix it the way Sainitheesh picks, re-run the builds, then review and merge.
+
 ## Step 13 -- Jira: finish AIML-3446
 
 AIML-3446 is created. Two things left on it, if not done yet: link it
