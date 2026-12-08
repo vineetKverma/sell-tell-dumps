@@ -1,0 +1,4 @@
+dev: us-east4-docker.pkg.dev/prj/repo/demo@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+jobs:
+  sync:
+    qa: us-central1-docker.pkg.dev/prj/repo/sync@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef

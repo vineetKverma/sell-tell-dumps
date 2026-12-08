@@ -1,0 +1,33 @@
+version: v1
+id: demo
+repo: demo-app
+owners: [someone@hdsupply.com]
+service:
+  port: 8080
+  cpu: "1"
+  memory: 512Mi
+  timeout_seconds: 300
+  runtime_roles: [roles/logging.logWriter]
+auth: {mode: none}
+exposure: {type: external, allowed_paths: [/healthz, /api/*]}
+tiers:
+  np: {certificate: demo-cert, security_policy: demo-policy}
+jobs:
+  sync:
+    cpu: "1"
+    memory: 1Gi
+    task_timeout_seconds: 3600
+    service_account: sa-demo-sync-run
+buckets:
+  ref:
+    access:
+      - {principal: service, role: roles/storage.objectViewer}
+      - {principal: "job:sync", role: roles/storage.objectUser}
+      - {principal: build, role: roles/storage.objectViewer}
+environments:
+  dev: {hostname: dev-demo.example.com, stage: live}
+  qa:
+    stage: none
+    jobs:
+      sync: {stage: live}
+  prod: {hostname: demo.example.com, stage: none}

@@ -1,0 +1,20 @@
+version: v1
+id: demo
+repo: demo-app
+owners: [someone@hdsupply.com]
+service:
+  port: 8080
+  cpu: "1"
+  memory: 512Mi
+  timeout_seconds: 300
+  runtime_roles: [roles/logging.logWriter]
+auth: {mode: none}
+exposure: {type: external, allowed_paths: [/healthz]}
+tiers:
+  np: {certificate: demo-cert, security_policy: demo-policy}
+buckets:
+  ref:
+    access:
+      - {principal: "job:nosuchjob", role: roles/storage.objectViewer}
+environments:
+  dev: {hostname: dev-demo.example.com, stage: live}

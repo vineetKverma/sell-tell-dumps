@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "App definition (apps/<app>/app.yaml)",
+  "description": "One Cloud Run app on the platform: service settings, exposure and environments. Environments map to projects: dev and qa run in prj-hds-np-data (tier np), stg and prod in prj-hds-prod-data (tier prod).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "repo", "owners", "service", "auth", "exposure", "tiers", "environments"],
+  "properties": {
+    "version": { "const": "v1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{2,15}$",
+      "description": "Short id used in resource names; 3-16 lowercase letters/digits so sa-<id>-stg-run fits the 30-character account limit."
+    },
+    "repo": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$" },
+    "owners": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9._%+-]+@hdsupply\\.com$" }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port", "cpu", "memory", "timeout_seconds", "runtime_roles"],
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "cpu": { "type": "string", "enum": ["1", "2", "4", "8"] },
+        "memory": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
+        "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "session_affinity": { "type": "boolean" },
+        "min_instances": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "max_instances": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "runtime_roles": { "$ref": "#/$defs/runtime_roles" },
+        "env": { "$ref": "#/$defs/env" },
+        "secrets": { "$ref": "#/$defs/secrets" },
+        "service_account": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+(@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com)?$",
+          "description": "Optional runtime service account name or email to use instead of creating sa-<id>-<env>-run."
+        },
+        "build_service_account": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+(@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com)?$",
+          "description": "Optional build service account name or email to use instead of creating sa-<id>-cb."
+        },
+        "create_service_accounts": {
+          "type": "boolean",
+          "description": "Whether to create build and runtime service accounts in identity root. Defaults to true, or false if service_account is specified."
+        },
+        "create_registry": {
+          "type": "boolean",
+          "description": "Whether to create Artifact Registry Docker repository in workload root. Defaults to true."
+        },
+        "ingress": { "$ref": "#/$defs/ingress" },
+        "vpc_access": { "$ref": "#/$defs/vpc_access" },
+        "cloud_sql_instances": { "$ref": "#/$defs/cloud_sql_instances" }
+      }
+    },
+    "jobs": {
+      "type": "object",
+      "description": "Cloud Run jobs of the app (batch work such as a metadata sync), optionally started by Cloud Scheduler. A job is independent of the service: an environment can run a job without a service, so the service's certificate, load balancer and Entra checks do not apply to it. Each job needs its own image digest under `jobs.<job>.<env>` in the tier's release file.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]{1,11}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cpu", "memory", "task_timeout_seconds", "runtime_roles"],
+        "properties": {
+          "cpu": { "type": "string", "enum": ["1", "2", "4", "8"] },
+          "memory": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
+          "task_timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+          "max_retries": { "type": "integer", "minimum": 0, "maximum": 10 },
+          "service_account": {
+            "type": "string",
+            "pattern": "^sa-[a-z0-9-]+-run(@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com)?$",
+            "description": "Runtime account of the job (one per job and project, shared by dev and qa). Defaults to sa-<app id>-<job>-run. The name must end in -run: the access stack only accepts runtime accounts named that way."
+          },
+          "create_service_account": {
+            "type": "boolean",
+            "description": "Whether the identity root creates the runtime account. Defaults to true; false when the account already exists."
+          },
+          "runtime_roles": { "$ref": "#/$defs/runtime_roles" },
+          "env": { "$ref": "#/$defs/env" },
+          "schedule": { "$ref": "#/$defs/schedule" }
+        }
+      }
+    },
+    "datasets": {
+      "type": "object",
+      "description": "BigQuery datasets of the app, in the project of each tier where the app has something live. Terraform creates each dataset (np: adopts an existing one by import) and grants the listed principals a role on that dataset only, never on the project. To give another account access later, add a line under `access`.",
+      "propertyNames": { "pattern": "^[A-Za-z0-9_]{1,1024}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["location"],
+        "properties": {
+          "location": { "type": "string", "pattern": "^[A-Za-z0-9-]+$", "description": "Dataset location, for example us-central1. It cannot be changed afterwards without recreating the dataset." },
+          "description": { "type": "string", "maxLength": 1024 },
+          "create": {
+            "type": "boolean",
+            "description": "Terraform owns the dataset (default true). false: it belongs to someone else and already exists; only the grants below are managed."
+          },
+          "access": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["principal", "role"],
+              "properties": {
+                "principal": {
+                  "type": "string",
+                  "pattern": "^(service|build|job:[a-z][a-z0-9]{1,11})$",
+                  "description": "service: the runtime accounts of the app's live services in this tier. build: the app's build account. job:<name>: the runtime account of that job."
+                },
+                "role": {
+                  "enum": ["roles/bigquery.dataViewer", "roles/bigquery.dataEditor"],
+                  "description": "Read, or read and write, on this dataset. Roles that can change the dataset's own access (dataOwner) are not offered."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "buckets": {
+      "type": "object",
+      "description": "Cloud Storage buckets of the app: one per environment where the app has something live, named hds-<app id>-<key>-<env>, in us-central1, with uniform access, public access prevention enforced and versioning on. Terraform creates each bucket and never deletes one that holds objects. The listed principals get a role on that bucket only, never on the project.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]{1,19}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["principal", "role"],
+              "properties": {
+                "principal": {
+                  "type": "string",
+                  "pattern": "^(service|build|job:[a-z][a-z0-9]{1,11})$",
+                  "description": "service: the runtime account of the app's service in that environment. build: the app's build account. job:<name>: the runtime account of that job."
+                },
+                "role": {
+                  "enum": ["roles/storage.objectViewer", "roles/storage.objectUser"],
+                  "description": "Read, or read and write, objects in this bucket. Roles that can change the bucket's own access (admin) are not offered."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "enum": ["none", "entra"],
+          "description": "none: the app checks no caller identity (allowed outside prod only). entra: the app validates Entra ID tokens."
+        }
+      }
+    },
+    "exposure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "allowed_paths"],
+      "properties": {
+        "type": {
+          "enum": ["external", "internal"],
+          "description": "external: global external ALB behind Cloudflare; internal: regional internal ALB (.net)."
+        },
+        "allowed_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^/[A-Za-z0-9._~/-]*(/\\*)?$" }
+        }
+      }
+    },
+    "tiers": {
+      "type": "object",
+      "propertyNames": { "enum": ["np", "prod"] },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "invokers": {
+            "type": "array",
+            "description": "IAM members that may call the Cloud Run services in this tier (they send a Google ID token). allUsers is not a member here: see environments.<env>.public_invoker.",
+            "items": { "type": "string", "pattern": "^(user|group|serviceAccount|domain):[^ ]+$" }
+          },
+          "certificate": { "type": "string", "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$" },
+          "security_policy": { "type": "string", "pattern": "^[a-z]([-a-z0-9]*[a-z0-9])?$" }
+        }
+      }
+    },
+    "environments": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "enum": ["dev", "qa", "stg", "prod"] },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stage"],
+        "properties": {
+          "hostname": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$" },
+          "public_invoker": { "type": "boolean", "description": "Let anyone call this environment's service without a Google token (allUsers). Needs a temporary Cloud Governance exception to the org policies while it is applied; default false." },
+          "stage": { "enum": ["none", "live"], "description": "none: nothing exists. live: service, runtime account and (with a hostname) load balancer routing." },
+          "service_account": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+(@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com)?$",
+            "description": "Optional environment-specific runtime service account name or email."
+          },
+          "build_service_account": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+(@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com)?$",
+            "description": "Optional environment-specific build service account name or email."
+          },
+          "create_service_accounts": {
+            "type": "boolean",
+            "description": "Whether to create build and runtime service accounts in identity root for this environment's app. Defaults to true, or false if service_account is specified."
+          },
+          "create_registry": {
+            "type": "boolean",
+            "description": "Whether to create Artifact Registry Docker repository in workload root. Defaults to true."
+          },
+          "service_name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{2,62}$",
+            "description": "Optional Cloud Run service name override. Defaults to <app_id>-<env>."
+          },
+          "ingress": { "$ref": "#/$defs/ingress" },
+          "vpc_access": { "$ref": "#/$defs/vpc_access" },
+          "cloud_sql_instances": { "$ref": "#/$defs/cloud_sql_instances" },
+          "env": { "$ref": "#/$defs/env" },
+          "secrets": { "$ref": "#/$defs/secrets" },
+          "jobs": {
+            "type": "object",
+            "description": "Per job of the top-level `jobs`: whether it exists in this environment and what differs from the job-wide settings.",
+            "propertyNames": { "pattern": "^[a-z][a-z0-9]{1,11}$" },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["stage"],
+              "properties": {
+                "stage": { "enum": ["none", "live"], "description": "none: nothing exists. live: the Cloud Run job, its schedule and grants exist (needs an image digest in the release file)." },
+                "job_name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{2,62}$",
+                  "description": "Optional Cloud Run job name. Defaults to <app id>-<job>-<env>."
+                },
+                "env": { "$ref": "#/$defs/env" },
+                "schedule": { "$ref": "#/$defs/schedule" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "runtime_roles": {
+      "type": "array",
+      "description": "Project roles of a runtime account. The same denylist as modules/app_identity and modules/iam_service_account; the roles must also be in grantable_project_roles (terraform/foundation).",
+      "items": {
+        "type": "string",
+        "pattern": "^roles/[A-Za-z0-9._]+$",
+        "not": {
+          "enum": [
+            "roles/owner", "roles/editor",
+            "roles/iam.serviceAccountUser", "roles/iam.serviceAccountTokenCreator",
+            "roles/iam.serviceAccountAdmin", "roles/iam.serviceAccountKeyAdmin",
+            "roles/iam.workloadIdentityUser", "roles/resourcemanager.projectIamAdmin",
+            "roles/iam.securityAdmin", "roles/secretmanager.admin",
+            "roles/secretmanager.secretAccessor"
+          ]
+        }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "When Cloud Scheduler starts a job. At job level cron is required once merged with the environment's values; an environment may override single fields.",
+      "properties": {
+        "cron": { "type": "string", "pattern": "^[^ ]+( [^ ]+){4}$", "description": "Unix cron, five fields." },
+        "time_zone": { "type": "string", "pattern": "^[A-Za-z]+(/[A-Za-z_+-]+)*$" },
+        "paused": { "type": "boolean", "description": "Create the schedule paused (it exists but does not fire)." },
+        "env": {
+          "allOf": [{ "$ref": "#/$defs/env" }],
+          "description": "Env values sent with every scheduled start, for example TRIGGERED_BY: scheduler. The schedule's account then holds roles/run.jobsExecutorWithOverrides on the job instead of roles/run.invoker."
+        }
+      }
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "secrets": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+(:[a-zA-Z0-9_.-]+)?$",
+        "description": "Secret Manager secret reference in the form <secret_id> or <secret_id>:<version>."
+      }
+    },
+    "ingress": {
+      "type": "string",
+      "enum": [
+        "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER",
+        "INGRESS_TRAFFIC_ALL",
+        "INGRESS_TRAFFIC_INTERNAL_AND_CLOUD_LOAD_BALANCING"
+      ],
+      "description": "Cloud Run ingress setting. Defaults to INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER."
+    },
+    "vpc_access": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Serverless VPC Access connector configuration. NP defaults to projects/prj-hds-np-vpcs/locations/us-central1/connectors/np-sva-us-central1-1.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "connector": {
+          "type": "string",
+          "pattern": "^projects/[a-z0-9-]+/locations/[a-z0-9-]+/connectors/[a-z0-9-]+$"
+        },
+        "egress": {
+          "type": "string",
+          "enum": ["PRIVATE_RANGES_ONLY", "ALL_TRAFFIC"]
+        }
+      }
+    },
+    "cloud_sql_instances": {
+      "type": "array",
+      "description": "Cloud SQL instance connection names (<project>:<region>:<instance>) mounted at /cloudsql.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+:[a-z0-9-]+:[a-z0-9-]+$"
+      }
+    }
+  }
+}
