@@ -6,6 +6,12 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
+## Step 12 -- Teams: Sainitheesh, the checkov failure on the infra PR
+
+> Hi Sainitheesh, the CI build on the infra PR fails at checkov on one finding: CKV_GCP_62 (bucket access logging) on the new app bucket. The agent buckets carry the same check in the baseline. You asked for no skips and no baseline edits, so how would you like it cleared? Options: (a) an inline `checkov:skip=CKV_GCP_62:<reason>` on the bucket resource, which .checkov.yaml allows; (b) access logging to an existing log bucket, if there is one I should use. I'd go with (a) unless you prefer (b).
+
+Send: his reply.
+
 ## Step 13 -- Jira: a ticket to track the hds-agent-infra PR
 
 Child of AIML-2904. Story points 2, assignee you, link "blocks" AIML-3195,
