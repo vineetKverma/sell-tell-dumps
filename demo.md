@@ -6,6 +6,14 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
+## Step 12 -- Teams: Bobby, add AIML-3446 to the sprint
+
+> Hi Bobby, could you add AIML-3446 to the current sprint? It's the hds-agent-infra change that creates the Cloud Storage bucket AIML-3195 needs; the PR is up and with Sainitheesh for review. Thanks!
+
+## Step 12b -- Jira: comment on AIML-3195
+
+> Loaders done: reference data is read from a versioned bucket at startup, with the version ids on every result. Blocked by AIML-3446 (the bucket in hds-agent-infra, PR in review); next, once it merges: upload v1 of the files and raise the sell-n-tell PR.
+
 ## Step 13 -- Jira: finish AIML-3446
 
 AIML-3446 is created. Two things left on it, if not done yet: link it
