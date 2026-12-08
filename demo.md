@@ -6,11 +6,22 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 4 -- Teams: reply to Dharun (same group)
+## Step 4 -- Teams: wait for Dharun's answer on the rename
 
-> Thanks Dharun, that helps. I'll post the exact variable name and the bucket when the PR is up. Will you add those to the deployment repo, or should I raise it there myself? Also, is sellntell-private-dev something I should update, or is it a personal test service?
+Dharun is answering Sainitheesh. Only if it stays unclear, send:
 
-Send: their reply.
+> In case it helps: in the console today both services exist. sellntell-dev was last changed by the Terraform account (agentops-tf-apply); sellntell-private-dev was deployed by hand recently. Both run as sa-sellntell-dev-run.
+
+Send: Dharun's reply.
+
+## Step 4b -- dev: find sellntell in the agent-infra repo
+
+In a folder outside sellNtell, clone agent-infra (same Bitbucket as
+sellNtell), then:
+
+    git grep -n -i "sellntell" -- "*.tf" "*.tfvars"
+
+Send: that output (file names and lines only, no values that look like secrets).
 
 ## Step 5 -- Teams: FYI to Suresh
 
