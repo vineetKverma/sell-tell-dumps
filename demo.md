@@ -14,7 +14,7 @@ Replace the "Plan and checks: expected np plan ..." paragraph with:
 
 ## Step 15 -- Teams: Sainitheesh, ready for review
 
-> Hi Sainitheesh, the infra PR is ready for review: all builds pass now. Two more commits since you last looked: the inline checkov skip you picked, and a one-line fix in app_manifest (a release file with both a service image and job images broke coalesce; it now uses merge). The plan build passes but posted no PR comment; the plan is in its build log. The description is updated.
+> Hi Sainitheesh, the infra PR is ready for review: all builds pass, description updated. Besides the checkov skip, there's a one-line app_manifest fix (details in the description).
 
 ## Step 16 -- optional, while he reviews: the plan from the build log
 
