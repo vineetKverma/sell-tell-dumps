@@ -6,44 +6,36 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 14 -- Bitbucket: the full PR description
+## Step 14 -- dev: hds-agent-infra, commit 4 (terraform test fix)
 
-Edit the PR description. Replace everything under "What this PR changes"
-(down to "Agent details") with the text below; leave "Agent details" and the
-template sections after it as they are.
+The CI build now passes checkov but fails `terraform test` in app_manifest:
+a release file with both a service image and job images (the buckets
+fixture) breaks `coalesce` on line 37. Fixed with `merge`; all 18
+app_manifest runs pass locally on Terraform 1.9.8. In PowerShell on dev:
 
-    Apps can now declare Cloud Storage buckets in app.yaml, the same way they declare datasets. sell-n-tell uses it for one bucket holding the reference data its extraction reads at startup (campaign list, field catalog, event types, disposition codes).
+    cd C:\Developer\hds-agent-infra
+    git switch feature/AIML-3195-app-buckets
+    git pull
+    Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/30b2b526a0baa76acbd415f031cc3110d0b8d1a1/infra-aiml3195/4/terraform/modules/app_manifest/main.tf" -OutFile terraform/modules/app_manifest/main.tf
+    function fpx { param($f) $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $l1 = [Text.Encoding]::GetEncoding(28591); $n = $l1.GetBytes($l1.GetString($b).Replace("`r`n", "`n")); $h = [Security.Cryptography.SHA256]::Create().ComputeHash($n); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f }
+    fpx terraform/modules/app_manifest/main.tf
+    git diff --stat
 
-    Jira: AIML-3195 (tracked in AIML-3446)
-    Environment: dev (np). The prod root gets the same wiring, but no prod resources are created.
-    Agents affected: none. Platform (apps) and the sell-n-tell app only.
+It must print `4bdba38c1245`, and the diff must be 1 file, 3 insertions,
+1 deletion. Then:
 
-    Commit 1, platform (no app uses it yet):
-    - apps/app.schema.json: buckets.<key>.access[], each {principal, role}. Principal is service, build or job:<name>; role is roles/storage.objectViewer or roles/storage.objectUser only. No other per-bucket settings.
-    - app_manifest: one bucket per environment with something live, named hds-<app id>-<key>-<env>; service means that environment's runtime account. Plan-time checks: a job: principal must name a job the app defines, and names must fit in 63 characters.
-    - app_workload: google_storage_bucket in var.region with uniform bucket-level access, public access prevention enforced, versioning on, force_destroy = false and the app labels; one google_storage_bucket_iam_member per account and role, on the bucket only.
-    - environments/np and environments/prod: pass each app's buckets to its workload and add them to the apps output.
-    - Tests: three app_manifest runs with two fixtures, one app_workload run, seven schema tests in tests/test_apps.py.
-    - docs/runbooks/app-jobs.md: the buckets row and "Adding a bucket".
+    git add -A
+    git commit -m "[AIML-3195] fix(apps): read a release file that has both a service image and job images"
+    git push
 
-    Commit 2, sell-n-tell uses it:
-    - apps/sell-n-tell/app.yaml: buckets.reference, read-only (objectViewer) for service; SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-dev under dev's env.
-    - The app_manifest test checks the dev bucket name, the variable and the grant to sa-sellntell-dev-run.
+Then in the PR description, under the "Commit 3, checkov:" bullet, add:
 
-    Commit 3, checkov:
-    - An inline checkov:skip=CKV_GCP_62 (access logging) on the bucket resource, with its reason, agreed with Sainitheesh. Same pattern as the existing inline skips in app_workload (CKV_GCP_84, CKV_GCP_81); the agent buckets carry this check in the baseline. The baseline is not edited.
+    Commit 4, release files:
+    - app_manifest read each release file with coalesce(yamldecode(...), {}), which fails when the file holds both a service image and job images (their values have different types). It now uses merge, which takes any shape and still turns an empty file into {}. Found by the new buckets fixture, the first with both; no real app has both today.
 
-    Notes:
-    - IAM: no new service accounts or project roles. The only grant is objectViewer on the new bucket for sa-sellntell-dev-run. No lead action after merge.
-    - No destroys expected, so nothing in allowed-destroys.txt.
-    - No uploader grant: the ML admins group already has storage admin in np. The files are uploaded after merge.
-    - Existing agent buckets and the eval bucket are not touched.
-    - No prevent_destroy: force_destroy = false already stops Terraform deleting a bucket that holds objects.
-    - Merge also runs the prod applies, since this changes environments/prod; the prod plan should show no change.
+Send: the fpx line, `git diff --stat`, and the push output.
 
-    Plan and checks: expected np plan is identity no change, access no change, workload adds the bucket and its grant and updates the sellntell-dev service with the new variable; prod no change. The actual plan summaries and CI results go here once the builds on the latest commit have run.
-
-## Step 15 -- Bitbucket: the PR's build results (after commit 3)
+## Step 15 -- Bitbucket: the PR's build results (after commit 4)
 
 The hds-agent-infra PR is open with Sainitheesh as reviewer. When the two
 Cloud Build runs (`cb-agentops-infra-ci` and `cb-agentops-infra-np-pr-plan`)
