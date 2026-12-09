@@ -23,34 +23,15 @@ replies; its steps come back then.
 AIML-3446 is created. Two things left on it, if not done yet: link it
 "blocks" AIML-3195, and add the hds-agent-infra PR URL as a web link.
 
-## Step 14 -- dev: hds-agent-infra, commit 3 (the checkov fix)
+## Step 14 -- Bitbucket and Teams: after commit 3 (pushed, 1b07ec8)
 
-Sainitheesh picked option (a). In PowerShell on dev:
-
-    cd C:\Developer\hds-agent-infra
-    git switch feature/AIML-3195-app-buckets
-    git pull
-    Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/23f119319bac688c760da82cf80a22475ee0b7fa/infra-aiml3195/3/terraform/modules/app_workload/main.tf" -OutFile terraform/modules/app_workload/main.tf
-    function fpx { param($f) $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $l1 = [Text.Encoding]::GetEncoding(28591); $n = $l1.GetBytes($l1.GetString($b).Replace("`r`n", "`n")); $h = [Security.Cryptography.SHA256]::Create().ComputeHash($n); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f }
-    fpx terraform/modules/app_workload/main.tf
-    git diff --stat
-
-It must print `a81eda65a5d9`, and the diff must be 1 file, 1 insertion
-(the `#checkov:skip=CKV_GCP_62:...` line in the bucket resource). Then:
-
-    git add -A
-    git commit -m "[AIML-3195] fix(apps): skip the bucket access-logging check, with the reason"
-    git push
-
-Then in the PR description, replace the checkov note with:
+If not done yet: in the PR description, replace the checkov note with:
 
     checkov: the new bucket has an inline checkov:skip=CKV_GCP_62 (access logging) with its reason, agreed with Sainitheesh; the baseline is not edited.
 
 And reply to Sainitheesh in Teams:
 
 > Thanks, pushed the inline skip with its reason; the builds are re-running on the PR.
-
-Send: the fpx line, `git diff --stat`, and the push output.
 
 ## Step 15 -- Bitbucket: the PR's build results (after commit 3)
 
