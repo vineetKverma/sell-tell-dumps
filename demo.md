@@ -10,7 +10,7 @@ replies; its steps come back then.
 
 Edit the existing comment (pencil icon) to, or add a new one:
 
-> Fixed both CI failures (inline checkov skip agreed with Sainitheesh; a one-line app_manifest fix for release files with both a service image and job images); all builds pass and the PR is with Sainitheesh for review. Next: approval and merge, then check the bucket in prj-hds-np-data.
+> Fixed both CI failures (inline checkov skip agreed with Sainitheesh; a one-line app_manifest fix for release files with both a service image and job images); all builds pass and Sainitheesh has finished the review. Next: merge once the infra team fixes master, then check the bucket in prj-hds-np-data.
 
 ## Step 16 -- optional, while Sainitheesh reviews: the plan from the build log
 
