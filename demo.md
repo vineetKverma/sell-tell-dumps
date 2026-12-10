@@ -6,24 +6,10 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 24 -- dev: push the merged branch
-
-Step 23 passed: merge commit f0d3350 (development's AIML-3014 in, our three
-lines kept in the one conflicting test), 891 passed, 1 xfailed, wording 0,
-ruff clean, and only our lines in the four shared files. In PowerShell on
-dev:
-
-```powershell
-git push
-git status -sb | Select-Object -First 1
-```
-
-Expected: the branch is up to date with origin. Then go on to Step 21.
-
-## Step 21 -- Bitbucket: open the sell-n-tell PR (after Step 24)
+## Step 21 -- Bitbucket: open the sell-n-tell PR
 
 Open the link git printed (or Bitbucket > sell-n-tell > Create pull request):
-source `feature/AIML-3195-reference-data`, destination
+source `feature/AIML-3195-reference-data` (f0d3350), destination
 `development`. Reviewer: Suresh. Paste the title and description below.
 
 **Title**
