@@ -6,21 +6,42 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 23 -- dev: merge development (AIML-3014), test, push
+## Step 23 -- dev: finish the development merge (one conflict), test, push
 
-`.env.example` is fixed (6 insertions). Development has 7 new commits (the
-AIML-3014 merge: the dialogue state machine replaces turn_guard and the
-staging/commit tools). Four of its files are ours too: `app/main.py`,
-`tests/test_aiml_3013_resilience.py`, `evals/agent_eval/cases.py`,
-`evals/extract_eval/run.py`. In PowerShell on dev:
+The merge stopped on one file, `tests/test_aiml_3013_resilience.py`; the
+other three shared files merged on their own. Don't abort. Our change to that
+test is three lines: the `EventTypes` import and `event_types=` in its two
+`resilient_extract(...)` calls. Take development's version and add those three
+lines back. In PowerShell on dev:
 
 ```powershell
-git merge origin/development --no-edit
-git status --short
+git checkout --theirs tests/test_aiml_3013_resilience.py
+$p = "$PWD/tests/test_aiml_3013_resilience.py"; $t = [IO.File]::ReadAllText($p)
+$n = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }; $imp = "from app.extraction.catalog import Field$n"
+([regex]::Matches($t, [regex]::Escape($imp))).Count; ([regex]::Matches($t, '(?m)^\s*client=mock_client(_fast)?,\r?$')).Count
+git grep -n "resilient_extract(" -- app tests
 ```
 
-If it says `CONFLICT`, run `git merge --abort`, then send a screenshot and
-stop here; I'll take it from the conflicting files. If the merge is clean:
+Expected: `1`, then `2`, and `git grep` lists only the definition in
+`app/voice_notes_agent/resilience.py` and the two calls in that test. If any
+of this differs, stop and send a screenshot. Otherwise:
+
+```powershell
+$t = $t.Replace($imp, $imp + "from app.extraction.extract import EventTypes$n")
+$t = [regex]::Replace($t, '(?m)^(\s*)(client=mock_client(?:_fast)?,)(\r?)$', "`$1`$2`$3`n`$1event_types=EventTypes((`"Meeting`",), '- Event type: `"Meeting`".'),`$3")
+[IO.File]::WriteAllText($p, $t)
+git add tests/test_aiml_3013_resilience.py
+git diff --cached origin/development -- tests/test_aiml_3013_resilience.py
+```
+
+Expected: exactly three `+` lines (the import and two `event_types=...`
+lines) and no `-` line. If so:
+
+```powershell
+git commit --no-edit
+```
+
+Then the checks:
 
 ```powershell
 uv run pytest tests -q | Select-Object -Last 1
