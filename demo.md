@@ -6,68 +6,21 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 23 -- dev: finish the development merge (one conflict), test, push
+## Step 24 -- dev: push the merged branch
 
-The merge stopped on one file, `tests/test_aiml_3013_resilience.py`; the
-other three shared files merged on their own. Don't abort. Our change to that
-test is three lines: the `EventTypes` import and `event_types=` in its two
-`resilient_extract(...)` calls. Take development's version and add those three
-lines back. In PowerShell on dev:
-
-```powershell
-git checkout --theirs tests/test_aiml_3013_resilience.py
-$p = "$PWD/tests/test_aiml_3013_resilience.py"; $t = [IO.File]::ReadAllText($p)
-$n = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }; $imp = "from app.extraction.catalog import Field$n"
-([regex]::Matches($t, [regex]::Escape($imp))).Count; ([regex]::Matches($t, '(?m)^\s*client=mock_client(_fast)?,\r?$')).Count
-git grep -n "resilient_extract(" -- app tests
-```
-
-Expected: `1`, then `2`, and `git grep` lists only the definition in
-`app/voice_notes_agent/resilience.py` and the two calls in that test. If any
-of this differs, stop and send a screenshot. Otherwise:
-
-```powershell
-$t = $t.Replace($imp, $imp + "from app.extraction.extract import EventTypes$n")
-$t = [regex]::Replace($t, '(?m)^(\s*)(client=mock_client(?:_fast)?,)(\r?)$', "`$1`$2`$3`n`$1event_types=EventTypes((`"Meeting`",), '- Event type: `"Meeting`".'),`$3")
-[IO.File]::WriteAllText($p, $t)
-git add tests/test_aiml_3013_resilience.py
-git diff --cached origin/development -- tests/test_aiml_3013_resilience.py
-```
-
-Expected: exactly three `+` lines (the import and two `event_types=...`
-lines) and no `-` line. If so:
-
-```powershell
-git commit --no-edit
-```
-
-Then the checks:
-
-```powershell
-uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
-```
-
-```powershell
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py app/extraction/campaigns.py app/extraction/catalog.py app/extraction/dispositions.py
-```
-
-```powershell
-git diff --stat origin/development -- app/main.py tests/test_aiml_3013_resilience.py evals/agent_eval/cases.py evals/extract_eval/run.py
-git log --oneline -4
-```
-
-Expected: no failed tests (the count moves with AIML-3014's tests);
-`0 lines hold golden wording`; ruff `All checks passed!`; the last diff shows
-only our lines in those four files: about +17 main.py, +3
-test_aiml_3013_resilience.py, about 19 cases.py, about 77 run.py. Send a
-screenshot of it all. Push only after I've checked it:
+Step 23 passed: merge commit f0d3350 (development's AIML-3014 in, our three
+lines kept in the one conflicting test), 891 passed, 1 xfailed, wording 0,
+ruff clean, and only our lines in the four shared files. In PowerShell on
+dev:
 
 ```powershell
 git push
+git status -sb | Select-Object -First 1
 ```
 
-## Step 21 -- Bitbucket: open the sell-n-tell PR (after Step 23)
+Expected: the branch is up to date with origin. Then go on to Step 21.
+
+## Step 21 -- Bitbucket: open the sell-n-tell PR (after Step 24)
 
 Open the link git printed (or Bitbucket > sell-n-tell > Create pull request):
 source `feature/AIML-3195-reference-data`, destination
@@ -161,7 +114,7 @@ Notes for review
 - The agent's own event-type and disposition lists are left as they are until
   the agent retires.
 
-Tests: 891 passed, 1 xfailed on dev; golden-wording check 0 lines; ruff clean
+Tests: 891 passed, 1 xfailed on dev, with the latest development (AIML-3014) merged in; golden-wording check 0 lines; ruff clean
 on the new files. New tests cover the manifest and versions, every refused
 input, two uploads at once (also against a mocked bucket), startup stopping
 before background work, and the version ids on every record. No test reaches
