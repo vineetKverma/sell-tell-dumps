@@ -6,7 +6,37 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 21 -- Bitbucket: open the sell-n-tell PR
+## Step 22 -- dev, before the PR: .env.example's line endings, and what development added
+
+Two things on the branch page. (1) `.env.example` shows as fully rewritten:
+development keeps that file with Windows line endings (CRLF) and the
+downloaded copy has LF; it is the only such file (the commit's 1356 / 193
+lines are this file's 75 lines more than the real change, 1281 / 118). (2)
+The branch is 7 commits behind development. Don't press "Sync now": we merge
+on dev and run the tests first. In PowerShell on dev:
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+$t = [IO.File]::ReadAllText("$PWD/app/.env.example"); [IO.File]::WriteAllText("$PWD/app/.env.example", ($t -replace "`r?`n", "`r`n"))
+git -c core.autocrlf=false add app/.env.example
+git diff --cached --stat ce3cb31 -- app/.env.example
+```
+
+Expected: `1 file changed, 6 insertions(+)`. If it says 81/75, stop and send
+it. Then:
+
+```powershell
+git commit -m "[AIML-3195] Keep .env.example's line endings"
+git fetch origin
+git log --oneline HEAD..origin/development
+git diff --stat HEAD...origin/development
+```
+
+Send a screenshot of all of it. Nothing is pushed in this step; the merge of
+development and the test run come next, once I've seen which files those 7
+commits touch.
+
+## Step 21 -- Bitbucket: open the sell-n-tell PR (after Step 22)
 
 Open the link git printed (or Bitbucket > sell-n-tell > Create pull request):
 source `feature/AIML-3195-reference-data` (fab7b67), destination
