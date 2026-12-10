@@ -6,30 +6,28 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 19b -- dev: the last two checks (Step 19's files and tests are done)
+## Step 20 -- dev: commit and push the story (run it when you decide to commit)
 
-Files, fingerprints, tests (891 passed, 1 xfailed) and the wording check are
-done. Paste each block on its own and press Enter after it:
-
-```powershell
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py app/extraction/campaigns.py app/extraction/catalog.py app/extraction/dispositions.py
-```
+Step 19 passed in full on dev (fingerprints, 891 passed, wording, ruff, the
+real v1 files). The branch has no PR yet, so pushing changes nothing for
+anyone else. Only the story's 17 files go in; the untracked dataset scripts
+stay out:
 
 ```powershell
-Remove-Item -Recurse -Force C:/tmp/ref-v1-check -ErrorAction SilentlyContinue
+git add app/.env.example app/extraction/__init__.py app/extraction/campaigns.py app/extraction/catalog.py app/extraction/dispositions.py app/extraction/extract.py app/main.py app/voice_notes_agent/resilience.py evals/README.md evals/agent_eval/cases.py evals/extract_eval/run.py tests/test_aiml_3013_resilience.py tests/test_extract_eval_runner.py tests/test_extraction.py app/extraction/reference.py reference_seed/event_types.yaml tests/test_reference_data.py
+git status --short
 ```
+
+Expected: 14 `M` and 3 `A` lines staged, the three `??` dataset entries
+unchanged. Then:
 
 ```powershell
-uv run python -m app.extraction.reference upload --store C:/tmp/ref-v1-check --campaigns evals/reference/campaign_topics.csv --catalog evals/v1 --event-types reference_seed/event_types.yaml --dispositions app/voice_notes_agent/resources/dispositions.yaml
+git commit -m "[AIML-3195] Reference data versioned in Cloud Storage, checked on upload"
+git push -u origin feature/AIML-3195-reference-data
+git log --oneline -1
 ```
 
-Expected: ruff `All checks passed!`; the upload prints `campaigns v1,
-catalog v1, event_types v1, dispositions v1`, then `campaigns 658, fields 65,
-event types 3, codes 11`, then two `NOTE: campaigns:` lines (32 rows with no
-known vertical; 6 titles listed twice for one vertical). This writes only to
-the local folder C:/tmp/ref-v1-check, not the bucket.
-
-Send a screenshot. Do not commit yet.
+Send a screenshot. The PR waits for Step 18 (the bucket) and the v1 upload.
 
 ## Step 16 -- optional, before the merge: the plan from the build log
 
