@@ -6,40 +6,50 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 22 -- dev, before the PR: .env.example's line endings, and what development added
+## Step 23 -- dev: merge development (AIML-3014), test, push
 
-Two things on the branch page. (1) `.env.example` shows as fully rewritten:
-development keeps that file with Windows line endings (CRLF) and the
-downloaded copy has LF; it is the only such file (the commit's 1356 / 193
-lines are this file's 75 lines more than the real change, 1281 / 118). (2)
-The branch is 7 commits behind development. Don't press "Sync now": we merge
-on dev and run the tests first. In PowerShell on dev:
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-$t = [IO.File]::ReadAllText("$PWD/app/.env.example"); [IO.File]::WriteAllText("$PWD/app/.env.example", ($t -replace "`r?`n", "`r`n"))
-git -c core.autocrlf=false add app/.env.example
-git diff --cached --stat ce3cb31 -- app/.env.example
-```
-
-Expected: `1 file changed, 6 insertions(+)`. If it says 81/75, stop and send
-it. Then:
+`.env.example` is fixed (6 insertions). Development has 7 new commits (the
+AIML-3014 merge: the dialogue state machine replaces turn_guard and the
+staging/commit tools). Four of its files are ours too: `app/main.py`,
+`tests/test_aiml_3013_resilience.py`, `evals/agent_eval/cases.py`,
+`evals/extract_eval/run.py`. In PowerShell on dev:
 
 ```powershell
-git commit -m "[AIML-3195] Keep .env.example's line endings"
-git fetch origin
-git log --oneline HEAD..origin/development
-git diff --stat HEAD...origin/development
+git merge origin/development --no-edit
+git status --short
 ```
 
-Send a screenshot of all of it. Nothing is pushed in this step; the merge of
-development and the test run come next, once I've seen which files those 7
-commits touch.
+If it says `CONFLICT`, run `git merge --abort`, then send a screenshot and
+stop here; I'll take it from the conflicting files. If the merge is clean:
 
-## Step 21 -- Bitbucket: open the sell-n-tell PR (after Step 22)
+```powershell
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording | Select-Object -Last 1
+```
+
+```powershell
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py app/extraction/campaigns.py app/extraction/catalog.py app/extraction/dispositions.py
+```
+
+```powershell
+git diff --stat origin/development -- app/main.py tests/test_aiml_3013_resilience.py evals/agent_eval/cases.py evals/extract_eval/run.py
+git log --oneline -4
+```
+
+Expected: no failed tests (the count moves with AIML-3014's tests);
+`0 lines hold golden wording`; ruff `All checks passed!`; the last diff shows
+only our lines in those four files: about +17 main.py, +3
+test_aiml_3013_resilience.py, about 19 cases.py, about 77 run.py. Send a
+screenshot of it all. Push only after I've checked it:
+
+```powershell
+git push
+```
+
+## Step 21 -- Bitbucket: open the sell-n-tell PR (after Step 23)
 
 Open the link git printed (or Bitbucket > sell-n-tell > Create pull request):
-source `feature/AIML-3195-reference-data` (fab7b67), destination
+source `feature/AIML-3195-reference-data`, destination
 `development`. Reviewer: Suresh. Paste the title and description below.
 
 **Title**
