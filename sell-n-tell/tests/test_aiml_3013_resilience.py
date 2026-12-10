@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.extraction.catalog import Field
+from app.extraction.extract import EventTypes
 from app.voice_notes_agent import notes_workflow, turn_guard
 from app.voice_notes_agent.confirmation import ConfirmationResult
 from app.voice_notes_agent.live_credentials import (
@@ -281,6 +282,7 @@ def test_resilient_extract_retry_and_typed_error_on_exhaustion():
                 vertical="pharma",
                 fields=mock_fields,
                 client=mock_client,
+                event_types=EventTypes(("Meeting",), '- Event type: "Meeting".'),
                 max_retries=1,
                 initial_backoff_s=0.001,
             )
@@ -316,6 +318,7 @@ def test_resilient_extract_retry_and_typed_error_on_exhaustion():
                 vertical="pharma",
                 fields=mock_fields,
                 client=mock_client_fast,
+                event_types=EventTypes(("Meeting",), '- Event type: "Meeting".'),
                 max_retries=2,
                 initial_backoff_s=0.001,
             )

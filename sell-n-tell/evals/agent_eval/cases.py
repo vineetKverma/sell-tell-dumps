@@ -15,11 +15,9 @@ on any ADK version and the same file still loads into ``adk eval`` later.
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import os
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,8 +31,6 @@ QUICK_PER_VERTICAL = 3   # quick mode: the first 3 cases of each vertical, 18 in
 # U-03 restates the topic outcomes, which are scored as topics. Scoring it as a
 # field too would count every topic answer twice.
 DERIVED_FIELDS = frozenset({"U-03"})
-
-_FIELD_ID = re.compile(r"^(U|MH|HS|HL|IS|TR|IN)-\d{2}$")
 
 
 @dataclass(frozen=True)
@@ -57,16 +53,11 @@ def dataset_sha256(path: Path = EVALSET) -> str:
 
 
 def load_priorities(golden_dir: Path = GOLDEN_DIR) -> dict[str, int]:
-    """Field id -> priority (1, 2 or 3). The vertical sheet interleaves one
-    heading row per vertical; those rows carry no field id and are skipped."""
-    out: dict[str, int] = {}
-    for name in ("universal_fields.csv", "vertical_fields.csv"):
-        with (golden_dir / name).open(encoding="utf-8-sig", newline="") as fh:
-            for row in csv.DictReader(fh):
-                fid = (row.get("Field ID") or "").strip()
-                if _FIELD_ID.match(fid):
-                    out[fid] = int(row["Priority"])
-    return out
+    """Field id -> priority (1, 2 or 3), read with the app's own catalog
+    loader (one reader per file, AIML-3195). The priorities that score the
+    golden set are the catalog kept with it."""
+    from app.extraction.catalog import load_catalog  # noqa: PLC0415
+    return {f.id: f.priority for f in load_catalog(golden_dir)}
 
 
 def _case(raw: dict) -> Case:

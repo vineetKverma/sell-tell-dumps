@@ -162,6 +162,23 @@ async def _periodic_staged_notes_prune():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # extract()'s reference data (AIML-3195), first: a missing bucket setting
+    # or a missing, unreadable or malformed file stops startup here, naming
+    # it, before any background work starts.
+    # imported here: the app module stays importable without the storage client
+    from app.extraction.reference import load_at_startup  # noqa: PLC0415
+
+    try:
+        reference = await asyncio.to_thread(load_at_startup)
+    except Exception as exc:
+        logger.critical("Startup stopped: reference data: %s", exc)
+        raise
+    app.state.reference = reference
+    logger.info(
+        "Reference data loaded: %s",
+        ", ".join(f"{k} {v}" for k, v in reference.versions.items()),
+    )
+
     asyncio.ensure_future(start_background_refresh(live_client))
     prune_task = asyncio.ensure_future(_periodic_staged_notes_prune())
 

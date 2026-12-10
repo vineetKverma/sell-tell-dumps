@@ -1,0 +1,20 @@
+# Event types for extract() (AIML-3195): the values a record's event type can
+# take, and the prompt's rule for choosing one, as uploaded to the reference
+# bucket as event_types/v1. A new version goes in with
+#   python -m app.extraction.reference upload --store gs://<bucket> --event-types <file>
+# The rule must name each event type in double quotes.
+event_types:
+  - Meeting
+  - On-site visit
+  - Phone Call
+rule: |
+  - Event type: "Phone Call" if the rep says the conversation was by phone -- but a visit
+    where the rep met a customer contact in person is a "Meeting" even when someone else,
+    such as the decision maker, was phoned during it. Otherwise "Meeting" if the rep had a
+    conversation about the business with someone at the customer -- the decision maker or
+    another customer contact such as a manager, supervisor or buyer, named or not ("met
+    with Sarah", "the maintenance supervisor wants a quote", "she told me"). Otherwise
+    "On-site visit" -- including when the rep only spoke to the front desk, a receptionist
+    or another gatekeeper, only left samples or materials, or the contact was not available
+    ("Sam was off today"). Decide by what happened, not by words like "meeting" or
+    "on site".

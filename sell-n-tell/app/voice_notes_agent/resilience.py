@@ -277,14 +277,20 @@ async def resilient_extract(
     fields: list[Any],
     *,
     client: Any,
+    event_types: Any,
     model: str = "gemini-3.8-flash",
     descriptions: dict[str, str] | None = None,
     dispositions: dict[int, str] | None = None,
+    versions: dict[str, str] | None = None,
     max_retries: int = DEFAULT_MAX_RETRIES,
     initial_backoff_s: float = DEFAULT_INITIAL_BACKOFF_S,
     timeout_s: float = DEFAULT_TIMEOUT_S,
 ) -> Any:
-    """Execute Gemini Flash text extraction with retry and exponential backoff."""
+    """Execute Gemini Flash text extraction with retry and exponential backoff.
+
+    ``event_types``, ``fields``, ``descriptions`` and ``dispositions`` come
+    from the reference data loaded at startup, ``versions`` its version ids
+    (app.extraction.reference, AIML-3195)."""
     from app.extraction.extract import extract
 
     async def _call():
@@ -296,8 +302,10 @@ async def resilient_extract(
             fields,
             client=client,
             model=model,
+            event_types=event_types,
             descriptions=descriptions,
             dispositions=dispositions,
+            versions=versions,
         )
         if getattr(res, "error", None):
             error_kind = getattr(res, "error_kind", "call")

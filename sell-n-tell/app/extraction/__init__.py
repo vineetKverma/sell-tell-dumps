@@ -10,6 +10,7 @@ from app.extraction.catalog import Field, fields_for, load_catalog
 from app.extraction.dispositions import load_dispositions
 from app.extraction.extract import (
     DISCUSSED,
+    EventTypes,
     NOT_DISCUSSED,
     UNCONFIRMED,
     ExtractResult,
@@ -21,7 +22,7 @@ from app.extraction.extract import (
 )
 
 __all__ = [
-    "DISCUSSED", "NOT_DISCUSSED", "UNCONFIRMED", "ExtractResult", "Field", "Registry",
+    "DISCUSSED", "EventTypes", "NOT_DISCUSSED", "UNCONFIRMED", "ExtractResult", "Field", "Registry",
     "build_prompt", "extract", "fields_for", "load_catalog", "load_dispositions", "load_registry", "postprocess",
     "record_model", "sentences",
 ]

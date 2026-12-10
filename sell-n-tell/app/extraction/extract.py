@@ -60,7 +60,16 @@ import pydantic
 
 from app.extraction.catalog import Field
 
-EVENT_TYPES = ("Meeting", "On-site visit", "Phone Call")
+
+@dataclass(frozen=True)
+class EventTypes:
+    """The event types a record can have and the prompt's rule for choosing
+    one (a "- Event type: ..." line ending in a newline). Both come from the
+    reference data (AIML-3195), never from the code."""
+    names: tuple[str, ...]
+    rule: str
+
+
 DISCUSSED, NOT_DISCUSSED, UNCONFIRMED = "discussed", "not_discussed", "unconfirmed"
 NOT_STATED = ("", "not stated", "null", "none", "n/a")
 # Measured on key v1.4 with quoted evidence: two words lose one right call in
@@ -101,8 +110,9 @@ def _key(field_id: str) -> str:
 
 
 def record_model(fields: list[Field], planned: list[str] | None = None,
-                 codes: list[int] | None = None) -> type[pydantic.BaseModel]:
-    """The record's schema for one visit: event type, summary, topics and the
+                 codes: list[int] | None = None, *, event_types: EventTypes) -> type[pydantic.BaseModel]:
+    """The record's schema for one visit: event type (one of ``event_types``,
+    from the reference data, AIML-3195), summary, topics and the
     vertical's must-capture fields, each optional. With ``planned``, a topic's
     label can only be one of those exact titles (an enum in the schema), so
     the model cannot return a label the code would fail to match. With
@@ -132,7 +142,7 @@ def record_model(fields: list[Field], planned: list[str] | None = None,
         topic = pydantic.create_model("PlannedTopic", __base__=TopicResult, **extra)
     return pydantic.create_model(
         "VisitRecord",
-        event_type=(Literal[EVENT_TYPES], ...),
+        event_type=(Literal[tuple(event_types.names)], ...),
         executive_summary=(str, pydantic.Field(
             description="Two sentences on the whole visit, using only what the rep said.")),
         topics=(list[topic], ...),
@@ -140,20 +150,13 @@ def record_model(fields: list[Field], planned: list[str] | None = None,
     )
 
 
-RULES = """You turn a field sales rep's dictated visit note into one CRM record.
+RULES_INTRO = """You turn a field sales rep's dictated visit note into one CRM record.
 
 Rules:
-- Event type: "Phone Call" if the rep says the conversation was by phone -- but a visit
-  where the rep met a customer contact in person is a "Meeting" even when someone else,
-  such as the decision maker, was phoned during it. Otherwise "Meeting" if the rep had a
-  conversation about the business with someone at the customer -- the decision maker or
-  another customer contact such as a manager, supervisor or buyer, named or not ("met
-  with Sarah", "the maintenance supervisor wants a quote", "she told me"). Otherwise
-  "On-site visit" -- including when the rep only spoke to the front desk, a receptionist
-  or another gatekeeper, only left samples or materials, or the contact was not available
-  ("Sam was off today"). Decide by what happened, not by words like "meeting" or
-  "on site".
-- Topics: give one entry for every planned topic, with its label copied exactly. A topic
+"""
+# The event-type rule comes from the reference data (EventTypes.rule) and goes
+# between the intro and these.
+RULES = """- Topics: give one entry for every planned topic, with its label copied exactly. A topic
   is "discussed" ONLY if the rep talked with someone at the customer about that campaign's
   offer, its products or its brand: the rep presenting it, or the customer's reaction to it
   (including a refusal, or preferring another brand or vendor). Material, a flyer or a
@@ -215,7 +218,7 @@ CODES_RULE = """- Outcome codes: for each discussed topic, choose the code below
 
 def build_prompt(note: str, planned: list[str], vertical: str,
                  descriptions: dict[str, str] | None = None,
-                 dispositions: dict[int, str] | None = None) -> str:
+                 dispositions: dict[int, str] | None = None, *, event_rule: str) -> str:
     descriptions = descriptions or {}
     topic_lines = "\n".join(
         f"{i}. label: {_unmark(t)}\n   about: "
@@ -230,7 +233,8 @@ def build_prompt(note: str, planned: list[str], vertical: str,
     if dispositions:
         code_lines = "\n".join(f"  {c}: {_unmark(label)}" for c, label in dispositions.items())
         codes = f"{CODES_RULE}\n\nOutcome codes:\n{code_lines}\n"
-    return (f"{RULES}{codes}\nAccount vertical: {vertical}\n\nPlanned topics (the topic field is the label "
+    return (f"{RULES_INTRO}{event_rule}{RULES}{codes}\nAccount vertical: {vertical}\n\n"
+            f"Planned topics (the topic field is the label "
             f"only, never the description):\n{topic_lines}\n\nDictation:\n<<<\n{note}\n>>>")
 
 
@@ -348,6 +352,9 @@ class ExtractResult:
     # by topic, the numbers the model cited that are not sentences of the note
     # (ignored when the evidence is copied); an eval run counts them
     ignored_lines: dict[str, list[int]] = field(default_factory=dict)
+    # the reference data's version ids the record was made with (AIML-3195),
+    # e.g. {"campaigns": "v2", "catalog": "v1", ...}; kept with every record
+    reference_versions: dict[str, str] = field(default_factory=dict)
 
 
 NONE_FITS = 99
@@ -448,12 +455,24 @@ def thinking_config(thinking: str | int | None):
 
 
 def extract(note: str, planned: list[str], vertical: str, fields: list[Field], *,
-            client, model: str, descriptions: dict[str, str] | None = None,
-            thinking: str | int | None = None, dispositions: dict[int, str] | None = None) -> ExtractResult:
+            client, model: str, event_types: EventTypes, descriptions: dict[str, str] | None = None,
+            thinking: str | int | None = None, dispositions: dict[int, str] | None = None,
+            versions: dict[str, str] | None = None) -> ExtractResult:
     """One Gemini call. ``client`` is a google.genai Client (any object with
     ``models.generate_content``). Never raises: a failed call or a reply that
     does not fit the schema is returned as ``error``. With ``dispositions``
-    ({code: label}), each discussed topic also gets a disposition code."""
+    ({code: label}), each discussed topic also gets a disposition code.
+    ``event_types``, the field list, descriptions and codes come from the
+    reference data (AIML-3195); ``versions`` are its version ids, copied onto
+    the result whatever happens."""
+    result = _extract(note, planned, vertical, fields, client=client, model=model, event_types=event_types,
+                      descriptions=descriptions, thinking=thinking, dispositions=dispositions)
+    result.reference_versions = dict(versions or {})
+    return result
+
+
+def _extract(note, planned, vertical, fields, *, client, model, event_types, descriptions, thinking,
+             dispositions) -> ExtractResult:
     from google.genai import types
 
     planned = list(dict.fromkeys(planned or ()))   # a title planned twice is one topic
@@ -465,11 +484,14 @@ def extract(note: str, planned: list[str], vertical: str, fields: list[Field], *
         codes = sorted(dispositions) if dispositions else None
         if codes and NONE_FITS not in codes:        # refused before any call: no code to fall back to
             raise ValueError(f"dispositions must include code {NONE_FITS}, the fallback")
-        schema = record_model(fields, planned, codes)
+        if not event_types.names:                   # refused before any call: the schema needs at least one
+            raise ValueError("event_types is empty")
+        schema = record_model(fields, planned, codes, event_types=event_types)
         config = types.GenerateContentConfig(temperature=0, response_mime_type="application/json",
                                              response_schema=schema, thinking_config=thinking_config(thinking))
         resp = client.models.generate_content(
-            model=model, contents=build_prompt(note, planned, vertical, descriptions, dispositions),
+            model=model, contents=build_prompt(note, planned, vertical, descriptions, dispositions,
+                                                   event_rule=event_types.rule),
             config=config)
     except Exception as exc:  # setup, network, quota, auth
         return ExtractResult(error=f"{type(exc).__name__}: {exc}"[:500], error_kind="call",

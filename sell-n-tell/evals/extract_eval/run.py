@@ -4,16 +4,20 @@
     uv run python -m evals.extract_eval.run --model <model> --set golden topup synthetic
     uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10   # a first look
 
-Planned topics get their short description from the campaign registry
-(evals/reference/campaign_topics.csv, fetched from the eval bucket; see
-evals/README.md), looked up by the account's vertical.
+The field list, event types, disposition codes and the campaign registry
+(each planned topic's short description, looked up by the account's
+vertical) come from the reference data, read through the same loader as the
+app (app/extraction/reference.py, AIML-3195): ``--reference gs://<bucket>``
+or a local folder laid out like it; by default the bucket the app uses
+(SELLNTELL_REFERENCE_BUCKET). Its version ids go in summary.json and on every
+saved row.
 
 Each note goes straight to extract(); the record is scored with the harness's
 own scorer (evals/agent_eval/score.py) and the summaries with the same judge,
 so the numbers compare with the agent's baseline. By default the record has
 no disposition codes, so disposition is n/a and left out of the comparison.
 With ``--dispositions`` (AIML-3004) each discussed topic gets a code from the
-agent's registry, and disposition is scored and compared like the agent's.
+reference data's list, and disposition is scored and compared like the agent's.
 
 A topic extract() marks ``unconfirmed`` (no sentence of the note behind it) counts
 as not discussed here: in the live flow the rep would be asked, so the count
@@ -38,9 +42,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.extraction import (  # noqa: E402
-    DISCUSSED, extract, fields_for, load_catalog, load_dispositions, load_registry)
+from app.extraction import DISCUSSED, EventTypes, extract, fields_for  # noqa: E402
 from app.extraction.catalog import VERTICALS  # noqa: E402
+from app.extraction.reference import BUCKET_ENV, ReferenceDataError, load_reference, open_store  # noqa: E402
 from evals import golden_wording  # noqa: E402
 from evals.agent_eval.baseline import compare as compare_to_baseline  # noqa: E402
 from evals.agent_eval.baseline import load as load_baseline  # noqa: E402
@@ -54,7 +58,10 @@ RUNS = ROOT / "evals" / "runs"
 # The top-up and synthetic sets sit next to the golden folder (fetched from
 # the eval bucket like it -- see evals/README.md).
 SETS_DIR = Path(os.environ.get("SELLNTELL_EVAL_SETS") or GOLDEN_DIR.parent)
-REGISTRY = SETS_DIR / "reference" / "campaign_topics.csv"
+# The reference data: the bucket the app reads, unless SELLNTELL_REFERENCE
+# (gs://<bucket> or a folder) or --reference says otherwise.
+REFERENCE = os.environ.get("SELLNTELL_REFERENCE") or (
+    f"gs://{os.environ[BUCKET_ENV].strip()}" if (os.environ.get(BUCKET_ENV) or "").strip() else None)
 LABELLING_MODELS = ("gemini-3.8-flash", "gemini-3.1-pro-preview")  # built the golden set's answers
 WORKERS = 8
 
@@ -136,15 +143,16 @@ def _client(location: str):
 
 
 def run_once(cases, catalog, client, model: str, registry, judge, thinking=None,
-             dispositions: dict[int, str] | None = None) -> list[dict]:
+             dispositions: dict[int, str] | None = None, *, event_types: EventTypes,
+             versions: dict[str, str] | None = None) -> list[dict]:
     """One pass over the cases: extract, score, judge. Returns per-case rows."""
     codes = bool(dispositions)
 
     def one(case):
         descriptions = registry.descriptions(case.planned_topics, case.vertical) if registry else {}
         res = extract(case.note, case.planned_topics, case.vertical, fields_for(catalog, case.vertical),
-                      client=client, model=model, descriptions=descriptions, thinking=thinking,
-                      dispositions=dispositions)
+                      client=client, model=model, event_types=event_types, descriptions=descriptions,
+                      thinking=thinking, dispositions=dispositions, versions=versions)
         args = to_scorer_args(res.record)
         s = None       # a failed call says nothing about the model: not scored, only counted
         if args is not None:
@@ -160,7 +168,8 @@ def run_once(cases, catalog, client, model: str, registry, judge, thinking=None,
                 # numbers the model cited that are not sentences of the note
                 "ignored_lines": res.ignored_lines,
                 "unconfirmed": res.unconfirmed, "off_plan_labels": res.off_plan,
-                "described": sorted(descriptions), "usage": res.usage}
+                "described": sorted(descriptions), "usage": res.usage,
+                "reference_versions": res.reference_versions}
     with ThreadPoolExecutor(WORKERS) as pool:
         return list(pool.map(one, cases))
 
@@ -292,6 +301,28 @@ def _stop_on_golden_wording(sets: list[str]) -> None:
         raise SystemExit(2)
 
 
+def _reference_and_priorities(spec: str):
+    """The reference data, and the golden set's priorities that score it. A
+    missing or malformed file stops the run here, naming it, before any call;
+    so does a catalog whose fields or priorities differ from the golden set's,
+    which would otherwise score a field as P?, a miss, or at the wrong weight."""
+    if not spec:
+        raise SystemExit(f"No reference data: pass --reference gs://<bucket> or a folder, or set {BUCKET_ENV}.")
+    try:
+        reference = load_reference(open_store(spec))
+    except ReferenceDataError as exc:
+        raise SystemExit(f"Reference data: {exc}") from None
+    priorities = load_priorities()
+    ours = {f.id: f.priority for f in reference.catalog}
+    differ = sorted(i for i in ours.keys() | priorities.keys() if ours.get(i) != priorities.get(i))
+    if differ:
+        shown = ", ".join(f"{i} (catalog P{ours.get(i, '-')}, golden P{priorities.get(i, '-')})"
+                          for i in differ[:10])
+        raise SystemExit(f"Reference catalog {reference.versions['catalog']} and the golden set's "
+                         f"priorities differ for {len(differ)} fields: {shown}")
+    return reference, priorities
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Score extract() on the eval sets (no live conversation).")
     ap.add_argument("--model", help="the Gemini model extract() uses (required unless --rescore)")
@@ -300,7 +331,8 @@ def main() -> None:
     ap.add_argument("--location", default="global")
     ap.add_argument("--set", nargs="+", default=["golden"], choices=("golden", "topup", "synthetic"))
     ap.add_argument("--repeats", type=int, default=3)
-    ap.add_argument("--registry", type=Path, default=REGISTRY, help="the Campaign Topics export")
+    ap.add_argument("--reference", default=REFERENCE,
+                    help=f"the reference data: gs://<bucket> or a local folder (default: the {BUCKET_ENV} bucket)")
     ap.add_argument("--no-descriptions", action="store_true", help="titles only (to measure what descriptions add)")
     ap.add_argument("--limit", type=int, help="only the first N cases of each set (a first look; not comparable)")
     ap.add_argument("--allow-labelling-model", action="store_true",
@@ -308,7 +340,7 @@ def main() -> None:
     ap.add_argument("--thinking", help="minimal / low / medium / high (3.x models), or a token budget "
                                        "such as 0 for off (2.5 models); default: the model's own")
     ap.add_argument("--dispositions", action="store_true",
-                    help="each discussed topic also gets a disposition code from the agent's registry; "
+                    help="each discussed topic also gets a disposition code from the reference data's list; "
                          "disposition is then scored and compared (AIML-3004)")
     ap.add_argument("--judge-model", default=JUDGE_MODEL,
                     help="the faithfulness judge; should differ from --model (a model judging itself flatters)")
@@ -335,24 +367,22 @@ def main() -> None:
                              "Pass --allow-labelling-model to run it anyway (the scorecard says so).")
         if args.judge_model == args.model:
             print(f"note: {args.model} judges its own summaries; the scorecard says so.", flush=True)
-        if not args.no_descriptions and not args.registry.exists():
-            raise SystemExit(f"Campaign registry not found: {args.registry} (see evals/README.md), "
-                             "or pass --no-descriptions.")
         for name in args.set:       # a missing set or a repeated id stops the run here, before any call
             set_cases(name)
         _stop_on_golden_wording(args.set)
+        reference, priorities = _reference_and_priorities(args.reference)
         from evals.agent_eval.judge import Judge
-        catalog, priorities = load_catalog(GOLDEN_DIR), load_priorities()
-        registry = None if args.no_descriptions else load_registry(args.registry)
-        dispositions = load_dispositions() if args.dispositions else None
+        catalog = reference.catalog
+        registry = None if args.no_descriptions else reference.registry
+        dispositions = reference.dispositions if args.dispositions else None
         client, judge = _client(args.location), Judge(model=args.judge_model)
         out = RUNS / f"extract-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
         out.mkdir(parents=True)
         summary = {"model": args.model, "judge_model": args.judge_model, "repeats": args.repeats,
                    "location": args.location, "thinking": args.thinking, "dispositions": args.dispositions,
                    "labelled_the_golden_set": args.model in LABELLING_MODELS,
-                   "registry": None if registry is None else args.registry.name,
-                   "registry_sha256": None if registry is None else hashlib.sha256(args.registry.read_bytes()).hexdigest(),
+                   "registry": None if registry is None else "campaign_topics.csv",
+                   "reference": reference.versions, "reference_store": args.reference,
                    "limit": args.limit, "dataset_sha256": dataset_sha256(EVALSET),
                    "scored_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sets": {}}
 
@@ -377,7 +407,8 @@ def main() -> None:
             else:
                 print(f"{name}: run {k}/{repeats}, {len(cases)} cases", flush=True)
                 rows = run_once(cases, catalog, client, args.model, registry, judge, args.thinking,
-                                dispositions)
+                                dispositions, event_types=reference.event_types,
+                                versions=reference.versions)
             if not args.rescore:
                 # Only a fresh run writes the records. A re-score reads them and
                 # leaves the file as it is: the records did not change, and
@@ -405,6 +436,8 @@ def main() -> None:
         title = f"extract() on {name} -- {args.model}"
         card = (scorecard(title, runs, per_case, meta) if runs else
                 f"# Eval scorecard: {title}\n\n## Overall\n\nNo call succeeded.\n\n## Must-capture fields\n")
+        if summary.get("reference"):     # the reference data's versions this run used (AIML-3195)
+            card += "\nReference data: " + ", ".join(f"{k} {v}" for k, v in summary["reference"].items()) + "\n"
         skip = [] if args.dispositions else ["disposition"]
         if unjudged > MAX_UNJUDGED_RATE * judgeable:
             skip.append("faithfulness")

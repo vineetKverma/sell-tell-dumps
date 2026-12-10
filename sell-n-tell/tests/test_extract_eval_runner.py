@@ -14,6 +14,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from app.extraction.reference import parse_event_types  # noqa: E402
 from evals import golden_wording  # noqa: E402
 from evals.agent_eval.cases import EVALSET  # noqa: E402
 
@@ -22,6 +23,25 @@ REGISTRY = _ROOT / "evals" / "reference" / "campaign_topics.csv"
 # the rest (cost, price table, compare table, ...) run anywhere, CI included.
 needs_data = pytest.mark.skipif(not (EVALSET.exists() and REGISTRY.exists()),
                                 reason="golden data or campaign registry not present")
+
+
+SEED_EVENT_TYPES = _ROOT / "reference_seed" / "event_types.yaml"
+
+
+@pytest.fixture(autouse=True)
+def _local_reference(monkeypatch, tmp_path_factory):
+    """The runner reads its reference data from a local folder laid out like
+    the bucket, filled by the same upload command (AIML-3195)."""
+    from app.extraction import reference
+    from app.extraction.dispositions import DISPOSITIONS
+    from evals.agent_eval.cases import GOLDEN_DIR
+    from evals.extract_eval import run
+    if not (REGISTRY.exists() and (GOLDEN_DIR / "universal_fields.csv").exists()):
+        return
+    root = tmp_path_factory.mktemp("reference")
+    reference.upload(reference.DirStore(root / "store"), {
+        "campaigns": REGISTRY, "catalog": GOLDEN_DIR, "event_types": SEED_EVENT_TYPES, "dispositions": DISPOSITIONS})
+    monkeypatch.setattr(run, "REFERENCE", str(root / "store"))
 
 
 @pytest.fixture(autouse=True)
@@ -318,7 +338,8 @@ def test_a_reply_that_is_not_a_record_is_scored_as_a_miss_and_a_failed_call_is_n
 
     client = type("C", (), {"models": Models()})()
     monkeypatch.setattr(run, "WORKERS", 1)
-    bad_reply, failed_call = run.run_once([_case("X-001"), _case("X-002")], [], client, "m", None, FakeJudge())
+    bad_reply, failed_call = run.run_once([_case("X-001"), _case("X-002")], [], client, "m", None, FakeJudge(),
+                                           event_types=parse_event_types(SEED_EVENT_TYPES.read_text(encoding="utf-8")))
     assert bad_reply["error_kind"] == "reply" and bad_reply["score"]["staged"] is False
     assert bad_reply["score"]["topics"][0]["status_ok"] is False              # the model's miss
     assert failed_call["error_kind"] == "call" and failed_call["score"] is None

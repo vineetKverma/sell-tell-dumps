@@ -1,0 +1,453 @@
+"""AIML-3195 reference data: one loader through a manifest of versions,
+checked uploads that never overwrite, version ids on every record, and the
+app stopping at startup when the data is not usable. A local folder stands in
+for the bucket; no network."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+from unittest import mock
+
+import pytest
+from google.api_core.exceptions import NotFound, PreconditionFailed
+
+_ROOT = str(Path(__file__).resolve().parents[1])
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from app.extraction import (  # noqa: E402
+    EventTypes,
+    build_prompt,
+    extract,
+    fields_for,
+)
+from app.extraction import reference as ref  # noqa: E402
+from app.extraction.catalog import VERTICALS  # noqa: E402
+from app.extraction.dispositions import (  # noqa: E402
+    DISPOSITIONS as AGENTS_FILE,
+)
+from app.extraction.dispositions import parse_dispositions  # noqa: E402
+from app.extraction.reference import (  # noqa: E402
+    BUCKET_ENV,
+    DirStore,
+    GcsStore,
+    ReferenceDataError,
+    load_at_startup,
+    load_reference,
+    upload,
+)
+
+HEADER = "Field ID,Field,What the agent captures,Priority\n"
+UNIVERSAL = HEADER + "U-01,Contact,Who was met.,1\nU-03,Topic status,Per topic.,1\n"
+VERTICAL = HEADER + "".join(f",{v} heading,,\n{v}-01,{v} field,Something.,2\n" for v in VERTICALS)
+CAMPAIGNS = 'Name,Description,Industry__c\n"Sample Campaign A","About A.","HS - HOSPITALITY"\n'
+EVENT_TYPES = ('event_types:\n  - Meeting\n  - On-site visit\n  - Phone Call\n'
+               'rule: |\n  - Event type: "Meeting", "On-site visit" or "Phone Call".\n')
+DISPOSITIONS = ("dispositions:\n  - {name: A, code: 1, label: Create Opportunity, mapping_keywords: [order]}\n"
+                "not_covered: {name: N, code: 99, label: Outcome not covered}\n")
+
+
+def sources(tmp: Path, **over: str) -> dict[str, Path]:
+    """The four kinds as local files, as the upload command takes them."""
+    tmp.mkdir(parents=True, exist_ok=True)
+    texts = {"campaigns": CAMPAIGNS, "universal": UNIVERSAL, "vertical": VERTICAL,
+             "event_types": EVENT_TYPES, "dispositions": DISPOSITIONS, **over}
+    (tmp / "catalog").mkdir(exist_ok=True)
+    (tmp / "catalog" / "universal_fields.csv").write_text(texts["universal"], encoding="utf-8")
+    (tmp / "catalog" / "vertical_fields.csv").write_text(texts["vertical"], encoding="utf-8")
+    for name, file in (("campaigns", "campaign_topics.csv"), ("event_types", "event_types.yaml"),
+                       ("dispositions", "dispositions.yaml")):
+        (tmp / file).write_text(texts[name], encoding="utf-8")
+    return {"campaigns": tmp / "campaign_topics.csv", "catalog": tmp / "catalog",
+            "event_types": tmp / "event_types.yaml", "dispositions": tmp / "dispositions.yaml"}
+
+
+@pytest.fixture(autouse=True)
+def _no_loaded_reference(monkeypatch):
+    """Each test starts with nothing loaded at startup."""
+    monkeypatch.setattr(ref, "_current", None)
+
+
+@pytest.fixture
+def store(tmp_path) -> DirStore:
+    s = DirStore(tmp_path / "bucket")
+    upload(s, sources(tmp_path / "src"))
+    return s
+
+
+def files_in(store: DirStore) -> dict[str, bytes]:
+    return {p: store.read(p) for p in store.list("")}
+
+
+# --- loading through the manifest -----------------------------------------
+
+def test_the_manifest_names_one_version_of_each_and_all_four_load(store):
+    r = load_reference(store)
+    assert r.versions == {"campaigns": "v1", "catalog": "v1", "event_types": "v1", "dispositions": "v1"}
+    assert json.loads(store.read("manifest.json")) == r.versions
+    assert r.event_types.names == ("Meeting", "On-site visit", "Phone Call")
+    assert sorted(r.dispositions) == [1, 99] and r.registry.lookup("Sample Campaign A") is not None
+    assert [f.id for f in fields_for(r.catalog, "HS")] == ["U-01", "HS-01"]
+    assert set(store.list("")) == {"manifest.json", "campaigns/v1/campaign_topics.csv",
+                                   "catalog/v1/universal_fields.csv", "catalog/v1/vertical_fields.csv",
+                                   "event_types/v1/event_types.yaml", "dispositions/v1/dispositions.yaml"}
+
+
+@pytest.mark.parametrize("path", ["campaigns/v1/campaign_topics.csv", "catalog/v1/vertical_fields.csv",
+                                  "event_types/v1/event_types.yaml", "dispositions/v1/dispositions.yaml",
+                                  "manifest.json"])
+def test_a_missing_file_stops_the_load_naming_it(store, path):
+    (store.root / path).unlink()
+    with pytest.raises(ReferenceDataError, match=path.replace(".", r"\.") + ": not found"):
+        load_reference(store)
+
+
+@pytest.mark.parametrize("path,text,reason", [
+    ("campaigns/v1/campaign_topics.csv", 'Title,Description,Industry__c\n"A","x","y"\n', "no column Name"),
+    ("campaigns/v1/campaign_topics.csv", "Name,Description,Industry__c\n", "no campaigns"),
+    ("catalog/v1/universal_fields.csv", HEADER + "U-01,Contact,Who.,high\n", "not a number"),
+    ("catalog/v1/vertical_fields.csv", HEADER + "HS-01,F,x,1\n", "no fields for vertical MH"),
+    ("event_types/v1/event_types.yaml", "event_types: Meeting\n", "non-empty 'event_types' list"),
+    ("event_types/v1/event_types.yaml", "event_types: [Meeting, Meeting]\n", "listed twice"),
+    ("event_types/v1/event_types.yaml", "event_types: [Meeting]\n", "expected a 'rule'"),
+    ("event_types/v1/event_types.yaml", 'event_types: [Meeting, Call]\nrule: "- Event type: \\"Meeting\\"."\n',
+     "the rule does not name Call"),
+    ("dispositions/v1/dispositions.yaml", "dispositions: []\nnot_covered: {code: 98, label: x}\n", "no code 99"),
+    ("dispositions/v1/dispositions.yaml", "dispositions: [\n", "dispositions.yaml"),
+])
+def test_a_malformed_file_stops_the_load_naming_it(store, path, text, reason):
+    (store.root / path).write_text(text, encoding="utf-8")
+    with pytest.raises(ReferenceDataError) as err:
+        load_reference(store)
+    assert path.split("/")[0] in str(err.value) and reason in str(err.value)
+
+
+@pytest.mark.parametrize("manifest", ['{"campaigns": "v1"}', "[]", "not json",
+                                      '{"campaigns": "1", "catalog": "v1", "event_types": "v1", '
+                                      '"dispositions": "v1"}'])
+def test_a_bad_manifest_stops_the_load_naming_it(store, manifest):
+    store.replace("manifest.json", manifest.encode())
+    with pytest.raises(ReferenceDataError, match=r"manifest\.json"):
+        load_reference(store)
+
+
+def test_an_unreadable_file_is_named(store):
+    class Denied(DirStore):
+        def read(self, path):
+            if path.startswith("catalog/"):
+                raise PermissionError("403 storage.objects.get denied")
+            return super().read(path)
+    with pytest.raises(ReferenceDataError, match=r"catalog/v1/universal_fields\.csv: unreadable: PermissionError"):
+        load_reference(Denied(store.root))
+
+
+# --- uploading ---------------------------------------------------------------
+
+def test_a_new_version_is_added_beside_the_old_and_picked_up_on_the_next_load(store, tmp_path):
+    before = files_in(store)
+    newer = sources(tmp_path / "q3", campaigns=CAMPAIGNS + '"Sample Campaign B","About B.","MH - MULTIFAMILY"\n')
+    assert upload(store, {"campaigns": newer["campaigns"]})["campaigns"] == "v2"
+    after = files_in(store)
+    assert all(after[p] == data for p, data in before.items() if p != "manifest.json")   # v1 untouched
+    r = load_reference(store)
+    assert r.versions == {"campaigns": "v2", "catalog": "v1", "event_types": "v1", "dispositions": "v1"}
+    assert r.registry.lookup("Sample Campaign B") is not None
+    # going back is pointing the manifest at the old folder
+    store.replace("manifest.json", json.dumps(dict(r.versions, campaigns="v1")).encode())
+    assert load_reference(store).registry.lookup("Sample Campaign B") is None
+
+
+@pytest.mark.parametrize("kind,over", [
+    ("campaigns", {"campaigns": "Name\n"}),
+    ("catalog", {"universal": HEADER + "U-01,Contact,Who.,\n"}),
+    ("event_types", {"event_types": "event_types: []\n"}),
+    ("dispositions", {"dispositions": "dispositions:\n  - {code: 1}\nnot_covered: {code: 99, label: x}\n"}),
+])
+def test_an_invalid_file_is_not_uploaded_and_nothing_changes(store, tmp_path, kind, over):
+    before = files_in(store)
+    bad = sources(tmp_path / "bad", **over)
+    good = sources(tmp_path / "good")
+    with pytest.raises(ReferenceDataError):
+        upload(store, {"event_types": good["event_types"], kind: bad[kind]})   # one bad file stops all
+    assert files_in(store) == before
+
+
+def test_the_first_upload_needs_all_four(tmp_path):
+    empty = DirStore(tmp_path / "bucket")
+    with pytest.raises(ReferenceDataError, match=r"first upload needs all"):
+        upload(empty, {"campaigns": sources(tmp_path / "src")["campaigns"]})
+    assert empty.list("") == []
+
+
+def test_a_version_folder_is_never_overwritten(store, tmp_path):
+    store.create("campaigns/v2/campaign_topics.csv", b"left by an upload that stopped half way")
+    # the next version skips a folder that is already there
+    assert upload(store, {"campaigns": sources(tmp_path / "s")["campaigns"]})["campaigns"] == "v3"
+    with pytest.raises(FileExistsError):
+        store.create("campaigns/v1/campaign_topics.csv", b"x")
+
+
+def test_a_broken_manifest_is_not_written_over(store, tmp_path):
+    store.replace("manifest.json", b"{")
+    with pytest.raises(ReferenceDataError, match=r"manifest\.json"):
+        upload(store, sources(tmp_path / "s"))
+
+
+def test_the_command_checks_and_uploads(store, tmp_path, capsys):
+    assert ref.main(["check", "--store", str(store.root)]) == 0
+    assert "campaigns v1, catalog v1, event_types v1, dispositions v1" in capsys.readouterr().out
+    bad = sources(tmp_path / "bad", event_types="event_types: [\n")
+    assert ref.main(["upload", "--store", str(store.root), "--event-types", str(bad["event_types"])]) == 1
+    assert "event_types.yaml" in capsys.readouterr().err
+    good = sources(tmp_path / "good")
+    assert ref.main(["upload", "--store", str(store.root), "--event-types", str(good["event_types"])]) == 0
+    assert "event_types v2" in capsys.readouterr().out
+
+
+# --- the bucket ---------------------------------------------------------------
+
+class FakeBlob:
+    def __init__(self, bucket, name):
+        self.bucket, self.name = bucket, name
+
+    @property
+    def generation(self):
+        return self.bucket.generations.get(self.name)
+
+    def download_as_bytes(self, timeout=None, retry=None):
+        assert timeout and retry, "every bucket call has a time limit"
+        if self.name not in self.bucket.objects:
+            raise NotFound(self.name)
+        return self.bucket.objects[self.name]
+
+    def upload_from_string(self, data, if_generation_match=None, content_type=None, timeout=None):
+        assert timeout
+        if if_generation_match is not None and if_generation_match != (self.generation or 0):
+            raise PreconditionFailed(self.name)
+        self.bucket.objects[self.name] = data if isinstance(data, bytes) else data.encode()
+        self.bucket.last += 1
+        self.bucket.generations[self.name] = self.bucket.last
+
+
+class FakeBucket:
+    def __init__(self):
+        self.objects: dict[str, bytes] = {}
+        self.generations: dict[str, int] = {}
+        self.last = 0
+
+    def blob(self, name):
+        return FakeBlob(self, name)
+
+    def get_blob(self, name, timeout=None, retry=None):
+        assert timeout and retry
+        return FakeBlob(self, name) if name in self.objects else None
+
+    def list_blobs(self, prefix="", timeout=None, retry=None):
+        assert timeout and retry
+        return [FakeBlob(self, n) for n in self.objects if n.startswith(prefix)]
+
+
+def test_the_bucket_store_reads_lists_and_never_overwrites_a_version(tmp_path):
+    bucket = FakeBucket()
+    client = mock.Mock(bucket=mock.Mock(return_value=bucket))
+    gcs = GcsStore("sellntell-reference-test", client=client)
+    upload(gcs, sources(tmp_path / "src"))
+    assert gcs.name == "gs://sellntell-reference-test" and load_reference(gcs).versions["catalog"] == "v1"
+    with pytest.raises(FileExistsError):
+        gcs.create("catalog/v1/universal_fields.csv", b"x")
+    with pytest.raises(ReferenceDataError, match=r"gs://other/manifest\.json: not found"):
+        load_reference(GcsStore("other", client=mock.Mock(bucket=mock.Mock(return_value=FakeBucket()))))
+
+
+# --- the app and the records ----------------------------------------------------
+
+def test_startup_needs_the_bucket_setting():
+    with pytest.raises(ReferenceDataError, match=BUCKET_ENV):
+        load_at_startup(environ={})
+
+
+def test_startup_keeps_what_it_loaded(store):
+    loaded = load_at_startup(environ={}, store=store)
+    assert ref.current() is loaded
+
+
+def test_the_app_stops_at_startup_before_any_background_work(monkeypatch):
+    env = {"VERTEX_AI_AGENT_ENGINE_ID": "dummy-agent-engine-id", "GOOGLE_CLOUD_PROJECT": "dummy-project",
+           "BQ_ANALYTICS_ENABLED": "false"}
+    with mock.patch.dict(os.environ, env), \
+            mock.patch("google.auth.default", return_value=(mock.MagicMock(), "dummy-project")):
+        import app.main as main_mod  # noqa: PLC0415 - needs the environment above
+    started = mock.Mock()
+    monkeypatch.setattr(main_mod, "start_background_refresh", started)
+    monkeypatch.setattr(ref, "load_at_startup",
+                        mock.Mock(side_effect=ReferenceDataError("gs://b/catalog/v1/vertical_fields.csv: not found")))
+
+    async def enter():
+        async with main_mod.lifespan(main_mod.app):
+            pass
+    with pytest.raises(ReferenceDataError, match=r"vertical_fields\.csv"):
+        asyncio.run(enter())
+    started.assert_not_called()
+
+
+class FakeClient:
+    def __init__(self, reply):
+        self.reply = reply
+        self.models = self
+
+    def generate_content(self, *, model, contents, config):
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return type("R", (), {"text": self.reply, "usage_metadata": None})()
+
+
+def test_every_record_carries_the_version_ids(store):
+    r = load_reference(store)
+    reply = json.dumps({"event_type": "Phone Call", "executive_summary": "Short call.", "topics": [],
+                        "must_capture": {}})
+    ok = extract("Called the office.", [], "HS", fields_for(r.catalog, "HS"), client=FakeClient(reply),
+                 model="m", event_types=r.event_types, versions=r.versions)
+    assert ok.error is None and ok.reference_versions == r.versions
+    failed = extract("Called the office.", [], "HS", fields_for(r.catalog, "HS"),
+                     client=FakeClient(TimeoutError("t")), model="m", event_types=r.event_types,
+                     versions=r.versions)
+    assert failed.error_kind == "call" and failed.reference_versions == r.versions
+
+
+def test_the_event_types_come_from_the_reference_data(store, tmp_path):
+    only_meeting = 'event_types: [Meeting]\nrule: "- Event type: always \\"Meeting\\"."\n'
+    upload(store, {"event_types": sources(tmp_path / "s", event_types=only_meeting)["event_types"]})
+    r = load_reference(store)
+    reply = json.dumps({"event_type": "Phone Call", "executive_summary": "s", "topics": [], "must_capture": {}})
+    res = extract("Called.", [], "HS", fields_for(r.catalog, "HS"), client=FakeClient(reply), model="m",
+                  event_types=r.event_types)
+    assert res.error_kind == "reply"          # Phone Call is no longer one of them
+    assert extract("Called.", [], "HS", [], client=FakeClient(reply), model="m",
+                   event_types=EventTypes((), "")).error.endswith("event_types is empty")
+
+
+def test_no_event_types_are_written_into_the_app():
+    for path in (Path(_ROOT) / "app" / "extraction").glob("*.py"):
+        assert '"On-site visit"' not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_the_prompt_takes_the_event_type_rule_from_the_reference_data(store):
+    rule = load_reference(store).event_types.rule
+    assert f"Rules:\n{rule}- Topics:" in build_prompt("A short note.", [], "HS", event_rule=rule)
+
+
+# --- what an upload refuses (review round 1) ------------------------------------
+
+RULE = '  - Event type: "Meeting", "On-site visit" or "Phone Call".\n'
+
+
+@pytest.mark.parametrize("kind,over,reason", [
+    ("event_types", {"event_types": 'event_types: [Meeting, meeting]\nrule: |\n  - "Meeting" or "meeting".\n'},
+     "listed twice (case ignored)"),
+    ("event_types", {"event_types": 'event_types: [Meeting, \'Say "hi"\']\nrule: |\n  - "Meeting".\n'},
+     "no double quote"),
+    ("event_types", {"event_types": EVENT_TYPES.replace(RULE, RULE + "  " + "x" * ref.MAX_RULE_CHARS + "\n")},
+     f"at most {ref.MAX_RULE_CHARS}"),
+    ("dispositions", {"dispositions": DISPOSITIONS.replace("code: 1,", "code: true,")}, "whole-number code"),
+    ("dispositions", {"dispositions": DISPOSITIONS.replace("code: 1,", "code: 1.9,")}, "whole-number code"),
+    ("dispositions", {"dispositions": DISPOSITIONS.replace("code: 1,", "code: -1,")}, "0 or more"),
+    ("dispositions", {"dispositions": DISPOSITIONS.replace("label: Create Opportunity", "label: ''")}, "a label"),
+    ("dispositions", {"dispositions": DISPOSITIONS.replace("label: Create Opportunity", "label: null")}, "a label"),
+    ("dispositions", {"dispositions": DISPOSITIONS.replace("[order]", "order")}, "mapping_keywords"),
+    ("catalog", {"universal": UNIVERSAL.replace("Who was met.,1", "Who was met.,7")}, "priority 7"),
+    ("catalog", {"universal": UNIVERSAL.replace("U-01,Contact,", "U-01,,")}, "must both be given"),
+    ("catalog", {"universal": UNIVERSAL.replace("Who was met.", "")}, "must both be given"),
+    ("catalog", {"vertical": VERTICAL + "PL-01,New vertical field,Something.,1\n"}, "'PL-01'"),
+    ("catalog", {"universal": UNIVERSAL + "U-1,Typo,Something.,1\n"}, "'U-1'"),
+    ("catalog", {"universal": UNIVERSAL + "U\u201301,Typo,Something.,1\n"}, "U\u201301"),   # an en dash
+    ("catalog", {"universal": UNIVERSAL + "U_01,Typo,Something.,1\n"}, "'U_01'"),
+    ("catalog", {"universal": UNIVERSAL + "U 01,Typo,Something.,1\n"}, "'U 01'"),
+    ("catalog", {"universal": UNIVERSAL + "U-01a,Typo,Something.,1\n"}, "'U-01a'"),
+    ("catalog", {"universal": UNIVERSAL + "MH-1x,Typo,Something.,1\n"}, "'MH-1x'"),
+])
+def test_a_file_that_would_mislead_the_prompt_is_refused(store, tmp_path, kind, over, reason):
+    before = files_in(store)
+    with pytest.raises(ReferenceDataError) as err:
+        upload(store, {kind: sources(tmp_path / "bad", **over)[kind]})
+    assert reason in str(err.value)
+    assert files_in(store) == before
+
+
+def test_a_vertical_heading_row_is_still_skipped(store, tmp_path):
+    heading = VERTICAL + ",What governs the buy: price and access. | Calls in file: 1,,\n"
+    upload(store, {"catalog": sources(tmp_path / "s", vertical=heading)["catalog"]})
+    assert len(load_reference(store).catalog) == len(VERTICALS) + 2
+
+
+@pytest.mark.parametrize("make", [DirStore,
+                                  lambda root: GcsStore("b", client=mock.Mock(bucket=mock.Mock(
+                                      return_value=FakeBucket())))])
+def test_two_uploads_at_once_cannot_undo_each_other(tmp_path, make):
+    s = make(tmp_path / "bucket")
+    upload(s, sources(tmp_path / "src"))
+    newer = sources(tmp_path / "q3", campaigns=CAMPAIGNS + '"Sample Campaign B","About B.","MH - MULTIFAMILY"\n')
+    real_read, raced = ref.read_manifest, []
+
+    def the_other_upload_lands_first(store):
+        manifest = real_read(store)       # what this upload read ...
+        if not raced:
+            raced.append(1)
+            upload(store, {"catalog": newer["catalog"]})     # ... then the other one writes catalog v2
+        return manifest
+    with mock.patch.object(ref, "read_manifest", side_effect=the_other_upload_lands_first), \
+            pytest.raises(ReferenceDataError, match=r"changed while this upload ran.*campaigns/v2.*Run the upload again"):
+        upload(s, {"campaigns": newer["campaigns"]})
+    assert load_reference(s).versions == {"campaigns": "v1", "catalog": "v2", "event_types": "v1",
+                                          "dispositions": "v1"}     # the other upload's catalog stays
+    assert upload(s, {"campaigns": newer["campaigns"]})["campaigns"] == "v3"     # run again: skips the unused v2
+
+
+def test_gs_in_capitals_is_the_bucket_not_a_folder():
+    with mock.patch("google.cloud.storage.Client") as client:
+        assert ref.open_store("GS://some-bucket").name == "gs://some-bucket"
+    client.return_value.bucket.assert_called_once_with("some-bucket")
+
+
+def test_the_check_notes_what_it_accepts_but_a_person_should_see(store, tmp_path, capsys):
+    rows = (CAMPAIGNS + '"Sample Campaign C","About C.","MKTG"\n'
+            '"Sample Campaign A","Again.","HS - HOSPITALITY"\n')
+    upload(store, {"campaigns": sources(tmp_path / "s", campaigns=rows)["campaigns"]})
+    assert ref.main(["check", "--store", str(store.root)]) == 0
+    out = capsys.readouterr().out
+    assert "NOTE: campaigns: 1 campaign rows name no known vertical" in out
+    assert "used for any vertical without its own row" in out
+    # which is what lookup does: a title with only a MKTG row still describes an MH visit
+    assert load_reference(store).registry.lookup("Sample Campaign C", "MH").description == "About C."
+    assert "NOTE: campaigns: 1 titles are listed twice for the same vertical" in out and "Sample Campaign A" in out
+    assert "NOTE: dispositions: differ from the agent's dispositions.yaml" in out     # the test file has 2 codes
+
+
+def test_the_seed_and_the_agents_codes_pass_the_upload_check():
+    seed = Path(_ROOT) / "reference_seed" / "event_types.yaml"
+    assert ref.parse_event_types(seed.read_text(encoding="utf-8")).names == ("Meeting", "On-site visit", "Phone Call")
+    assert ref.NONE_FITS in parse_dispositions(AGENTS_FILE.read_text(encoding="utf-8"))
+
+
+def test_a_rule_padded_with_spaces_is_measured_as_the_prompt_gets_it():
+    padded = EVENT_TYPES + " " * (ref.MAX_RULE_CHARS + 100)
+    assert ref.parse_event_types(padded).rule.endswith('"Phone Call".\n')
+
+
+def test_the_eval_stops_when_the_catalog_and_the_golden_priorities_differ(store, monkeypatch):
+    # imported here: the runner imports the model client
+    from evals.extract_eval import run  # noqa: PLC0415
+    ours = {f.id: f.priority for f in load_reference(store).catalog}
+    monkeypatch.setattr(run, "load_priorities", lambda: dict(ours))
+    assert run._reference_and_priorities(str(store.root))[1] == ours
+    monkeypatch.setattr(run, "load_priorities", lambda: dict(ours, **{"U-01": 2}))
+    with pytest.raises(SystemExit, match=r"differ for 1 fields: U-01 \(catalog P1, golden P2\)"):
+        run._reference_and_priorities(str(store.root))
+    monkeypatch.setattr(run, "load_priorities", lambda: dict(ours, **{"U-99": 1}))
+    with pytest.raises(SystemExit, match=r"U-99 \(catalog P-, golden P1\)"):
+        run._reference_and_priorities(str(store.root))
+    with pytest.raises(SystemExit, match=r"No reference data"):
+        run._reference_and_priorities("")

@@ -15,7 +15,10 @@ The app starts automatically if nothing is running on port 8000, and stops
 afterwards. It needs the app's normal setup (`app/.env`,
 `gcloud auth application-default login`) in both modes: the summary judge
 calls Vertex. And it needs the golden data, which is not in the repo (see
-[The golden data](#the-golden-data)).
+[The golden data](#the-golden-data)). The app also reads the reference bucket
+at startup, so `app/.env` needs `SELLNTELL_REFERENCE_BUCKET` and your account
+read access to it; without them "The app did not start" -- `app.log` names
+the cause. The same holds for running the app locally.
 
 The harness follows the app's contract: `POST /api/sessions` seeds
 `planned_topics` and `campaign_type`, and the WebSocket takes only the ids
@@ -317,9 +320,14 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   record is settled (the evidence check, the U-10 number rule) needs a fresh
   run.
 - Each planned topic gets its short description (about 300 characters) from
-  the campaign registry, `evals/reference/campaign_topics.csv` (the Campaign
-  Topics export, repaired in code: a Replace All damaged its names), looked up
-  by the account's vertical. `--no-descriptions` runs on titles only.
+  the campaign registry (the Campaign Topics export, repaired in code: a
+  Replace All damaged its names), looked up by the account's vertical.
+  `--no-descriptions` runs on titles only.
+- The registry, the field catalog, the event types and the disposition codes
+  are the reference data the app reads (AIML-3195): `--reference
+  gs://<bucket>` or a local folder laid out like it, by default the bucket in
+  `SELLNTELL_REFERENCE_BUCKET`. Their version ids go in `summary.json`, on the
+  scorecard and on every saved row. See "Reference data" below.
 
 ## Updating the baseline (when a change is accepted as the new normal)
 
@@ -359,8 +367,41 @@ The folder holds `golden_v1.evalset.json`, `universal_fields.csv` and
 gcloud storage cp -r gs://sellntell-eval-np/topup gs://sellntell-eval-np/synthetic gs://sellntell-eval-np/reference evals/
 ```
 
-`reference/campaign_topics.csv` is the campaign registry (titles and
-descriptions) that `extract()` uses.
+`reference/campaign_topics.csv` is the Campaign Topics export, the source of
+the campaign registry's first version in the reference bucket.
+
+## Reference data (AIML-3195)
+
+`extract()`'s campaign registry, field catalog, event types and disposition
+codes live in their own bucket, apart from the golden data, so the app's run
+account can read them without reading the notes. Each kind is kept as numbered
+versions that are never overwritten, and `manifest.json` names the one in use:
+
+```text
+manifest.json                       {"campaigns": "v2", "catalog": "v1", ...}
+campaigns/v1/campaign_topics.csv
+catalog/v1/universal_fields.csv, vertical_fields.csv
+event_types/v1/event_types.yaml     the types and the prompt's rule for choosing one
+dispositions/v1/dispositions.yaml
+```
+
+The app loads them at startup (`SELLNTELL_REFERENCE_BUCKET`); a missing or
+malformed file stops startup, naming the file. A new version is checked, then
+uploaded, and is used from the app's next start:
+
+```powershell
+uv run python -m app.extraction.reference upload --store gs://<bucket> --campaigns <export.csv>
+uv run python -m app.extraction.reference check --store gs://<bucket>
+```
+
+An invalid file is not uploaded. Two uploads at once cannot undo each other:
+the second to finish is refused and says to run again. `check` and `upload`
+also print `NOTE:` lines for what they accept but you may want to fix (campaign
+rows no vertical reaches, a title listed twice for one vertical, codes that
+differ from the agent's own file). Going back is pointing the manifest at the
+older folder. The first upload needs all four (`--campaigns`, `--catalog
+<folder>`, `--event-types reference_seed/event_types.yaml`, `--dispositions
+app/voice_notes_agent/resources/dispositions.yaml`).
 
 Do not copy the golden data anywhere else. Without it, `run` stops with a
 message saying where it looked, and the data-dependent unit tests skip.
