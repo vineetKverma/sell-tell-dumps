@@ -116,24 +116,56 @@ And to Suresh on Teams:
 
 Send a screenshot of the open PR.
 
-## Step 18 -- dev, now (infra PR merged as 42a932f): check the bucket
+## Step 22 -- dev: upload v1 to the bucket, then start the app on it
 
-Don't create the bucket by hand: the workload apply that runs on merge
-creates it, and a hand-made one would make that apply fail. First, in
-hds-agent-infra on Bitbucket, open commit 42a932f on master and check its
-builds: wait until `cb-agentops-infra-np-workload-apply` is green (send a
-screenshot if it failed or is missing). Then, in PowerShell on dev:
+The bucket is up (Step 18 passed: US-CENTRAL1, uniform access, public access
+prevention enforced, versioning on, the four labels, objectViewer for
+sa-sellntell-dev-run). This puts the same v1 files you checked in Step 19
+into it, with your own login. In PowerShell on dev:
 
-    gcloud storage buckets describe gs://hds-sellntell-reference-dev --project prj-hds-np-data --format="yaml(name,location,uniform_bucket_level_access,public_access_prevention,versioning_enabled,labels)"
-    gcloud storage buckets get-iam-policy gs://hds-sellntell-reference-dev --format="yaml(bindings)"
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git switch feature/AIML-3195-reference-data
+git status --short
+git log --oneline -1
+gcloud storage ls gs://hds-sellntell-reference-dev
+uv run python -m app.extraction.reference upload --store gs://hds-sellntell-reference-dev --campaigns evals/reference/campaign_topics.csv --catalog evals/v1 --event-types reference_seed/event_types.yaml --dispositions app/voice_notes_agent/resources/dispositions.yaml
+gcloud storage ls -r gs://hds-sellntell-reference-dev
+uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
+(Get-Content app/.env) -contains "SELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev"
+```
 
-Expected: location US-CENTRAL1, uniform access true, public access
-prevention enforced, versioning true, the four labels; and a binding of
-roles/storage.objectViewer for sa-sellntell-dev-run. Send both outputs.
+Expected:
 
-## Next, once Step 18 is back
+- `git status` shows no changed tracked files; the last commit is f0d3350.
+- The first `ls` prints nothing (the bucket is empty). If it lists
+  anything, stop and send it.
+- The upload prints `gs://hds-sellntell-reference-dev: campaigns v1, catalog
+  v1, event_types v1, dispositions v1`, then `campaigns 658, fields 65,
+  event types 3, codes 11`, then the two `NOTE: campaigns:` lines, as in
+  Step 19. If it prints `ERROR:` (for example 403, no write access), stop
+  and send it.
+- `ls -r` shows `manifest.json` and the five files under `campaigns/v1/`,
+  `catalog/v1/`, `event_types/v1/`, `dispositions/v1/`.
+- `check` prints the same lines as the upload.
+- The last line prints `True`. If `False`, add the line
+  `SELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev` at the end of
+  app/.env, save, and run that line again.
 
-After the bucket check: upload v1 to the bucket and start the app against
-it on dev. Those steps come here then. The sell-n-tell PR (Step 21) merges
-only after both.
+Then start the app:
 
+```powershell
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Expected: a log line `Reference data loaded: campaigns v1, catalog v1,
+event_types v1, dispositions v1`, then `Application startup complete`. Stop
+it with Ctrl+C. If it prints `Startup stopped: reference data:`, send that.
+
+Send a screenshot of each part.
+
+## Next, once Step 22 is back
+
+The PR's two "before merge" conditions (bucket created, v1 uploaded and the
+app starts on it) are then met: a short PR comment, Jira and Teams lines for
+Suresh come here.
