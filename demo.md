@@ -8,18 +8,17 @@ replies; its steps come back then.
 
 ## Step 21 -- Bitbucket: open the sell-n-tell PR
 
-Open the link git printed (or Bitbucket > sell-n-tell > Create pull request):
-source `feature/AIML-3195-reference-data` (f0d3350), destination
-`development`. Reviewer: Suresh. Paste the title and description below.
+The bucket, v1 and the app start are all done on dev, so the description
+below no longer holds a "do not merge" note. If the PR is already open, edit
+its description to this one; otherwise open it from Bitbucket > sell-n-tell >
+Create pull request: source `feature/AIML-3195-reference-data` (f0d3350),
+destination `development`. Reviewer: Suresh.
 
 **Title**
 
 [AIML-3195] Reference data versioned in Cloud Storage, checked on upload
 
 **Description**
-
-Do not merge until the reference bucket exists and holds v1: the app does not
-start without it (see "Before merge").
 
 What changed
 
@@ -77,13 +76,17 @@ What changed
 Infra (hds-agent-infra, AIML-3446): the bucket `hds-sellntell-reference-dev`
 in prj-hds-np-data (versioning on, uniform access, public access prevention),
 read-only (objectViewer) for the dev run account, and the setting in the dev
-service's environment. Reviewed; merges after a fix to that repo's master.
+service's environment. Merged.
 
-Before merge
+Checked on dev
 
-1. The infra PR is merged and the bucket exists.
-2. v1 is uploaded with the command above; `check` loads it.
-3. The app starts against the bucket on dev.
+1. The bucket exists as above, with objectViewer for the dev run account.
+2. v1 is uploaded with the command above; `check` against the bucket loads
+   campaigns, catalog, event types and dispositions v1 (658 campaigns, 65
+   fields, 3 event types, 11 codes).
+3. The app starts on the bucket and logs `Reference data loaded: campaigns
+   v1, catalog v1, event_types v1, dispositions v1`; without
+   `SELLNTELL_REFERENCE_BUCKET` it stops at startup, naming the setting.
 
 Notes for review
 
@@ -106,47 +109,13 @@ input, two uploads at once (also against a mocked bucket), startup stopping
 before background work, and the version ids on every record. No test reaches
 the network.
 
-After it's open, post on AIML-3195 (Jira):
+Then post on AIML-3195 (Jira):
 
-> PR raised for the reference data in Cloud Storage (versioned files, checked uploads, version ids on every record); reviewed internally, tests pass on dev. Next: merge after the infra PR (AIML-3446) creates the bucket and v1 is uploaded.
+> Infra merged, the reference bucket is up with v1, and the app starts on it on dev; PR raised for the reference data in Cloud Storage.
+> Next: Suresh's review of the PR.
 
 And to Suresh on Teams:
 
-> Hi Suresh, the AIML-3195 PR is up for review: extract()'s reference data now comes from a versioned bucket, with checked uploads. It merges only after the infra PR creates the bucket and v1 is in.
+> Hi Suresh, the AIML-3195 PR is up for review: extract()'s reference data now comes from a versioned bucket, with checked uploads. The infra PR is merged, v1 is in the dev bucket and the app starts on it.
 
 Send a screenshot of the open PR.
-
-## Step 22 -- dev: add the bucket to app/.env, start the app on it
-
-Done: v1 is in gs://hds-sellntell-reference-dev (`check` against the bucket:
-campaigns v1, catalog v1, event_types v1, dispositions v1; 658 campaigns, 65
-fields, 3 event types, 11 codes, the two NOTE lines). Starting the app
-without the bucket line stopped it as intended, with `SELLNTELL_REFERENCE_BUCKET
-is not set: the reference-data bucket is required`.
-
-Left: app/.env has no bucket line yet. In PowerShell on dev:
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-Add-Content app/.env "`nSELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev"
-(Get-Content app/.env) -contains "SELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev"
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-Expected:
-
-- The second line prints `True`. The leading `` `n `` keeps the new line
-  apart if the file does not end in a newline; app/.env is not tracked, so
-  git does not change.
-- The app logs `Reference data loaded: campaigns v1, catalog v1,
-  event_types v1, dispositions v1`, then `Application startup complete`.
-  Stop it with Ctrl+C. If it prints `Startup stopped: reference data:`,
-  send that.
-
-Send a screenshot.
-
-## Next, once Step 22 is back
-
-The PR's two "before merge" conditions (bucket created, v1 uploaded and the
-app starts on it) are then met: a short PR comment, Jira and Teams lines for
-Suresh come here.
