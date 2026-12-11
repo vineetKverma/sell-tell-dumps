@@ -116,53 +116,34 @@ And to Suresh on Teams:
 
 Send a screenshot of the open PR.
 
-## Step 22 -- dev: upload v1 to the bucket, then start the app on it
+## Step 22 -- dev: add the bucket to app/.env, start the app on it
 
-The bucket is up (Step 18 passed: US-CENTRAL1, uniform access, public access
-prevention enforced, versioning on, the four labels, objectViewer for
-sa-sellntell-dev-run). This puts the same v1 files you checked in Step 19
-into it, with your own login. In PowerShell on dev:
+Done: v1 is in gs://hds-sellntell-reference-dev (`check` against the bucket:
+campaigns v1, catalog v1, event_types v1, dispositions v1; 658 campaigns, 65
+fields, 3 event types, 11 codes, the two NOTE lines). Starting the app
+without the bucket line stopped it as intended, with `SELLNTELL_REFERENCE_BUCKET
+is not set: the reference-data bucket is required`.
+
+Left: app/.env has no bucket line yet. In PowerShell on dev:
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
-git switch feature/AIML-3195-reference-data
-git status --short
-git log --oneline -1
-gcloud storage ls gs://hds-sellntell-reference-dev
-uv run python -m app.extraction.reference upload --store gs://hds-sellntell-reference-dev --campaigns evals/reference/campaign_topics.csv --catalog evals/v1 --event-types reference_seed/event_types.yaml --dispositions app/voice_notes_agent/resources/dispositions.yaml
-gcloud storage ls -r gs://hds-sellntell-reference-dev
-uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
+Add-Content app/.env "`nSELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev"
 (Get-Content app/.env) -contains "SELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev"
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Expected:
 
-- `git status` shows no changed tracked files; the last commit is f0d3350.
-- The first `ls` prints nothing (the bucket is empty). If it lists
-  anything, stop and send it.
-- The upload prints `gs://hds-sellntell-reference-dev: campaigns v1, catalog
-  v1, event_types v1, dispositions v1`, then `campaigns 658, fields 65,
-  event types 3, codes 11`, then the two `NOTE: campaigns:` lines, as in
-  Step 19. If it prints `ERROR:` (for example 403, no write access), stop
-  and send it.
-- `ls -r` shows `manifest.json` and the five files under `campaigns/v1/`,
-  `catalog/v1/`, `event_types/v1/`, `dispositions/v1/`.
-- `check` prints the same lines as the upload.
-- The last line prints `True`. If `False`, add the line
-  `SELLNTELL_REFERENCE_BUCKET=hds-sellntell-reference-dev` at the end of
-  app/.env, save, and run that line again.
+- The second line prints `True`. The leading `` `n `` keeps the new line
+  apart if the file does not end in a newline; app/.env is not tracked, so
+  git does not change.
+- The app logs `Reference data loaded: campaigns v1, catalog v1,
+  event_types v1, dispositions v1`, then `Application startup complete`.
+  Stop it with Ctrl+C. If it prints `Startup stopped: reference data:`,
+  send that.
 
-Then start the app:
-
-```powershell
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-Expected: a log line `Reference data loaded: campaigns v1, catalog v1,
-event_types v1, dispositions v1`, then `Application startup complete`. Stop
-it with Ctrl+C. If it prints `Startup stopped: reference data:`, send that.
-
-Send a screenshot of each part.
+Send a screenshot.
 
 ## Next, once Step 22 is back
 
