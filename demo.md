@@ -6,27 +6,7 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 23 -- dev: commit and push the review fixes
-
-Done on dev: the round 1 files are in, 11 files changed (440+, 90-), 915
-passed and 1 xfailed, golden wording 0 lines, ruff clean, and `check` and
-`set-version` work against the bucket. In PowerShell on dev:
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-git add app/extraction/catalog.py app/extraction/extract.py app/extraction/reference.py app/voice_notes_agent/resilience.py evals/README.md evals/extract_eval/compare.py evals/extract_eval/run.py tests/test_aiml_3013_resilience.py tests/test_extract_eval_runner.py tests/test_extraction.py tests/test_reference_data.py
-git status --short
-git commit -m "[AIML-3195] Review fixes: prompt markers, size cap, set-version, digests"
-git push
-git log --oneline -2
-```
-
-Expected: `git status` shows the 11 files as `M ` (staged) and only the three
-untracked files from before; the push goes to
-`origin/feature/AIML-3195-reference-data`; the log shows the new commit on
-top of f0d3350. Send a screenshot.
-
-## Step 24 -- after the push: replies on the PR
+## Step 24 -- replies on the PR (fixes pushed as d5679ff)
 
 Reply on each thread. Do not resolve yet: resolve each one after Suresh says it is verified.
 
