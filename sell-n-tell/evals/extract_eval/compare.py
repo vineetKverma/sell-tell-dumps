@@ -6,18 +6,34 @@ so a report is checked against the runs' own numbers, not retyped.
 Per run (the golden set unless --set): model, thinking, location, the key it
 was scored on (dataset sha256, first 8), what decides whether two runs compare
 (--limit, campaign descriptions, a labelling model, the judge, summaries not
-judged), means over the repeats, value accuracy, errors, dropped labels, cost
-and latency.
+judged, the reference data), means over the repeats, value accuracy, errors,
+dropped labels, cost and latency.
+
+``reference`` is the versions of campaigns/catalog/event types/dispositions
+the run read (c1/k1/e1/d1); ``ref_sha`` the first 8 of a sha256 over the bytes
+of all four, which differs whenever the data does, including a local folder
+whose "v1" was edited. Runs saved before AIML-3195 leave both blank.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
+KIND_LETTERS = (("campaigns", "c"), ("catalog", "k"), ("event_types", "e"), ("dispositions", "d"))
 COLUMNS = ("event_type", "topic_status", "over_claimed", "disposition", "faithfulness",
            "field_recall_P1", "field_recall_all", "field_invented_rate")
+
+
+def reference_columns(s: dict) -> dict:
+    versions, digests = s.get("reference") or {}, s.get("reference_sha256") or {}
+    ref = "/".join(f"{letter}{str(versions[k]).lstrip('v')}" for k, letter in KIND_LETTERS if k in versions)
+    sha = ""
+    if all(k in digests for k, _ in KIND_LETTERS):
+        sha = hashlib.sha256("".join(digests[k] for k, _ in KIND_LETTERS).encode("ascii")).hexdigest()[:8]
+    return {"reference": ref, "ref_sha": sha}
 
 
 def row(run: Path, set_name: str) -> dict:
@@ -34,6 +50,7 @@ def row(run: Path, set_name: str) -> dict:
             "limit": s.get("limit"), "descriptions": "yes" if s.get("registry") else "titles only",
             "labelling_model": "yes" if s.get("labelled_the_golden_set") else "no",
             "judge": s.get("judge_model"), "unjudged": entry.get("unjudged_summaries"),
+            **reference_columns(s),
             **{c: (scores.get(c) or {}).get("mean") for c in COLUMNS},
             "value_acc_P1": (entry.get("value_accuracy") or {}).get("P1"),
             "value_acc_all": (entry.get("value_accuracy") or {}).get("all"),
@@ -52,7 +69,7 @@ def row(run: Path, set_name: str) -> dict:
 
 def table(rows: list[dict]) -> str:
     head = ["run", "model", "thinking", "location", "key", "repeats", "limit", "descriptions",
-            "labelling_model", "judge", "unjudged", *COLUMNS, "value_acc_P1", "value_acc_all", "errors", "dropped",
+            "labelling_model", "judge", "unjudged", "reference", "ref_sha", *COLUMNS, "value_acc_P1", "value_acc_all", "errors", "dropped",
             "unconfirmed", "codes_to_99", "disp_key_99", "disp_key_real", "always_99", "usd_per_1k", "usd_per_1k_2027", "p50_s", "p95_s", "in_tok", "out_tok", "invalid"]
     def fmt(h, v):
         if v is None:

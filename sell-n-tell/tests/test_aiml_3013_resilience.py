@@ -283,6 +283,7 @@ def test_resilient_extract_retry_and_typed_error_on_exhaustion():
                 fields=mock_fields,
                 client=mock_client,
                 event_types=EventTypes(("Meeting",), '- Event type: "Meeting".'),
+                versions={"campaigns": "v1", "catalog": "v1", "event_types": "v1", "dispositions": "v1"},
                 max_retries=1,
                 initial_backoff_s=0.001,
             )
@@ -319,6 +320,7 @@ def test_resilient_extract_retry_and_typed_error_on_exhaustion():
                 fields=mock_fields,
                 client=mock_client_fast,
                 event_types=EventTypes(("Meeting",), '- Event type: "Meeting".'),
+                versions={"campaigns": "v1", "catalog": "v1", "event_types": "v1", "dispositions": "v1"},
                 max_retries=2,
                 initial_backoff_s=0.001,
             )

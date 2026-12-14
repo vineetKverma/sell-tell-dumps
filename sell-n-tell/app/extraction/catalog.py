@@ -65,8 +65,9 @@ def parse_catalog_file(text: str) -> list[Field]:
 
 
 def load_catalog(folder: Path) -> list[Field]:
+    # Bytes, as the bucket reader: read_text would turn CRLF inside a quoted cell into LF.
     return [f for name in CATALOG_FILES
-            for f in parse_catalog_file((folder / name).read_text(encoding="utf-8-sig"))]
+            for f in parse_catalog_file((folder / name).read_bytes().decode("utf-8-sig"))]
 
 
 def fields_for(catalog: list[Field], vertical: str) -> list[Field]:

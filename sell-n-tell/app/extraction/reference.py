@@ -13,12 +13,14 @@ overwritten, plus a manifest naming the version in use:
 The app loads it once at startup (``load_at_startup``); a missing,
 unreadable or malformed file stops startup with a message naming the file.
 A new version goes in with ``upload`` (validated first; an invalid file is not
-uploaded) and is picked up at the next start, with no new image. The app and
+uploaded) and is picked up at the next start, with no new image; going back is
+``set-version``, with the same checks. The app and
 the eval read it through the same ``load_reference``, and every record and
 eval report carries the four version ids (``Reference.versions``).
 
     uv run python -m app.extraction.reference check  --store gs://<bucket>
     uv run python -m app.extraction.reference upload --store gs://<bucket> --campaigns <csv>
+    uv run python -m app.extraction.reference set-version --store gs://<bucket> --kind campaigns --version v1
 
 ``--store`` is ``gs://<bucket>`` or a local folder laid out the same way.
 """
@@ -63,6 +65,12 @@ _VERSION = re.compile(r"^v([1-9]\d*)$")
 # The rule goes into every prompt as it is; a cap keeps a pasted document out.
 MAX_RULE_CHARS = 2000
 MAX_EVENT_TYPE_CHARS = 40
+# Every instance downloads every file at startup: a wrong file (a whole export)
+# is refused at upload, not found at the next deploy. The campaign export is
+# about 0.5 MB.
+MAX_FILE_BYTES = 5_000_000
+# The dictation block's markers in the prompt; the rule and types cannot hold them.
+BLOCK_MARKERS = ("<<<", ">>>")
 # A bucket read that hangs stops startup after this many seconds, not the
 # client's default of about two minutes.
 GCS_TIMEOUT_S = 10
@@ -85,6 +93,8 @@ class Reference:
     event_types: EventTypes
     dispositions: dict[int, str]
     versions: dict[str, str] = field(default_factory=dict)   # kind -> "v1"; goes on every record
+    # kind -> sha256 of the bytes read: a local folder's "v1" can hold anything
+    digests: dict[str, str] = field(default_factory=dict)
 
 
 # --- where the files live -------------------------------------------------
@@ -141,8 +151,15 @@ class GcsStore:
         # Imported here, so tests and a local-folder run never load the client.
         from google.cloud.storage.retry import DEFAULT_RETRY  # noqa: PLC0415
         if client is None:
+            from google.auth.exceptions import (  # noqa: PLC0415
+                DefaultCredentialsError,
+            )
             from google.cloud import storage  # noqa: PLC0415
-            client = storage.Client()
+            try:
+                client = storage.Client()
+            except DefaultCredentialsError:
+                raise ReferenceDataError(f"gs://{bucket}: no Google credentials: run "
+                                         "gcloud auth application-default login") from None
         self._bucket = client.bucket(bucket)
         self._limits = {"timeout": GCS_TIMEOUT_S, "retry": DEFAULT_RETRY.with_timeout(GCS_RETRY_S)}
         self.name = f"gs://{bucket}"
@@ -198,6 +215,19 @@ def _text(data: bytes) -> str:
     return data.decode("utf-8-sig")
 
 
+def _event_type_names(types: list) -> tuple[str, ...]:
+    if not all(isinstance(t, str) and t.strip() for t in types):
+        raise ValueError("every event type must be non-empty text")
+    names = tuple(t.strip() for t in types)
+    bad = [n for n in names if '"' in n or "\n" in n or len(n) > MAX_EVENT_TYPE_CHARS]
+    if bad:
+        raise ValueError(f"an event type must be one line of at most {MAX_EVENT_TYPE_CHARS} "
+                         f"characters, with no double quote: {bad[0][:60]!r}")
+    if len({n.casefold() for n in names}) != len(names):
+        raise ValueError("an event type is listed twice (case ignored)")
+    return names
+
+
 def parse_event_types(text: str) -> EventTypes:
     """The event types and the prompt's rule for choosing one. The rule must
     name every type in double quotes, so no type is left without a rule.
@@ -209,20 +239,15 @@ def parse_event_types(text: str) -> EventTypes:
     types = data.get("event_types") if isinstance(data, dict) else None
     if not isinstance(types, list) or not types:
         raise ValueError("expected a non-empty 'event_types' list")
-    if not all(isinstance(t, str) and t.strip() for t in types):
-        raise ValueError("every event type must be non-empty text")
-    names = tuple(t.strip() for t in types)
-    bad = [n for n in names if '"' in n or "\n" in n or len(n) > MAX_EVENT_TYPE_CHARS]
-    if bad:
-        raise ValueError(f"an event type must be one line of at most {MAX_EVENT_TYPE_CHARS} "
-                         f"characters, with no double quote: {bad[0][:60]!r}")
-    if len({n.casefold() for n in names}) != len(names):
-        raise ValueError("an event type is listed twice (case ignored)")
+    names = _event_type_names(types)
     rule = data.get("rule")
     if not isinstance(rule, str) or not rule.strip().startswith("- "):
         raise ValueError("expected a 'rule' for choosing the event type, starting with '- '")
     if len(rule.rstrip()) > MAX_RULE_CHARS:     # as it goes into the prompt
         raise ValueError(f"the rule has {len(rule.rstrip())} characters; at most {MAX_RULE_CHARS}")
+    if any(m in s for s in (*names, rule) for m in BLOCK_MARKERS):
+        raise ValueError(f"{' and '.join(BLOCK_MARKERS)} mark the dictation in the prompt; "
+                         "the event types and the rule cannot hold them")
     unnamed = [n for n in names if f'"{n}"' not in rule]
     if unnamed:
         raise ValueError(f"the rule does not name {', '.join(unnamed)}")
@@ -240,27 +265,34 @@ def _check_catalog(fields: list[Field]) -> None:
         raise ValueError(f"no fields for vertical {', '.join(absent)}")
 
 
+def _parse_catalog(files: dict[str, bytes], where: str, fail) -> list[Field]:
+    fields: list[Field] = []
+    for name in CATALOG_FILES:
+        try:
+            part = parse_catalog_file(_text(files[name]))
+        except Exception as exc:
+            raise fail(name, exc) from None
+        if not part:
+            raise fail(name, ValueError("no fields"))
+        fields += part
+    try:
+        _check_catalog(fields)
+    except ValueError as exc:
+        raise ReferenceDataError(f"{where}: {exc}") from None
+    return fields
+
+
 def parse_kind(kind: str, files: dict[str, bytes], where: str):
     """One kind's data from its files' bytes. Any problem is a
     ReferenceDataError naming the file (``where`` is its folder)."""
     def fail(name: str, exc: Exception) -> ReferenceDataError:
         return ReferenceDataError(f"{where}/{name}: {exc}")
 
+    for name, data in files.items():
+        if len(data) > MAX_FILE_BYTES:
+            raise fail(name, ValueError(f"{len(data):,} bytes; at most {MAX_FILE_BYTES:,}"))
     if kind == "catalog":
-        fields: list[Field] = []
-        for name in CATALOG_FILES:
-            try:
-                part = parse_catalog_file(_text(files[name]))
-            except Exception as exc:
-                raise fail(name, exc) from None
-            if not part:
-                raise fail(name, ValueError("no fields"))
-            fields += part
-        try:
-            _check_catalog(fields)
-        except ValueError as exc:
-            raise ReferenceDataError(f"{where}: {exc}") from None
-        return fields
+        return _parse_catalog(files, where, fail)
     (name,) = KINDS[kind]
     try:
         if kind == "campaigns":
@@ -290,6 +322,10 @@ def read_manifest(store: Store) -> dict[str, str]:
         raise ReferenceDataError(f"{where}: not found") from None
     except Exception as exc:
         raise ReferenceDataError(f"{where}: {type(exc).__name__}: {exc}"[:300]) from None
+    return _check_manifest(manifest, where)
+
+
+def _check_manifest(manifest: object, where: str) -> dict[str, str]:
     if not isinstance(manifest, dict) or set(manifest) != set(KINDS):
         got = sorted(manifest) if isinstance(manifest, dict) else type(manifest).__name__
         raise ReferenceDataError(f"{where}: expected exactly {sorted(KINDS)}, got {got}")
@@ -299,11 +335,22 @@ def read_manifest(store: Store) -> dict[str, str]:
     return manifest
 
 
-def load_reference(store: Store) -> Reference:
-    """The four files the manifest names, read and checked."""
-    manifest = read_manifest(store)
+def _digest(files: dict[str, bytes]) -> str:
+    h = hashlib.sha256()
+    for name in sorted(files):
+        h.update(name.encode("utf-8") + b"\0" + hashlib.sha256(files[name]).digest())
+    return h.hexdigest()
+
+
+def load_reference(store: Store, manifest: dict[str, str] | None = None) -> Reference:
+    """The four files the manifest names, read and checked. With ``manifest``
+    given, the set it would name, before it is written."""
+    if manifest is None:
+        manifest = read_manifest(store)
+    else:
+        manifest = _check_manifest(manifest, f"{store.name}/{MANIFEST} (new)")
     versions = {kind: manifest[kind] for kind in KINDS}
-    data = {}
+    data, digests = {}, {}
     for kind, version in versions.items():
         folder = f"{kind}/{version}"
         files = {}
@@ -316,14 +363,16 @@ def load_reference(store: Store) -> Reference:
                 raise ReferenceDataError(
                     f"{store.name}/{folder}/{name}: unreadable: {type(exc).__name__}: {exc}"[:300]) from None
         data[kind] = parse_kind(kind, files, f"{store.name}/{folder}")
+        digests[kind] = _digest(files)
     return Reference(data["campaigns"], data["catalog"], data["event_types"], data["dispositions"],
-                     dict(versions))
+                     dict(versions), digests)
 
 
 def notes(ref: Reference) -> list[str]:
-    """What a check reports without refusing the data: campaign rows no visit
-    can reach, and codes that differ from the agent's own disposition file,
-    which the live agent still reads until it retires."""
+    """What a check reports without refusing the data: campaign rows tagged
+    with no known vertical, rows hidden behind an earlier row of the same
+    title for the same vertical, and codes that differ from the agent's own
+    disposition file, which the live agent still reads until it retires."""
     out = [f"campaigns: {n}" for n in ref.registry.notes()]
     try:
         bundled = parse_dispositions(DISPOSITIONS.read_text(encoding="utf-8"))
@@ -374,16 +423,22 @@ def _read_source(kind: str, source: Path) -> dict[str, bytes]:
     """A kind's files from a local file (one-file kinds) or folder (the catalog)."""
     names = KINDS[kind]
     if source.is_dir():
-        return {n: (source / n).read_bytes() for n in names if (source / n).is_file()}
-    if len(names) == 1 and source.is_file():
-        return {names[0]: source.read_bytes()}
-    return {}
+        paths = {n: source / n for n in names if (source / n).is_file()}
+    elif len(names) == 1 and source.is_file():
+        paths = {names[0]: source}
+    else:
+        return {}
+    for path in paths.values():     # before reading it: a whole export is not loaded to be refused
+        if path.stat().st_size > MAX_FILE_BYTES:
+            raise ReferenceDataError(f"{path}: {path.stat().st_size:,} bytes; at most {MAX_FILE_BYTES:,}")
+    return {n: p.read_bytes() for n, p in paths.items()}
 
 
 def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
     """Check every given kind, then write each as its next version and point
-    the manifest at it. Nothing is written unless all of them pass. Kinds not
-    given keep their version; the first upload needs all four."""
+    the manifest at it. Nothing is written unless all of them pass, and the
+    manifest moves only if the whole set it would name loads. Kinds not given
+    keep their version; the first upload needs all four."""
     unknown = set(sources) - set(KINDS)
     if unknown:
         raise ReferenceDataError(f"unknown kind {', '.join(sorted(unknown))}")
@@ -415,16 +470,43 @@ def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
             except FileExistsError:     # another upload got there first; the manifest is untouched
                 raise ReferenceDataError(f"{store.name}/{kind}/{version}/{name}: already exists") from None
         new[kind] = version
+    folders = ", ".join(f"{k}/{v}" for k, v in new.items() if manifest.get(k) != v)
+    _switch(store, new, generation, "upload", f"{folders} were written but are not used")
+    return new
+
+
+def set_version(store: Store, kind: str, version: str) -> dict[str, str]:
+    """Point one kind at a version already in the store (going back, or
+    forward again), with the same checks as an upload: the set it would name
+    must load, and the manifest must not have changed since it was read."""
+    if kind not in KINDS:
+        raise ReferenceDataError(f"unknown kind {kind!r}; one of {', '.join(KINDS)}")
+    if not _VERSION.match(version):
+        raise ReferenceDataError(f"{version!r}: not a version like v1")
+    generation = store.generation(MANIFEST)
+    manifest = read_manifest(store)
+    if manifest[kind] == version:
+        return manifest
+    new = {**manifest, kind: version}
+    _switch(store, new, generation, "set-version", "nothing was changed")
+    return new
+
+
+def _switch(store: Store, new: dict[str, str], generation: object, action: str, otherwise: str) -> None:
+    """Write the manifest, only if the set it names loads and nobody wrote the
+    manifest since ``generation`` was read; then read it back as the app will."""
+    try:
+        load_reference(store, new)
+    except ReferenceDataError as exc:
+        raise ReferenceDataError(f"{exc}; {store.name}/{MANIFEST} was not changed") from None
     try:
         store.replace(MANIFEST, (json.dumps(new, indent=1, sort_keys=True) + "\n").encode("utf-8"),
                       expected=generation)
     except StaleWrite:      # another upload changed it: writing ours would undo theirs
-        folders = ", ".join(f"{k}/{v}" for k, v in new.items() if manifest.get(k) != v)
         raise ReferenceDataError(
-            f"{store.name}/{MANIFEST} changed while this upload ran (another upload?), so it was not "
-            f"updated; {folders} were written but are not used. Run the upload again.") from None
+            f"{store.name}/{MANIFEST} changed while this {action} ran (another upload?), so it was not "
+            f"updated; {otherwise}. Run the {action} again.") from None
     load_reference(store)     # what the app will read at its next start
-    return new
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -438,19 +520,25 @@ def main(argv: list[str] | None = None) -> int:
     up.add_argument("--catalog", type=Path, help="folder with universal_fields.csv and vertical_fields.csv")
     up.add_argument("--event-types", type=Path, help="event_types.yaml")
     up.add_argument("--dispositions", type=Path, help="dispositions.yaml")
+    sv = sub.add_parser("set-version", help="point one kind at a version already uploaded (e.g. go back)")
+    sv.add_argument("--store", required=True, help="gs://<bucket> or a local folder")
+    sv.add_argument("--kind", required=True, choices=tuple(KINDS))
+    sv.add_argument("--version", required=True, help="an uploaded version, e.g. v1")
     args = ap.parse_args(argv)
+    sources = {}
+    if args.cmd == "upload":
+        sources = {k: v for k, v in (("campaigns", args.campaigns), ("catalog", args.catalog),
+                                     ("event_types", args.event_types),
+                                     ("dispositions", args.dispositions)) if v}
+        if not sources:
+            ap.error("give at least one of --campaigns, --catalog, --event-types, --dispositions")
     try:
         store = open_store(args.store)
-        if args.cmd == "check":
-            ref = load_reference(store)
-        else:
-            sources = {k: v for k, v in (("campaigns", args.campaigns), ("catalog", args.catalog),
-                                         ("event_types", args.event_types),
-                                         ("dispositions", args.dispositions)) if v}
-            if not sources:
-                ap.error("give at least one of --campaigns, --catalog, --event-types, --dispositions")
+        if args.cmd == "set-version":
+            set_version(store, args.kind, args.version)
+        elif args.cmd == "upload":
             upload(store, sources)
-            ref = load_reference(store)
+        ref = load_reference(store)
     except ReferenceDataError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

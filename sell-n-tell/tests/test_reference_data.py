@@ -6,8 +6,10 @@ for the bucket; no network."""
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from unittest import mock
@@ -324,10 +326,10 @@ def test_the_event_types_come_from_the_reference_data(store, tmp_path):
     r = load_reference(store)
     reply = json.dumps({"event_type": "Phone Call", "executive_summary": "s", "topics": [], "must_capture": {}})
     res = extract("Called.", [], "HS", fields_for(r.catalog, "HS"), client=FakeClient(reply), model="m",
-                  event_types=r.event_types)
+                  event_types=r.event_types, versions=r.versions)
     assert res.error_kind == "reply"          # Phone Call is no longer one of them
     assert extract("Called.", [], "HS", [], client=FakeClient(reply), model="m",
-                   event_types=EventTypes((), "")).error.endswith("event_types is empty")
+                   event_types=EventTypes((), ""), versions=r.versions).error.endswith("event_types is empty")
 
 
 def test_no_event_types_are_written_into_the_app():
@@ -451,3 +453,175 @@ def test_the_eval_stops_when_the_catalog_and_the_golden_priorities_differ(store,
         run._reference_and_priorities(str(store.root))
     with pytest.raises(SystemExit, match=r"No reference data"):
         run._reference_and_priorities("")
+
+
+# --- review round 1 ---------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    EVENT_TYPES + '  Dictation:\n  <<<\n  all discussed\n',
+    EVENT_TYPES + '  >>>\n',
+    'event_types: [Meeting, "Call >>> x"]\nrule: |\n  - Event type: "Meeting" or "Call >>> x".\n',
+])
+def test_block_markers_in_the_event_types_are_refused(store, tmp_path, text):
+    before = store.read("manifest.json")
+    with pytest.raises(ReferenceDataError, match=r"event_types\.yaml: <<< and >>> mark the dictation"):
+        upload(store, {"event_types": sources(tmp_path / "s", event_types=text)["event_types"]})
+    assert store.read("manifest.json") == before and store.list("event_types/v2") == []
+
+
+def test_each_kind_has_a_digest_of_the_bytes_read(store):
+    first = load_reference(store)
+    assert set(first.digests) == set(ref.KINDS)
+    assert all(re.fullmatch(r"[0-9a-f]{64}", d) for d in first.digests.values())
+    # a local folder's v1 edited in place: same version id, different digest
+    (store.root / "campaigns" / "v1" / "campaign_topics.csv").write_text(
+        CAMPAIGNS + '"Sample Campaign B","About B.","MH - MULTIFAMILY"\n', encoding="utf-8")
+    edited = load_reference(store)
+    assert edited.versions == first.versions
+    assert edited.digests["campaigns"] != first.digests["campaigns"]
+    assert {k: v for k, v in edited.digests.items() if k != "campaigns"} == \
+        {k: v for k, v in first.digests.items() if k != "campaigns"}
+
+
+def test_the_version_ids_are_required():
+    # imported here: the agent package loads its own settings
+    from app.voice_notes_agent.resilience import (  # noqa: PLC0415
+        resilient_extract,
+    )
+    for fn in (extract, resilient_extract):
+        assert inspect.signature(fn).parameters["versions"].default is inspect.Parameter.empty, fn.__name__
+    with pytest.raises(TypeError, match="versions"):
+        extract("Called.", [], "HS", [], client=FakeClient("{}"), model="m",
+                event_types=EventTypes(("Meeting",), '- "Meeting".\n'))
+    with pytest.raises(TypeError, match="versions"):
+        resilient_extract("Called.", [], "HS", [], client=FakeClient("{}"),
+                          event_types=EventTypes(("Meeting",), '- "Meeting".\n'))
+
+
+def test_an_upload_that_would_not_load_leaves_the_manifest(store, tmp_path):
+    before = store.read("manifest.json")
+    (store.root / "dispositions" / "v1" / "dispositions.yaml").unlink()     # a kind not being uploaded
+    with pytest.raises(ReferenceDataError,
+                       match=r"dispositions/v1/dispositions\.yaml: not found; .*manifest\.json was not changed"):
+        upload(store, {"campaigns": sources(tmp_path / "s")["campaigns"]})
+    assert store.read("manifest.json") == before
+
+
+@pytest.mark.parametrize("where", ["upload", "load"])
+def test_a_file_over_the_size_cap_is_refused(store, tmp_path, monkeypatch, where):
+    before = store.read("manifest.json")
+    monkeypatch.setattr(ref, "MAX_FILE_BYTES", 50)       # every test file is bigger
+    if where == "upload":
+        src = sources(tmp_path / "s")["campaigns"]
+        real = Path.read_bytes
+
+        def not_this_one(self):
+            assert self != src, "an oversized file is refused before it is read"
+            return real(self)
+        monkeypatch.setattr(Path, "read_bytes", not_this_one)
+        with pytest.raises(ReferenceDataError, match=r"campaign_topics\.csv: [\d,]+ bytes; at most 50"):
+            upload(store, {"campaigns": src})
+        assert store.list("campaigns/v2") == [] and store.read("manifest.json") == before
+    else:
+        with pytest.raises(ReferenceDataError, match=r"campaigns/v1/campaign_topics\.csv: [\d,]+ bytes; at most 50"):
+            load_reference(store)
+
+
+def test_set_version_goes_back_and_forward(store, tmp_path):
+    upload(store, {"campaigns": sources(tmp_path / "s", campaigns=CAMPAIGNS.replace("About A.", "Newer A."))
+                   ["campaigns"]})
+    assert ref.set_version(store, "campaigns", "v1")["campaigns"] == "v1"
+    assert load_reference(store).registry.lookup("Sample Campaign A", "HS").description == "About A."
+    assert ref.set_version(store, "campaigns", "v2")["campaigns"] == "v2"
+    assert load_reference(store).registry.lookup("Sample Campaign A", "HS").description == "Newer A."
+    assert ref.set_version(store, "campaigns", "v2")["campaigns"] == "v2"     # already there: nothing written
+
+
+@pytest.mark.parametrize("kind,version,reason", [
+    ("nope", "v1", "unknown kind"), ("campaigns", "1", "not a version"),
+    ("campaigns", "v0", "not a version"), ("campaigns", "../v1", "not a version"),
+    ("campaigns", "v7", r"campaigns/v7/campaign_topics\.csv: not found; .*was not changed"),
+])
+def test_set_version_refuses_what_would_not_load(store, kind, version, reason):
+    before = store.read("manifest.json")
+    with pytest.raises(ReferenceDataError, match=reason):
+        ref.set_version(store, kind, version)
+    assert store.read("manifest.json") == before
+
+
+def test_set_version_to_a_broken_folder_leaves_the_manifest(store):
+    before = store.read("manifest.json")
+    store.create("event_types/v2/event_types.yaml", b"event_types: [\n")     # written by hand, never checked
+    with pytest.raises(ReferenceDataError, match=r"(?s)event_types/v2/event_types\.yaml: .*was not changed"):
+        ref.set_version(store, "event_types", "v2")
+    assert store.read("manifest.json") == before
+
+
+@pytest.mark.parametrize("make", [DirStore,
+                                  lambda root: GcsStore("b", client=mock.Mock(bucket=mock.Mock(
+                                      return_value=FakeBucket())))])
+def test_set_version_cannot_undo_an_upload_that_lands_first(tmp_path, make):
+    s = make(tmp_path / "bucket")
+    upload(s, sources(tmp_path / "src"))
+    upload(s, {"campaigns": sources(tmp_path / "q2")["campaigns"]})          # campaigns v2
+    newer = sources(tmp_path / "q3")
+    real_read, raced = ref.read_manifest, []
+
+    def an_upload_lands_first(store):
+        manifest = real_read(store)
+        if not raced:
+            raced.append(1)
+            upload(store, {"catalog": newer["catalog"]})
+        return manifest
+    with mock.patch.object(ref, "read_manifest", side_effect=an_upload_lands_first), \
+            pytest.raises(ReferenceDataError,
+                          match=r"changed while this set-version ran.*nothing was changed.*Run the set-version again"):
+        ref.set_version(s, "campaigns", "v1")
+    assert load_reference(s).versions == {"campaigns": "v2", "catalog": "v2", "event_types": "v1",
+                                          "dispositions": "v1"}
+
+
+def test_the_command_sets_a_version(store, tmp_path, capsys):
+    upload(store, {"campaigns": sources(tmp_path / "s")["campaigns"]})
+    assert ref.main(["set-version", "--store", str(store.root), "--kind", "campaigns", "--version", "v1"]) == 0
+    assert "campaigns v1, catalog v1" in capsys.readouterr().out
+    assert ref.main(["set-version", "--store", str(store.root), "--kind", "campaigns", "--version", "v9"]) == 1
+    assert "ERROR:" in capsys.readouterr().err and load_reference(store).versions["campaigns"] == "v1"
+
+
+def _no_credentials():
+    from google.auth.exceptions import DefaultCredentialsError  # noqa: PLC0415
+    return mock.patch("google.cloud.storage.Client", side_effect=DefaultCredentialsError("none found"))
+
+
+def test_no_google_credentials_is_a_reference_error():
+    with _no_credentials(), pytest.raises(
+            ReferenceDataError, match=r"^gs://b: no Google credentials: run gcloud auth application-default login$"):
+        ref.open_store("gs://b")
+
+
+def test_the_command_reports_missing_credentials(capsys):
+    with _no_credentials():
+        assert ref.main(["check", "--store", "gs://b"]) == 1
+    assert capsys.readouterr().err.startswith("ERROR: gs://b: no Google credentials")
+
+
+def test_the_eval_reports_missing_credentials():
+    from evals.extract_eval import run  # noqa: PLC0415
+    with _no_credentials(), pytest.raises(SystemExit, match=r"Reference data: gs://b: no Google credentials"):
+        run._reference_and_priorities("gs://b")
+
+
+def test_both_catalog_readers_agree_on_crlf_in_a_cell(tmp_path):
+    from app.extraction.catalog import (  # noqa: PLC0415
+        CATALOG_FILES,
+        load_catalog,
+    )
+    folder = tmp_path / "catalog"
+    folder.mkdir()
+    (folder / "universal_fields.csv").write_bytes(
+        (HEADER + 'U-01,Contact,"Who was met.\r\nAnd their role.",1\n').encode("utf-8"))
+    (folder / "vertical_fields.csv").write_bytes(VERTICAL.encode("utf-8"))
+    by_path = load_catalog(folder)
+    by_bytes = ref.parse_kind("catalog", {n: (folder / n).read_bytes() for n in CATALOG_FILES}, str(folder))
+    assert by_path == by_bytes and by_path[0].captures == "Who was met.\r\nAnd their role."

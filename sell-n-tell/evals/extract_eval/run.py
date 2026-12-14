@@ -144,7 +144,7 @@ def _client(location: str):
 
 def run_once(cases, catalog, client, model: str, registry, judge, thinking=None,
              dispositions: dict[int, str] | None = None, *, event_types: EventTypes,
-             versions: dict[str, str] | None = None) -> list[dict]:
+             versions: dict[str, str]) -> list[dict]:
     """One pass over the cases: extract, score, judge. Returns per-case rows."""
     codes = bool(dispositions)
 
@@ -383,6 +383,8 @@ def main() -> None:
                    "labelled_the_golden_set": args.model in LABELLING_MODELS,
                    "registry": None if registry is None else "campaign_topics.csv",
                    "reference": reference.versions, "reference_store": args.reference,
+                   # a local folder's v1 can hold anything: the bytes read, per kind
+                   "reference_sha256": reference.digests,
                    "limit": args.limit, "dataset_sha256": dataset_sha256(EVALSET),
                    "scored_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sets": {}}
 
@@ -437,7 +439,10 @@ def main() -> None:
         card = (scorecard(title, runs, per_case, meta) if runs else
                 f"# Eval scorecard: {title}\n\n## Overall\n\nNo call succeeded.\n\n## Must-capture fields\n")
         if summary.get("reference"):     # the reference data's versions this run used (AIML-3195)
-            card += "\nReference data: " + ", ".join(f"{k} {v}" for k, v in summary["reference"].items()) + "\n"
+            digests = summary.get("reference_sha256") or {}
+            card += "\nReference data: " + ", ".join(
+                f"{k} {v}" + (f" (sha256 {digests[k][:8]})" if k in digests else "")
+                for k, v in summary["reference"].items()) + "\n"
         skip = [] if args.dispositions else ["disposition"]
         if unjudged > MAX_UNJUDGED_RATE * judgeable:
             skip.append("faithfulness")

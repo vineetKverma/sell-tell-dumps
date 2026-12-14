@@ -394,14 +394,43 @@ uv run python -m app.extraction.reference upload --store gs://<bucket> --campaig
 uv run python -m app.extraction.reference check --store gs://<bucket>
 ```
 
-An invalid file is not uploaded. Two uploads at once cannot undo each other:
-the second to finish is refused and says to run again. `check` and `upload`
-also print `NOTE:` lines for what they accept but you may want to fix (campaign
-rows no vertical reaches, a title listed twice for one vertical, codes that
-differ from the agent's own file). Going back is pointing the manifest at the
-older folder. The first upload needs all four (`--campaigns`, `--catalog
-<folder>`, `--event-types reference_seed/event_types.yaml`, `--dispositions
+An invalid file is not uploaded, nor one over 5 MB (every instance downloads
+every file at startup; the campaign export is about 0.5 MB). The manifest moves
+only when the whole set it would name loads. Two uploads at once cannot undo
+each other: the second to finish is refused and says to run again. `check` and
+`upload` also print `NOTE:` lines for what they accept but you may want to fix
+(campaign rows tagged with no known vertical, a title listed twice for one
+vertical, codes that differ from the agent's own file). The first upload needs
+all four (`--campaigns`, `--catalog <folder>`, `--event-types
+reference_seed/event_types.yaml`, `--dispositions
 app/voice_notes_agent/resources/dispositions.yaml`).
+
+Going back (or forward again) is `set-version`, never a hand edit of
+`manifest.json`; it has the same checks as an upload:
+
+```powershell
+uv run python -m app.extraction.reference set-version --store gs://<bucket> --kind campaigns --version v1
+```
+
+The commands use your own Google login: with none, they say to run `gcloud
+auth application-default login`.
+
+Rolling out. Each instance reads the manifest once, when it starts, and logs
+`Reference data loaded: ...`; until every instance has restarted, some serve
+the old versions (each record carries the versions it used). To put an upload
+or a `set-version` in use everywhere, deploy a new revision of the service (the
+normal deploy, same image) right after it; the old revision's instances keep
+serving until the new ones have started.
+
+Failing closed. An instance that cannot load the data (setting missing, no
+read access, a file missing or malformed, the bucket unreachable for 20 s of
+retries) does not start; there is no last-known-good copy. On purpose: an
+instance serving other data than the rest, or none, is harder to see than one
+that does not start. Instances already running are not affected, and a wrong
+version that loads (both commands refuse one that does not) is undone with
+another set-version before the next deploy. Every environment
+the image deploys to needs its own bucket, the run account's read access and
+`SELLNTELL_REFERENCE_BUCKET`; today only dev has them.
 
 Do not copy the golden data anywhere else. Without it, `run` stops with a
 message saying where it looked, and the data-dependent unit tests skip.

@@ -233,7 +233,7 @@ def build_prompt(note: str, planned: list[str], vertical: str,
     if dispositions:
         code_lines = "\n".join(f"  {c}: {_unmark(label)}" for c, label in dispositions.items())
         codes = f"{CODES_RULE}\n\nOutcome codes:\n{code_lines}\n"
-    return (f"{RULES_INTRO}{event_rule}{RULES}{codes}\nAccount vertical: {vertical}\n\n"
+    return (f"{RULES_INTRO}{_unmark(event_rule)}{RULES}{codes}\nAccount vertical: {vertical}\n\n"
             f"Planned topics (the topic field is the label "
             f"only, never the description):\n{topic_lines}\n\nDictation:\n<<<\n{note}\n>>>")
 
@@ -456,18 +456,18 @@ def thinking_config(thinking: str | int | None):
 
 def extract(note: str, planned: list[str], vertical: str, fields: list[Field], *,
             client, model: str, event_types: EventTypes, descriptions: dict[str, str] | None = None,
-            thinking: str | int | None = None, dispositions: dict[int, str] | None = None,
-            versions: dict[str, str] | None = None) -> ExtractResult:
+            versions: dict[str, str], thinking: str | int | None = None,
+            dispositions: dict[int, str] | None = None) -> ExtractResult:
     """One Gemini call. ``client`` is a google.genai Client (any object with
     ``models.generate_content``). Never raises: a failed call or a reply that
     does not fit the schema is returned as ``error``. With ``dispositions``
     ({code: label}), each discussed topic also gets a disposition code.
     ``event_types``, the field list, descriptions and codes come from the
-    reference data (AIML-3195); ``versions`` are its version ids, copied onto
-    the result whatever happens."""
+    reference data (AIML-3195); ``versions`` are its version ids, required, and
+    copied onto the result whatever happens."""
     result = _extract(note, planned, vertical, fields, client=client, model=model, event_types=event_types,
                       descriptions=descriptions, thinking=thinking, dispositions=dispositions)
-    result.reference_versions = dict(versions or {})
+    result.reference_versions = dict(versions)
     return result
 
 

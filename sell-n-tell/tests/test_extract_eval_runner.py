@@ -253,6 +253,7 @@ def test_compare_reads_each_runs_own_numbers(monkeypatch, tmp_path):
     assert r["key"] == summary["dataset_sha256"][:8] and r["errors"] == 0
     # what decides whether two runs compare is in the row, not only in the run's folder
     assert r["limit"] == 4 and r["labelling_model"] == "no" and r["judge"] == summary["judge_model"]
+    assert set(summary["reference_sha256"]) == set(summary["reference"]) and r["reference"] == "c1/k1/e1/d1"
     assert r["value_acc_P1"] == summary["sets"]["golden"]["value_accuracy"]["P1"]
     assert compare.row(out, "topup") == {"run": out.name, "missing": "no topup set"}
     assert "| stand-in | low |" in compare.table([r])
@@ -339,7 +340,8 @@ def test_a_reply_that_is_not_a_record_is_scored_as_a_miss_and_a_failed_call_is_n
     client = type("C", (), {"models": Models()})()
     monkeypatch.setattr(run, "WORKERS", 1)
     bad_reply, failed_call = run.run_once([_case("X-001"), _case("X-002")], [], client, "m", None, FakeJudge(),
-                                           event_types=parse_event_types(SEED_EVENT_TYPES.read_text(encoding="utf-8")))
+                                           event_types=parse_event_types(SEED_EVENT_TYPES.read_text(encoding="utf-8")),
+                                           versions={"campaigns": "v1"})
     assert bad_reply["error_kind"] == "reply" and bad_reply["score"]["staged"] is False
     assert bad_reply["score"]["topics"][0]["status_ok"] is False              # the model's miss
     assert failed_call["error_kind"] == "call" and failed_call["score"] is None
@@ -410,6 +412,26 @@ def test_a_missing_set_stops_the_run_before_any_call_and_each_set_records_its_ow
     assert sets["topup"]["cases"] == 3 and len(model.prompts) == 6
     assert sets["golden"]["key_sha256"] != sets["topup"]["key_sha256"]
     assert compare.row(out, "topup")["key"] == sets["topup"]["key_sha256"][:8]
+
+
+def test_compare_shows_the_reference_data(tmp_path):
+    from evals.extract_eval import compare  # noqa: PLC0415
+    digests = {k: f"{i}" * 64 for i, k in enumerate(("campaigns", "catalog", "event_types", "dispositions"))}
+
+    def run_dir(name, **summary):
+        d = tmp_path / name
+        d.mkdir()
+        (d / "summary.json").write_text(json.dumps({"model": "m", "sets": {"golden": {}}, **summary}), encoding="utf-8")
+        return d
+    versions = {"campaigns": "v2", "catalog": "v1", "event_types": "v1", "dispositions": "v1"}
+    a = compare.row(run_dir("a", reference=versions, reference_sha256=digests), "golden")
+    b = compare.row(run_dir("b", reference=versions, reference_sha256=dict(digests, catalog="9" * 64)), "golden")
+    old = compare.row(run_dir("old"), "golden")
+    assert a["reference"] == b["reference"] == "c2/k1/e1/d1"
+    assert re.fullmatch(r"[0-9a-f]{8}", a["ref_sha"]) and a["ref_sha"] != b["ref_sha"]   # same versions, other bytes
+    assert old["reference"] == old["ref_sha"] == ""
+    head, _, line = compare.table([a]).splitlines()
+    assert "| reference | ref_sha |" in head and f"| c2/k1/e1/d1 | {a['ref_sha']} |" in line
 
 
 def test_an_error_message_cannot_break_the_compare_table():
