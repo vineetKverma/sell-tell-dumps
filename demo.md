@@ -6,7 +6,65 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 24 -- replies on the PR (fixes pushed as d5679ff)
+## Step 23 -- dev: the startup log gets a sha256 per kind
+
+The internal check of the round 1 fixes said "ready", with two optional
+points, both taken: the startup log line (and the first line `check` /
+`upload` / `set-version` print) now ends with the first 8 of each kind's
+sha256, so a file replaced by hand inside v1 shows; and the runner test's four
+lazy imports get their `noqa`. Three files are downloaded whole; main.py was
+merged with development, so a small script changes only its lines. In
+PowerShell on dev, one line at a time:
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git status --short
+git log --oneline -1
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/6b5c63ba5cd421da760cafe2f72c90e3a65c4566"
+$files = @(
+  "app/extraction/reference.py"
+  "tests/test_extract_eval_runner.py"
+  "tests/test_reference_data.py"
+)
+$files.Count
+fp @files
+```
+
+If `fp` is not defined any more (a new terminal), paste the `function fp`
+line from before first. Expected: `$files.Count` prints 3; `211a449b8194`
+reference.py, `da04dde81326` test_extract_eval_runner.py, `9de93ff8bc7c`
+test_reference_data.py. If any differs, stop and send it. Otherwise:
+
+```powershell
+foreach ($f in $files) { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp @files
+Invoke-WebRequest "$raw/tools/aiml3195_r1b_patch.py" -OutFile "$env:TEMP/aiml3195_r1b_patch.py" -UseBasicParsing
+uv run python "$env:TEMP/aiml3195_r1b_patch.py" .
+git diff --stat
+uv run pytest tests -q | Select-Object -Last 1
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
+uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
+```
+
+Expected:
+
+- `git status` shows only the three untracked files; the last commit is
+  d5679ff.
+- After the download: `d4c30ba32015` reference.py, `6b834828d005`
+  test_extract_eval_runner.py, `71b6e477c39f` test_reference_data.py.
+- The script prints `patched app/main.py`. If it prints `STOP:`, nothing was
+  written: send it.
+- `git diff --stat`: 4 files changed, 46 insertions(+), 10 deletions(-).
+- Tests: 916 passed, 1 xfailed (one more than before).
+- ruff: `All checks passed!`
+- `check`'s first line is now `gs://hds-sellntell-reference-dev: campaigns
+  v1, catalog v1, event_types v1, dispositions v1; sha256 campaigns ...,
+  catalog ..., event_types ..., dispositions ...` (8 characters each); the
+  other lines as before.
+
+Send a screenshot of each part. Do not commit yet.
+
+## Step 24 -- after Step 23 is committed and pushed: replies on the PR
 
 Reply on each thread. Do not resolve yet: resolve each one after Suresh says it is verified.
 
