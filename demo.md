@@ -71,7 +71,7 @@ Reply on each thread. Do not resolve yet: resolve each one after Suresh says it 
 1. Event rule raw (extract.py):
    > Fixed: the rule now goes through `_unmark`, and upload refuses `<<<` or `>>>` in a type or the rule. Test next to the title/description one; v1 has neither, so the prompt is unchanged.
 2. compare.py and the dropped sha256 (run.py):
-   > Added: summary.json records a sha256 per kind of the bytes read, and compare.py shows `reference` (c1/k1/e1/d1) and `ref_sha`, which changes when a local folder's v1 is edited.
+   > Added: summary.json records a sha256 per kind of the bytes read, and compare.py shows `reference` (c1/k1/e1/d1) and `ref_sha`, which changes when a local folder's v1 is edited. The startup log shows the first 8 of each too.
 3. versions defaulting to None (extract.py):
    > `versions` is now a required keyword of `extract()`, `resilient_extract()` and `run_once()`; a test checks the signatures. Kept as an argument rather than a new shared class.
 4. load_reference after replace (reference.py):
