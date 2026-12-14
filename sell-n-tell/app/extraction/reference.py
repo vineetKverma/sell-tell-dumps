@@ -401,6 +401,15 @@ def load_at_startup(environ=os.environ, store: Store | None = None) -> Reference
     return _current
 
 
+def loaded_line(ref: Reference) -> str:
+    """The versions in use and the first 8 of each kind's sha256, as the app
+    logs them at startup and the command prints them: a file replaced by hand
+    inside a version folder still says v1, but not the same sha256."""
+    versions = ", ".join(f"{k} {v}" for k, v in ref.versions.items())
+    shas = ", ".join(f"{k} {d[:8]}" for k, d in ref.digests.items())
+    return f"{versions}; sha256 {shas}" if shas else versions
+
+
 def current() -> Reference:
     if _current is None:
         raise ReferenceDataError("reference data was not loaded at startup")
@@ -542,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
     except ReferenceDataError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    print(f"{store.name}: " + ", ".join(f"{k} {v}" for k, v in ref.versions.items()))
+    print(f"{store.name}: {loaded_line(ref)}")
     print(f"campaigns {len(ref.registry)}, fields {len(ref.catalog)}, event types {len(ref.event_types.names)}, "
           f"codes {len(ref.dispositions)}")
     for note in notes(ref):

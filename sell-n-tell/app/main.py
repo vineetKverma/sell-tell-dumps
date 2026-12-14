@@ -166,7 +166,10 @@ async def lifespan(app: FastAPI):
     # or a missing, unreadable or malformed file stops startup here, naming
     # it, before any background work starts.
     # imported here: the app module stays importable without the storage client
-    from app.extraction.reference import load_at_startup  # noqa: PLC0415
+    from app.extraction.reference import (  # noqa: PLC0415
+        load_at_startup,
+        loaded_line,
+    )
 
     try:
         reference = await asyncio.to_thread(load_at_startup)
@@ -174,10 +177,7 @@ async def lifespan(app: FastAPI):
         logger.critical("Startup stopped: reference data: %s", exc)
         raise
     app.state.reference = reference
-    logger.info(
-        "Reference data loaded: %s",
-        ", ".join(f"{k} {v}" for k, v in reference.versions.items()),
-    )
+    logger.info("Reference data loaded: %s", loaded_line(reference))
 
     asyncio.ensure_future(start_background_refresh(live_client))
     prune_task = asyncio.ensure_future(_periodic_staged_notes_prune())

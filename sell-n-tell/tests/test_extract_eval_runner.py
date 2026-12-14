@@ -32,10 +32,11 @@ SEED_EVENT_TYPES = _ROOT / "reference_seed" / "event_types.yaml"
 def _local_reference(monkeypatch, tmp_path_factory):
     """The runner reads its reference data from a local folder laid out like
     the bucket, filled by the same upload command (AIML-3195)."""
-    from app.extraction import reference
-    from app.extraction.dispositions import DISPOSITIONS
-    from evals.agent_eval.cases import GOLDEN_DIR
-    from evals.extract_eval import run
+    # imported here, as in the tests below: the runner imports the model client
+    from app.extraction import reference  # noqa: PLC0415
+    from app.extraction.dispositions import DISPOSITIONS  # noqa: PLC0415
+    from evals.agent_eval.cases import GOLDEN_DIR  # noqa: PLC0415
+    from evals.extract_eval import run  # noqa: PLC0415
     if not (REGISTRY.exists() and (GOLDEN_DIR / "universal_fields.csv").exists()):
         return
     root = tmp_path_factory.mktemp("reference")

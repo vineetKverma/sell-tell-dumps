@@ -296,6 +296,32 @@ def test_the_app_stops_at_startup_before_any_background_work(monkeypatch):
     started.assert_not_called()
 
 
+def test_startup_logs_the_versions_and_a_sha256_of_each(store, monkeypatch, caplog):
+    env = {"VERTEX_AI_AGENT_ENGINE_ID": "dummy-agent-engine-id", "GOOGLE_CLOUD_PROJECT": "dummy-project",
+           "BQ_ANALYTICS_ENABLED": "false"}
+    with mock.patch.dict(os.environ, env), \
+            mock.patch("google.auth.default", return_value=(mock.MagicMock(), "dummy-project")):
+        import app.main as main_mod  # noqa: PLC0415 - needs the environment above
+    loaded = load_reference(store)
+    monkeypatch.setattr(ref, "load_at_startup", mock.Mock(return_value=loaded))
+    # the first background task stops the start right after the log line
+    monkeypatch.setattr(main_mod, "start_background_refresh", mock.Mock(side_effect=RuntimeError("stop here")))
+
+    async def enter():
+        async with main_mod.lifespan(main_mod.app):
+            pass
+    with caplog.at_level("INFO"), pytest.raises(RuntimeError, match="stop here"):
+        asyncio.run(enter())
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("Reference data loaded"))
+    assert line == "Reference data loaded: " + ref.loaded_line(loaded)
+    assert "campaigns v1, catalog v1, event_types v1, dispositions v1; sha256 campaigns " in line
+    assert f"catalog {loaded.digests['catalog'][:8]}" in line
+    # a file replaced by hand inside v1: still v1, not the same line
+    (store.root / "campaigns" / "v1" / "campaign_topics.csv").write_text(
+        CAMPAIGNS + '"Sample Campaign B","About B.","MH - MULTIFAMILY"\n', encoding="utf-8")
+    assert ref.loaded_line(load_reference(store)) != ref.loaded_line(loaded)
+
+
 class FakeClient:
     def __init__(self, reply):
         self.reply = reply
