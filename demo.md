@@ -6,25 +6,7 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 23 -- dev: commit and push the startup-log change
-
-Done on dev: 4 files changed (46+, 10-), 916 passed and 1 xfailed, ruff
-clean, and `check` shows the sha256 per kind. In PowerShell on dev, one line
-at a time:
-
-```powershell
-git add app/extraction/reference.py app/main.py tests/test_extract_eval_runner.py tests/test_reference_data.py
-git status --short
-git commit -m "[AIML-3195] sha256 per kind in the startup log"
-git push
-git log --oneline -2
-```
-
-Expected: the 4 files staged (`M `), only the three untracked files besides;
-the new commit on top of d5679ff, pushed to
-`origin/feature/AIML-3195-reference-data`. Send a screenshot, then do Step 24.
-
-## Step 24 -- after Step 23 is committed and pushed: replies on the PR
+## Step 24 -- replies on the PR (fixes pushed: d5679ff, 6485ec8)
 
 Reply on each thread. Do not resolve yet: resolve each one after Suresh says it is verified.
 
