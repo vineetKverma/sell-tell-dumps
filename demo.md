@@ -17,28 +17,38 @@ replies; its steps come back then.
 ## Step 23 -- dev: Suresh's review round 1, files and tests
 
 All ten of Suresh's threads on the sell-n-tell PR are fixed here (nine code
-changes with tests, and the two questions answered in evals/README.md). Nine
-files are downloaded whole; the two files that the development merge also
-touched (resilience.py and its test) get only this round's lines, in place, by
-a small script. In PowerShell on dev:
+changes with tests, and the two questions answered in evals/README.md). Eight
+files are downloaded whole; the three files that the development merge also
+touched (resilience.py, its test, and the eval's run.py) get only this round's
+lines, in place, by a small script. In PowerShell on dev:
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
 git switch feature/AIML-3195-reference-data
 git status --short
 git log --oneline -1
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/b694b3a4c4f7a59612bb96dd19ae35e677366172"
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/e340c7e22d11db8d271fda2652a6fc7c252fa5c7"
 function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$files = "app/extraction/catalog.py", "app/extraction/extract.py", "app/extraction/reference.py", "evals/README.md", "evals/extract_eval/compare.py", "evals/extract_eval/run.py", "tests/test_extract_eval_runner.py", "tests/test_extraction.py", "tests/test_reference_data.py"
+$files = @(
+  "app/extraction/catalog.py"
+  "app/extraction/extract.py"
+  "app/extraction/reference.py"
+  "evals/README.md"
+  "evals/extract_eval/compare.py"
+  "tests/test_extract_eval_runner.py"
+  "tests/test_extraction.py"
+  "tests/test_reference_data.py"
+)
+$files.Count
 fp @files
 ```
 
 Check the fingerprints before going on (the versions on the branch now):
 `ea1f079866ab` catalog.py, `cfdbb8b2f61b` extract.py, `2c2e09fefc12`
 reference.py, `1aef40dc865e` README.md, `41315c7bf2dc` compare.py,
-`89397fb3f9d4` run.py, `e8bfd20cc1b0` test_extract_eval_runner.py,
+`e8bfd20cc1b0` test_extract_eval_runner.py,
 `91329d0d943c` test_extraction.py, `3344ec38c750` test_reference_data.py. If
-any differs, stop and send the output. Otherwise:
+any differs, stop and send the output. `$files.Count` must print 8. Otherwise:
 
 ```powershell
 foreach ($f in $files) { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
@@ -60,15 +70,13 @@ Expected:
   `tests/test_dataset_fix_*.py`).
 - After the download: `990ede020e1b` catalog.py, `52d7f24d2384` extract.py,
   `211a449b8194` reference.py, `5f5d3a20ee04` README.md, `5d4308275dbe`
-  compare.py, `142c053b9b33` run.py, `da04dde81326`
-  test_extract_eval_runner.py, `b505fd44b5c1` test_extraction.py,
+  compare.py, `da04dde81326` test_extract_eval_runner.py, `b505fd44b5c1` test_extraction.py,
   `9de93ff8bc7c` test_reference_data.py.
-- The script prints `patched app/voice_notes_agent/resilience.py` and
-  `patched tests/test_aiml_3013_resilience.py`. If it prints `STOP:`, nothing
-  was written: send it.
+- The script prints `patched app/voice_notes_agent/resilience.py`, `patched
+  evals/extract_eval/run.py` and `patched tests/test_aiml_3013_resilience.py`.
+  If it prints `STOP:`, nothing was written: send it.
 - `git diff --stat`: 11 files changed, 440 insertions(+), 90 deletions(-);
-  resilience.py `7 +-` (4 insertions, 3 deletions) and
-  test_aiml_3013_resilience.py `2 +`.
+  resilience.py `7 +-`, run.py `9 +-`, test_aiml_3013_resilience.py `2 +`.
 - Tests: no failures, 24 more passed than before (891 -> about 915, 1
   xfailed).
 - `0 lines hold golden wording`; ruff: `All checks passed!`
