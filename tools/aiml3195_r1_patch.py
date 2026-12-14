@@ -23,6 +23,20 @@ EDITS = {
          "    required so no record goes out without them (app.extraction.reference,\n"
          "    AIML-3195).\"\"\"", 1),
     ],
+    "evals/extract_eval/run.py": [
+        ("             versions: dict[str, str] | None = None) -> list[dict]:\n",
+         "             versions: dict[str, str]) -> list[dict]:\n", 1),
+        ('                   "reference": reference.versions, "reference_store": args.reference,\n',
+         '                   "reference": reference.versions, "reference_store": args.reference,\n'
+         "                   # a local folder's v1 can hold anything: the bytes read, per kind\n"
+         '                   "reference_sha256": reference.digests,\n', 1),
+        ('            card += "\\nReference data: " + ", ".join(f"{k} {v}" for k, v in '
+         'summary["reference"].items()) + "\\n"\n',
+         '            digests = summary.get("reference_sha256") or {}\n'
+         '            card += "\\nReference data: " + ", ".join(\n'
+         '                f"{k} {v}" + (f" (sha256 {digests[k][:8]})" if k in digests else "")\n'
+         '                for k, v in summary["reference"].items()) + "\\n"\n', 1),
+    ],
     "tests/test_aiml_3013_resilience.py": [
         (EVENT_TYPES_LINE, EVENT_TYPES_LINE + VERSIONS_LINE, 2),
     ],
