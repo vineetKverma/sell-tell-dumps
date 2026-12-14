@@ -6,80 +6,27 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 23 -- dev: Suresh's review round 1, files and tests
+## Step 23 -- dev: commit and push the review fixes
 
-All ten of Suresh's threads on the sell-n-tell PR are fixed here (nine code
-changes with tests, and the two questions answered in evals/README.md). Eight
-files are downloaded whole; the three files that the development merge also
-touched (resilience.py, its test, and the eval's run.py) get only this round's
-lines, in place, by a small script. In PowerShell on dev:
+Done on dev: the round 1 files are in, 11 files changed (440+, 90-), 915
+passed and 1 xfailed, golden wording 0 lines, ruff clean, and `check` and
+`set-version` work against the bucket. In PowerShell on dev:
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
-git switch feature/AIML-3195-reference-data
+git add app/extraction/catalog.py app/extraction/extract.py app/extraction/reference.py app/voice_notes_agent/resilience.py evals/README.md evals/extract_eval/compare.py evals/extract_eval/run.py tests/test_aiml_3013_resilience.py tests/test_extract_eval_runner.py tests/test_extraction.py tests/test_reference_data.py
 git status --short
-git log --oneline -1
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/e340c7e22d11db8d271fda2652a6fc7c252fa5c7"
-function fp { foreach ($f in $args) { $b = [IO.File]::ReadAllBytes((Resolve-Path $f).Path); $o = New-Object System.Collections.Generic.List[byte]; for ($i = 0; $i -lt $b.Length; $i++) { if (-not ($b[$i] -eq 13 -and $i + 1 -lt $b.Length -and $b[$i + 1] -eq 10)) { $o.Add($b[$i]) } }; $h = [Security.Cryptography.SHA256]::Create().ComputeHash($o.ToArray()); (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 12) + ' ' + $f } }
-$files = @(
-  "app/extraction/catalog.py"
-  "app/extraction/extract.py"
-  "app/extraction/reference.py"
-  "evals/README.md"
-  "evals/extract_eval/compare.py"
-  "tests/test_extract_eval_runner.py"
-  "tests/test_extraction.py"
-  "tests/test_reference_data.py"
-)
-$files.Count
-fp @files
+git commit -m "[AIML-3195] Review fixes: prompt markers, size cap, set-version, digests"
+git push
+git log --oneline -2
 ```
 
-Check the fingerprints before going on (the versions on the branch now):
-`ea1f079866ab` catalog.py, `cfdbb8b2f61b` extract.py, `2c2e09fefc12`
-reference.py, `1aef40dc865e` README.md, `41315c7bf2dc` compare.py,
-`e8bfd20cc1b0` test_extract_eval_runner.py,
-`91329d0d943c` test_extraction.py, `3344ec38c750` test_reference_data.py. If
-any differs, stop and send the output. `$files.Count` must print 8. Otherwise:
+Expected: `git status` shows the 11 files as `M ` (staged) and only the three
+untracked files from before; the push goes to
+`origin/feature/AIML-3195-reference-data`; the log shows the new commit on
+top of f0d3350. Send a screenshot.
 
-```powershell
-foreach ($f in $files) { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp @files
-Invoke-WebRequest "$raw/tools/aiml3195_r1_patch.py" -OutFile "$env:TEMP/aiml3195_r1_patch.py" -UseBasicParsing
-uv run python "$env:TEMP/aiml3195_r1_patch.py" .
-git diff --stat
-uv run pytest tests -q | Select-Object -Last 1
-uv run python -m evals.golden_wording | Select-Object -Last 1
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py app/extraction/catalog.py evals/extract_eval/compare.py
-uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
-uv run python -m app.extraction.reference set-version --store gs://hds-sellntell-reference-dev --kind campaigns --version v1
-```
-
-Expected:
-
-- The branch is `feature/AIML-3195-reference-data` at f0d3350; `git status`
-  shows only the three untracked files from before (`evals/dataset/`, two
-  `tests/test_dataset_fix_*.py`).
-- After the download: `990ede020e1b` catalog.py, `52d7f24d2384` extract.py,
-  `211a449b8194` reference.py, `5f5d3a20ee04` README.md, `5d4308275dbe`
-  compare.py, `da04dde81326` test_extract_eval_runner.py, `b505fd44b5c1` test_extraction.py,
-  `9de93ff8bc7c` test_reference_data.py.
-- The script prints `patched app/voice_notes_agent/resilience.py`, `patched
-  evals/extract_eval/run.py` and `patched tests/test_aiml_3013_resilience.py`.
-  If it prints `STOP:`, nothing was written: send it.
-- `git diff --stat`: 11 files changed, 440 insertions(+), 90 deletions(-);
-  resilience.py `7 +-`, run.py `9 +-`, test_aiml_3013_resilience.py `2 +`.
-- Tests: no failures, 24 more passed than before (891 -> about 915, 1
-  xfailed).
-- `0 lines hold golden wording`; ruff: `All checks passed!`
-- `check` prints the same four lines as before (campaigns v1, catalog v1,
-  event_types v1, dispositions v1; 658 / 65 / 3 / 11; two NOTE lines).
-  `set-version` to the version already in use writes nothing and prints the
-  same lines: it only shows the new command works against the bucket.
-
-Send a screenshot of each part. Do not commit yet.
-
-## Step 24 -- after Step 23 is committed and pushed: replies on the PR
+## Step 24 -- after the push: replies on the PR
 
 Reply on each thread. Do not resolve yet: resolve each one after Suresh says it is verified.
 
