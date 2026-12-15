@@ -7,7 +7,7 @@ AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
 Rounds 1 and 2 are replied. Done: dev is on `feature/AIML-3195-reference-data`
-at 59af7f3, clean. The stash `aiml3559-hold` holds the AIML-3559 hold work and
+at 59af7f3; the three round 3 files are downloaded and their fingerprints match. The stash `aiml3559-hold` holds the AIML-3559 hold work and
 the untracked `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; leave it until AIML-3559 is rebuilt.
 
@@ -17,26 +17,6 @@ Fixes are in poc commit 4eac315: a 403 on manifest.json says it needs
 permission to overwrite it; a failed manifest write names the folders written;
 a failed read-back says the manifest was updated; the README's rollout is an
 hds-agent-infra PR, not gcloud. Local: 1056 passed, 1 xfailed.
-
-### 2. Download the three files, check fingerprints
-
-```powershell
-cd C:\Developer\sellNtell\sell-n-tell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/4eac315862ea9e0ab71f4af01e246fe12c090df4/sell-n-tell"
-foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md") {
-  Invoke-WebRequest "$base/$f" -OutFile $f
-}
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-fp app/extraction/reference.py tests/test_reference_data.py evals/README.md
-```
-
-Expect:
-
-```
-b742ecbb8ced app/extraction/reference.py
-262f8df52a4d tests/test_reference_data.py
-34bd25d3c07e evals/README.md
-```
 
 ### 3. Tests, ruff, check
 
