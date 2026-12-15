@@ -82,7 +82,13 @@ ROLLOUT_REMINDER = ("Running instances keep the old data until a new revision is
 
 
 class ReferenceDataError(RuntimeError):
-    """Reference data that cannot be used; the message names the file."""
+    """Reference data that cannot be used; the message names the file.
+    ``definitive`` is False when a bucket write may have landed anyway (a 5xx,
+    a timeout, retries used up: the response was lost, not the request)."""
+
+    def __init__(self, message: str, definitive: bool = True):
+        super().__init__(message)
+        self.definitive = definitive
 
 
 class StaleWrite(Exception):
@@ -172,6 +178,7 @@ class GcsStore:
         """Any other bucket failure (no access, expired credentials, retries
         used up) as a ReferenceDataError naming the object, not a traceback."""
         from google.api_core.exceptions import (  # noqa: PLC0415
+            ClientError,
             Forbidden,
             GoogleAPIError,
         )
@@ -187,8 +194,12 @@ class GcsStore:
         except RefreshError:
             raise ReferenceDataError(f"{where}: the Google credentials have expired or were revoked: run "
                                      "gcloud auth application-default login") from None
-        except (GoogleAPIError, GoogleAuthError) as exc:     # GoogleAPIError covers RetryError
+        except GoogleAuthError as exc:      # refused before anything was sent
             raise ReferenceDataError(f"{where}: {type(exc).__name__}: {exc}"[:300]) from None
+        except GoogleAPIError as exc:       # covers RetryError
+            # a 4xx was refused; a 5xx, 408, 429, timeout or RetryError may have been applied
+            definitive = isinstance(exc, ClientError) and exc.code not in {408, 429}
+            raise ReferenceDataError(f"{where}: {type(exc).__name__}: {exc}"[:300], definitive) from None
 
     def read(self, path: str) -> bytes:
         from google.api_core.exceptions import NotFound  # noqa: PLC0415
@@ -510,10 +521,14 @@ def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
     for kind, files in staged.items():
         version = next_version(store, kind)
         for name, data in files.items():
+            path = f"{kind}/{version}/{name}"
             try:
-                store.create(f"{kind}/{version}/{name}", data)
-            except FileExistsError:     # another upload got there first; the manifest is untouched
-                raise ReferenceDataError(f"{store.name}/{kind}/{version}/{name}: already exists") from None
+                store.create(path, data)
+            except FileExistsError:
+                if store.read(path) == data:    # ours: a retried write whose first response was lost
+                    continue
+                # another upload got there first; the manifest is untouched
+                raise ReferenceDataError(f"{store.name}/{path}: already exists") from None
         new[kind] = version
     folders = ", ".join(f"{k}/{v}" for k, v in new.items() if manifest.get(k) != v)
     _switch(store, new, generation, "upload", written=folders)
@@ -551,17 +566,31 @@ def _switch(store: Store, new: dict[str, str], generation: object, action: str, 
     try:
         store.replace(MANIFEST, (json.dumps(new, indent=1, sort_keys=True) + "\n").encode("utf-8"),
                       expected=generation)
-    except StaleWrite:      # another upload changed it: writing ours would undo theirs
-        raise ReferenceDataError(
-            f"{store.name}/{MANIFEST} changed while this {action} ran (another upload?), so it was not "
-            f"updated; {unused}. Run the {action} again.") from None
-    except ReferenceDataError as exc:     # no access, credentials, retries used up
-        tail = f"{store.name}/{MANIFEST} was not updated; {unused}" if written else unused
+    except StaleWrite:
+        if not _names(store, new):     # another upload changed it: writing ours would undo theirs
+            raise ReferenceDataError(
+                f"{store.name}/{MANIFEST} changed while this {action} ran (another upload?), so it was "
+                f"not updated; {unused}. Run the {action} again.") from None
+        # else ours landed and a retry of it was refused: carry on to the read-back
+    except ReferenceDataError as exc:
+        if exc.definitive:      # refused: no access, credentials
+            tail = f"{store.name}/{MANIFEST} was not updated; {unused}" if written else unused
+        else:                   # the write may have landed and only the answer was lost
+            tail = (f"{store.name}/{MANIFEST} may not have been updated (run check to see which "
+                    "versions are live)") + (f"; {written} were written but may not be used" if written else "")
         raise ReferenceDataError(f"{exc}; {tail}") from None
     try:
         load_reference(store)     # what the app will read at its next start
     except ReferenceDataError as exc:
         raise ReferenceDataError(f"{store.name}/{MANIFEST} was updated, but reading it back failed: {exc}") from None
+
+
+def _names(store: Store, manifest: dict[str, str]) -> bool:
+    """Whether the stored manifest already names exactly this set."""
+    try:
+        return read_manifest(store) == manifest
+    except ReferenceDataError:
+        return False
 
 
 def main(argv: list[str] | None = None) -> int:

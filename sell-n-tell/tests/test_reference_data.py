@@ -21,6 +21,7 @@ from google.api_core.exceptions import (
     PreconditionFailed,
     RetryError,
     ServiceUnavailable,
+    TooManyRequests,
 )
 from google.auth.exceptions import RefreshError
 
@@ -681,10 +682,18 @@ def test_a_bucket_failure_is_one_error_line_naming_the_object(tmp_path, capsys, 
     assert bucket.objects["manifest.json"] == before
 
 
+_NOT_UPDATED = r"; gs://b/manifest\.json was not updated; campaigns/v2 were written but are not used$"
+_MAYBE = (r"; gs://b/manifest\.json may not have been updated \(run check to see which versions are live\); "
+          r"campaigns/v2 were written but may not be used$")
+
+
 @pytest.mark.parametrize("error,message", [
     (Forbidden("denied"), r"gs://b/manifest\.json: 403 Forbidden: this account needs permission to overwrite it "
-                          r"\(storage\.objects\.create and storage\.objects\.delete\)"),
-    (ServiceUnavailable("backend"), r"gs://b/manifest\.json: ServiceUnavailable: 503 backend"),
+                          r"\(storage\.objects\.create and storage\.objects\.delete\)" + _NOT_UPDATED),
+    (RefreshError("expired"), r"gs://b/manifest\.json: the Google credentials have expired" + ".*" + _NOT_UPDATED),
+    (ServiceUnavailable("backend"), r"gs://b/manifest\.json: ServiceUnavailable: 503 backend" + _MAYBE),
+    (RetryError("Timeout of 20.0s exceeded", None), r"gs://b/manifest\.json: RetryError: Timeout" + ".*" + _MAYBE),
+    (TooManyRequests("slow down"), r"gs://b/manifest\.json: TooManyRequests: 429 slow down" + _MAYBE),
 ])
 def test_a_manifest_write_that_fails_after_the_files_names_them(tmp_path, capsys, error, message):
     bucket = FakeBucket()
@@ -703,10 +712,68 @@ def test_a_manifest_write_that_fails_after_the_files_names_them(tmp_path, capsys
         assert ref.main(["upload", "--store", "gs://b", "--campaigns",
                          str(sources(tmp_path / "q2")["campaigns"])]) == 1
     err = capsys.readouterr().err.rstrip("\n")
-    assert re.search(message + r"; gs://b/manifest\.json was not updated; campaigns/v2 were written but are not "
-                     r"used$", err), err
+    assert re.search(message, err), err
     assert bucket.objects["manifest.json"] == before
     assert any(n.startswith("campaigns/v2/") for n in bucket.objects)
+
+
+def _lost_response(target):
+    """upload_from_string that writes ``target`` and then fails as if the
+    response was lost and GCS's retry of the conditional write got a 412."""
+    real = FakeBlob.upload_from_string
+
+    def write(blob, *args, **kwargs):
+        real(blob, *args, **kwargs)
+        if blob.name == target:
+            raise PreconditionFailed(blob.name)
+    return write
+
+
+@pytest.mark.parametrize("target", ["manifest.json", "campaigns/v2/campaign_topics.csv"])
+def test_a_retried_write_that_already_landed_is_ours_not_a_conflict(tmp_path, capsys, target):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    with mock.patch("google.cloud.storage.Client", return_value=mock.Mock(bucket=mock.Mock(return_value=bucket))), \
+            mock.patch.object(FakeBlob, "upload_from_string", _lost_response(target)):
+        assert ref.main(["upload", "--store", "gs://b", "--campaigns",
+                         str(sources(tmp_path / "q2")["campaigns"])]) == 0, capsys.readouterr().err
+    assert json.loads(bucket.objects["manifest.json"])["campaigns"] == "v2"
+
+
+def test_a_version_file_that_differs_is_still_another_uploads(tmp_path):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    before = bucket.objects["manifest.json"]
+    bucket.objects["campaigns/v2/campaign_topics.csv"] = b"theirs"     # lands after next_version listed
+    bucket.generations["campaigns/v2/campaign_topics.csv"] = bucket.last = bucket.last + 1
+    real = FakeBucket.list_blobs
+
+    def without_theirs(self, prefix="", **kwargs):
+        return [b for b in real(self, prefix, **kwargs) if b.name != "campaigns/v2/campaign_topics.csv"]
+
+    with mock.patch.object(FakeBucket, "list_blobs", without_theirs), \
+            pytest.raises(ReferenceDataError, match=r"gs://b/campaigns/v2/campaign_topics\.csv: already exists$"):
+        upload(gcs, {"campaigns": sources(tmp_path / "q2")["campaigns"]})
+    assert bucket.objects["manifest.json"] == before
+    assert bucket.objects["campaigns/v2/campaign_topics.csv"] == b"theirs"
+
+
+def test_a_conflicting_manifest_is_still_refused(tmp_path):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    real = FakeBlob.upload_from_string
+
+    def theirs_first(blob, data, if_generation_match=None, **kwargs):
+        if blob.name == "manifest.json":      # another set-version back to v1 lands first
+            real(blob, bucket.objects["manifest.json"], timeout=1)
+        return real(blob, data, if_generation_match=if_generation_match, **kwargs)
+
+    with mock.patch.object(FakeBlob, "upload_from_string", theirs_first), \
+            pytest.raises(ReferenceDataError, match=r"changed while this upload ran"):
+        upload(gcs, {"campaigns": sources(tmp_path / "q2")["campaigns"]})
 
 
 def test_a_read_back_that_fails_says_the_manifest_was_updated(tmp_path, capsys):
