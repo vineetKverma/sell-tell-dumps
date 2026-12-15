@@ -11,17 +11,19 @@ and all round 2 replies are posted. AIML-3559's hold is done on dev, not
 committed (`feature/AIML-3559-version-holds`: 926 passed, hold check OK, v1
 held, `check` unchanged); its PR goes up after AIML-3195 merges.
 
-## Now -- AIML-3559 infra PR: create it and send the link
+## Now -- AIML-3559 infra PR #46: send the link, then watch its build
 
-Done: branch pushed (28c0ec9, tests/test_apps.py passes); the PR form has the
-title and the filled template. Left:
+Done: PR #46 is up (feature/AIML-3559-reference-bucket-env into master),
+reviewer Sainitheesh, description filled.
 
-1. Under Reviewers add Sainitheesh, then Create.
-2. Send Sainitheesh (Teams, with the PR link; he already knows you're raising it):
+1. Send Sainitheesh (Teams):
 
-> Here it is: <PR link>. It adds the bucket setting for qa and prod only; nothing changes today. The overwrite protection is in the sell-n-tell upload command instead (a hold on each version file). Thanks!
+> Here it is: https://bitbucket.org/fm_ebiz/hds-agent-infra/pull-requests/46. It adds the bucket setting for qa and prod only; nothing changes today. The overwrite protection is in the sell-n-tell upload command instead (a hold on each version file). Thanks!
 
-Send a screenshot of the PR (and its build when it finishes).
+2. The CI build (cb-agentops-infra-ci) should start on the PR within a few
+   minutes; the page shows "0 builds" until then. When it finishes, send a
+   screenshot of the builds panel (and of the plan comment, if one is posted:
+   both plans should show no changes).
 
 ## Later (not now)
 
