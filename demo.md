@@ -6,87 +6,9 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 25 -- dev: Suresh's round 2 fixes
+## Step 27 -- AIML-3446 comment, then the replies
 
-Three changes:
-
-- Every bucket call now turns a 403, expired credentials or used-up retries
-  into one ERROR line that names the object.
-- An upload whose pre-write load fails also names the folders it already
-  wrote.
-- upload and set-version print a reminder to start a new revision after a
-  change. The README "Rolling out" section now gives the forced change.
-
-All three files are downloaded whole. In PowerShell on dev, one line at a
-time:
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-git status --short
-git log --oneline -1
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/b04594862eaeb0e21ae8408881ee1aabad4f40b1"
-$files = @(
-  "app/extraction/reference.py"
-  "evals/README.md"
-  "tests/test_reference_data.py"
-)
-$files.Count
-fp @files
-```
-
-If `fp` is not defined (new terminal), paste the `function fp` line from
-before first.
-
-Expected:
-
-- `$files.Count` prints 3.
-- The fingerprints are `d4c30ba32015` reference.py, `5f5d3a20ee04` README.md
-  and `71b6e477c39f` test_reference_data.py.
-
-If any differs, stop and send it. Otherwise:
-
-```powershell
-foreach ($f in $files) { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp @files
-git diff --stat
-uv run pytest tests -q | Select-Object -Last 1
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
-```
-
-Expected:
-
-- `git status` shows only the three untracked files, and the last commit is
-  6485ec8.
-- After the download, the fingerprints are `5ce8cfa79827` reference.py,
-  `2bef681a1dbe` README.md and `d4f10a72f81b` test_reference_data.py.
-- `git diff --stat`: 3 files changed, 145 insertions(+), 33 deletions(-).
-- Tests: 924 passed, 1 xfailed (8 new).
-- ruff: `All checks passed!`
-- `check`: the same lines as last time, with no reminder line, because
-  `check` changes nothing.
-
-Send a screenshot of each part. Do not commit yet.
-
-## Step 26 -- dev: commit and push
-
-```powershell
-git add app/extraction/reference.py evals/README.md tests/test_reference_data.py
-git status --short
-git commit -m "[AIML-3195] Bucket errors as one line, rollout reminder"
-git push
-git log --oneline -2
-```
-
-Expected:
-
-- The 3 files are staged (`M `), and the three untracked files are the only
-  others.
-- The new commit is on top of 6485ec8 and pushed.
-
-Send a screenshot.
-
-## Step 27 -- after Step 26: AIML-3446 comment, then the replies
+Round 2 fixes are on the branch as 59af7f3 (924 passed, 1 xfailed on dev).
 
 First, comment on AIML-3446 (Suresh's point 1 asks for the dependency to be
 written down):
