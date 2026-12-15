@@ -57,19 +57,64 @@ Update AIML-3559 to this.
 
 ## Step 37 -- dev, hds-agent-infra: the qa and prod setting
 
-```powershell
-cd C:/Developer/hds-agent-infra
-git switch -c feature/AIML-3559-reference-bucket-env
-$lines = Get-Content apps/sell-n-tell/app.yaml
-$lines[75..($lines.Count-1)]
+On `feature/AIML-3559-reference-bucket-env` (from master d0624e5). qa and prod
+are `stage: none` with no `env` block; the schema allows `env` there, and a
+`stage: none` environment creates nothing, so the plan does not change.
+
+In VS Code, open `apps/sell-n-tell/app.yaml` and add two lines under qa and
+two under prod, right after each `stage:` line, with the same indents as
+dev's `env:` (4 spaces, then 6):
+
+```yaml
+  qa:
+    hostname: qa-sellntell.agents.hdsupply.com
+    stage: none
+    env:
+      SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-qa
+  prod:
+    hostname: sellntell.agents.hdsupply.com
+    stage: none               # needs a prod Agent Engine and auth.mode: entra
+    env:
+      SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-prod
 ```
 
-Send a screenshot (line 76 to the end: dev, qa, prod and their settings).
-The exact edit, the checks and the PR text come next, from that layout.
+Save, then in the hds-agent-infra terminal, one line at a time:
 
-When the infra PR is up, send Sainitheesh (Teams, put the PR link in):
+```powershell
+git diff --stat
+git diff apps/sell-n-tell/app.yaml
+python -m pytest tests -q
+git add apps/sell-n-tell/app.yaml
+git commit -m "[AIML-3559] sell-n-tell: reference bucket setting for qa and prod"
+git push -u origin feature/AIML-3559-reference-bucket-env
+```
 
-> Hi Sainitheesh, thanks! The agent-infra PR for AIML-3559 is up: <PR link>. It only adds SELLNTELL_REFERENCE_BUCKET for sell-n-tell's qa and prod in app.yaml (hds-sellntell-reference-qa and -prod, your platform's naming), so those environments can start once they get an image; nothing live changes. The overwrite protection went into the sell-n-tell upload command instead of a bucket role (a hold on each version file), since the ML admins group has storage admin across np anyway. Whenever you have a moment, could you take a look? Thanks!
+Expected: 1 file changed, 4 insertions(+); the diff shows only the four
+lines above; the tests pass (if `python -m pytest` is not found, send it and
+skip that line); the branch is pushed.
+
+Then open the PR into master (Bitbucket, hds-agent-infra), reviewer
+Sainitheesh.
+
+**Title**
+
+> [AIML-3559] sell-n-tell: reference bucket setting for qa and prod
+
+**Description**
+
+> **What:** `SELLNTELL_REFERENCE_BUCKET` under `environments.qa.env` and `environments.prod.env` in `apps/sell-n-tell/app.yaml`: `hds-sellntell-reference-qa` and `hds-sellntell-reference-prod`, the names app_manifest gives the reference bucket in those environments.
+>
+> **Why:** sell-n-tell does not start without this setting (AIML-3195). The platform creates each environment's reference bucket and read access when the environment goes live, but the setting is per environment, and only dev had it.
+>
+> **Effect:** none today. qa and prod are `stage: none`, so nothing is created and the plan does not change. When either goes live it still needs its other settings (project and Agent Engine; prod also Entra auth), and v1 uploaded to its bucket before the first deploy.
+>
+> **Checks:** schema tests pass locally; terraform tests and checkov run in CI.
+
+Then send Sainitheesh (Teams, with the PR link):
+
+> Hi Sainitheesh, thanks! The agent-infra PR for AIML-3559 is up: <PR link>. It only adds SELLNTELL_REFERENCE_BUCKET for sell-n-tell's qa and prod in app.yaml (hds-sellntell-reference-qa and -prod, your platform's naming), so those environments can start once they go live; nothing changes today. The overwrite protection went into the sell-n-tell upload command instead of a bucket role (a hold on each version file), since the ML admins group has storage admin across np anyway. Whenever you have a moment, could you take a look? Thanks!
+
+Send screenshots of the terminal and the PR.
 
 ## Next
 
