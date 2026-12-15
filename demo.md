@@ -6,31 +6,57 @@ development (ce3cb31). Do the steps in order; each ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed) until Jeremy
 replies; its steps come back then.
 
-## Step 27 -- AIML-3446 comment, then the replies
+Round 2 fixes are on the branch as 59af7f3 (924 passed, 1 xfailed on dev),
+and all four round 2 replies are posted.
 
-Round 2 fixes are on the branch as 59af7f3 (924 passed, 1 xfailed on dev).
+## Step 28 -- fix reply 3 (cut off)
 
-First, comment on AIML-3446 (Suresh's point 1 asks for the dependency to be
-written down):
+On the [Nit] thread (reference.py, `_switch`), edit the reply so it ends:
 
-> sell-n-tell (AIML-3195) does not start without the reference bucket, the run account's read access and SELLNTELL_REFERENCE_BUCKET, so deploying it to an environment waits on those here; only dev has them today.
-> Follow-up for infra: an upload role that cannot overwrite version files (objectCreator, plus overwrite of manifest.json only under an IAM condition).
+> ... set-version writes nothing, so its message is unchanged.
 
-Then reply on each new thread. Do not resolve any of them yet.
+## Step 29 -- new infra story for the bucket's other environments and upload role
 
-1. GCS failures beyond credentials (reference.py, the `create` line):
-   > Fixed: every bucket call goes through one wrapper in `GcsStore`. A 403 says which access is missing (read or write), expired credentials give the gcloud login hint, and other API errors (retries used up, 503) give one ERROR line naming the object. Tests cover `create` raising Forbidden, plus RefreshError, RetryError and 503, through upload, set-version and check.
-2. New revision (README, "Rolling out"):
-   > Agreed. This repo can't confirm it, so the README no longer relies on it: it forces a template change with `gcloud run services update <service> --update-env-vars SELLNTELL_REFERENCE_ROLLOUT=<what changed>` (the app doesn't read the value). upload and set-version now print that reminder after a change.
-3. Folders already written (reference.py, `_switch`):
-   > Fixed: when the load before the write fails, an upload now also names the folders it wrote ("campaigns/v2 were written but are not used"). set-version writes nothing, so its message is unchanged.
-4. The two follow-ups (general comment):
-   > 1. Noted on AIML-3446, and README "Failing closed" says a deploy elsewhere waits on it. 2. Right: only the commands enforce it, and the README now says so. The bucket grants only the run account's objectViewer; uploads use the developer's own login through project roles. The setup you describe fits our code exactly (create with generation 0, conditional replace of manifest.json only), and it's on AIML-3446 as an infra follow-up.
+AIML-3446 is closed, so it takes no new scope. Nothing here blocks this PR:
+Suresh marked both points non-blocking. But the work is real, it lives in
+hds-agent-infra, and Sainitheesh owns that repo. Open one new story, tell
+Sainitheesh about it, and mention it to Suresh (it answers his question, and
+he decides its priority).
+
+Story text:
+
+> **Title:** Reference-data bucket: other environments and an upload role
+>
+> sell-n-tell (AIML-3195) loads its reference data from a bucket at startup and does not start without it. AIML-3446 created it for dev only.
+>
+> 1. Each environment the image is promoted to needs, before its first deploy: its own reference bucket, `roles/storage.objectViewer` for the service's run account, and `SELLNTELL_REFERENCE_BUCKET` set on the service.
+> 2. Upload role: uploads today use the developer's own login through project roles, which can overwrite any version file. Proposed for an upload group on the bucket:
+>    - `roles/storage.objectViewer` (the upload command lists and reads)
+>    - `roles/storage.objectCreator` (creates new version files; it cannot overwrite them, because overwriting needs `storage.objects.delete`)
+>    - `roles/storage.objectUser` with an IAM condition `resource.name == "projects/_/buckets/<bucket>/objects/manifest.json"` (only the manifest can be replaced)
+>
+>    This matches the upload command: version files are created only if absent (generation 0), and only manifest.json is replaced, conditionally.
+>
+> **Done when:** each target environment has the bucket, grant and setting; the upload group exists; and overwriting a version file as the upload group is refused.
+
+objectViewer is in the list because the upload command also lists and reads
+the bucket, and objectCreator alone allows neither.
+
+Skip the AIML-3446 comment drafted earlier: the new story replaces it.
+
+Send the new story's number.
+
+## Step 30 -- after Step 29: fix reply 4
+
+On Suresh's general [Question - non-blocking] comment, edit the reply to
+(put the new story's number in both places):
+
+> 1. Raised as <NEW-TICKET> (AIML-3446 is closed), and README "Failing closed" says a deploy elsewhere waits on it. 2. Right: only the commands enforce it, and the README now says so. The bucket grants only the run account's objectViewer; uploads use the developer's own login through project roles. Your setup fits our code (create with generation 0, conditional replace of manifest.json only), with objectViewer added because upload lists the bucket; it's in <NEW-TICKET>.
 
 Optional: in the PR description, change the tests line to "Tests: 924 passed,
 1 xfailed on dev".
 
-Send a screenshot of the replies.
+Send a screenshot of both edited replies.
 
 ## Next
 
