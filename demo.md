@@ -6,28 +6,35 @@ ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
-The AIML-3195 PR is at 0985638, approved by Suresh. The dev stash
+The AIML-3195 PR is at eabee30, approved by Suresh. The dev stash
 `aiml3559-hold` holds the AIML-3559 hold work and the untracked
 `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it.
 
-## Now -- AIML-3195: Suresh approved; finish before merge
+## Now -- AIML-3195: point the PR at master (Suresh approved)
 
-He asked for two optional fixes (done in poc c57dce4: set-version returns
-whether it changed; version ids must match in full, so "v1\n" is refused), a
-green pipeline and a fuller PR description. Local: 1065 passed, 1 xfailed.
+The follow-ups are pushed (eabee30). The PR goes to development today; it has
+to go to master (PRs into master get builds). Before changing it, see what a
+PR into master would carry: the branch started from development, so if
+development is ahead of master, those commits would come along.
 
-### 1. Commit and push (C:\Developer\sellNtell\sell-n-tell)
-
-Checked on dev: fingerprints match; 929 passed, 1 xfailed; ruff clean; 2 files.
+### 1. Compare the branches (C:\Developer\sellNtell)
 
 ```powershell
-git add app/extraction/reference.py tests/test_reference_data.py
-git commit -m "set-version returns whether it changed; version ids match in full"
-git push
+git fetch origin
+git log --oneline origin/master..origin/development
+git log --oneline origin/development..origin/master
+git log --oneline origin/master..origin/feature/AIML-3195-reference-data
 ```
 
-### 2. PR description (edit the PR)
+Send a screenshot. What happens next depends on it:
+- first list empty (development has nothing master lacks): edit the PR
+  (... menu, Edit) and change the destination to master; the diff stays the
+  same 18 files.
+- first list not empty: those commits would be in our master PR too; we
+  then decide with Suresh before changing anything.
+
+### 2. PR description (edit the PR, after step 1)
 
 Replace the "Tests:" line with:
 
@@ -41,9 +48,9 @@ Add after it:
 >
 > Fails closed: an instance that cannot load the data (setting missing, no read access, a file missing or malformed, the bucket unreachable for 20 s of retries) does not start; there is no last-known-good copy. Running instances are not affected, and a new revision that fails keeps traffic on the old one.
 
-### 3. Reply to his approval comment (after step 1 is pushed)
+### 3. Reply to his approval comment (after steps 1 and 2)
 
-> Thanks! Both follow-ups are in (set_version returns whether it changed; fullmatch), and the description now has the digests, the rollout step and fail-closed. Pipeline: PRs into development get no build (my earlier question), so is it fine to merge and check the build on development, or is there a trigger to run first?
+> Thanks! Both follow-ups are in (set_version returns whether it changed; fullmatch), the description now has the digests, the rollout step and fail-closed, and the PR now targets master so the pipeline runs.
 
 Then resolve every thread on the PR (he approved: that is his verify).
 
