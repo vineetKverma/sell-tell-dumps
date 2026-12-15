@@ -21,13 +21,22 @@ to go to master (PRs into master get builds).
 Checked: master and development are the same commit, and the branch carries
 only its own 9 AIML-3195 commits on top. So nothing else comes along.
 
-Open the PR (click its title in the list). Top right, next to Approve and
-Merge, click the "..." button -> Edit. On the edit page, the branch pair is at
-the top: change the right-hand (destination) branch from development to
-master -> Save. If "..." has no Edit, the PR's title row has a pencil icon
-that opens the same page. Then check: "Files changed" is still 18, and within a few minutes the
-builds panel shows a build (no longer "0 builds"). Send a screenshot of the
-PR header and the builds panel.
+The "..." menu has no Edit. Try in this order, stop at the first that works:
+1. Click the "development" label in the branch pair under the title; if it
+   opens a branch picker, pick master and confirm.
+2. Open https://bitbucket.org/fm_ebiz/sell-n-tell/pull-requests/26/edit ; if
+   it shows a destination branch field, set master -> Save.
+3. If neither works: Create pull request -> source
+   feature/AIML-3195-reference-data, destination master; title and
+   description copied from this PR (with step 2's changes); reviewer Suresh.
+   Then add a comment on the old PR "Moved to the master PR: <new link>, so the
+   pipeline runs" and Decline it. The comments stay readable on the old PR.
+
+Then check: "Files changed" is 18, and within a few minutes the builds panel
+shows a build. Send a screenshot.
+
+Note: Suresh's approval was reset by the last push ("1+ approval" is red
+again), so he has to approve once more; the reply in step 3 asks for it.
 
 ### 2. PR description (edit the PR, after step 1)
 
@@ -45,7 +54,7 @@ Add after it:
 
 ### 3. Reply to his approval comment (after steps 1 and 2)
 
-> Thanks! Both follow-ups are in (set_version returns whether it changed; fullmatch), the description now has the digests, the rollout step and fail-closed, and the PR now targets master so the pipeline runs.
+> Thanks! Both follow-ups are in (set_version returns whether it changed; fullmatch), the description now has the digests, the rollout step and fail-closed, and the PR now targets master so the pipeline runs. The last push reset your approval; could you approve again once the build passes?
 
 Then resolve every thread on the PR (he approved: that is his verify).
 
