@@ -53,70 +53,13 @@ Update AIML-3559 to this.
 
 > 3
 
-## Step 36 -- dev, sell-n-tell: the hold (do not commit yet)
+## Step 36 -- dev, sell-n-tell: the hold on v1 (do not commit yet)
 
-First, clean up hds-agent-infra: the earlier run there downloaded
-sell-n-tell's test file into its `tests/` folder (the stray branch is
-already deleted). In the hds-agent-infra terminal, one line at a time:
-
-```powershell
-Get-Content tests/test_reference_data.py -TotalCount 3
-Remove-Item tests/test_reference_data.py
-git status --short
-```
-
-Expected: the first lines mention extract()'s reference data (ours), then
-`git status` prints nothing.
-
-The hold goes on a new branch on top of the AIML-3195 branch; its PR goes up
-after AIML-3195 merges. Use a separate terminal for sell-n-tell, one line at
-a time.
-
-In the sell-n-tell terminal:
-
-```powershell
-cd C:/Developer/sellNtell/sell-n-tell
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-git switch feature/AIML-3195-reference-data
-git status --short
-git switch -c feature/AIML-3559-version-holds
-$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/8c73fa3eb156ba8e392757e2e61f6ebdf0fd4d75"
-$files = @(
-  "app/extraction/reference.py"
-  "evals/README.md"
-  "tests/test_reference_data.py"
-)
-$files.Count
-fp @files
-```
-
-Expected: only the three untracked files; 3 files; fingerprints
-`5ce8cfa79827` reference.py, `2bef681a1dbe` README.md, `d4f10a72f81b`
-test_reference_data.py. If any differs, stop and send it. Otherwise:
-
-```powershell
-foreach ($f in $files) { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-fp @files
-git diff --stat
-uv run pytest tests -q | Select-Object -Last 1
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-Invoke-WebRequest "$raw/tools/aiml3559_hold_check.py" -OutFile "$env:TEMP/aiml3559_hold_check.py" -UseBasicParsing
-uv run python "$env:TEMP/aiml3559_hold_check.py" hds-sellntell-reference-dev
-```
-
-Expected:
-
-- After the download: `d543edf77e84` reference.py, `2cfe3aa2193f` README.md,
-  `bc5e706c8a31` test_reference_data.py.
-- `git diff --stat`: 3 files changed, 55 insertions(+), 10 deletions(-).
-- Tests: 926 passed, 1 xfailed (2 new).
-- ruff: `All checks passed!`
-- The hold check writes one scratch file under `holdcheck/` (no version
-  folder is touched) and prints `temporary hold: True`, `overwrite: refused
-  (403)`, `cleaned up: ...` and `HOLD CHECK OK`.
-
-Then put the hold on v1 (the files written before this change), and check
-one file:
+Done on dev, on `feature/AIML-3559-version-holds`: 3 files changed (55+,
+10-), 926 passed and 1 xfailed, ruff clean, and the hold check on the bucket
+said `HOLD CHECK OK` (hold set, overwrite refused with 403, scratch file
+removed). Left: the hold on v1, which was written before this change. In the
+sell-n-tell terminal, one line at a time:
 
 ```powershell
 gcloud storage objects update "gs://hds-sellntell-reference-dev/campaigns/**" "gs://hds-sellntell-reference-dev/catalog/**" "gs://hds-sellntell-reference-dev/event_types/**" "gs://hds-sellntell-reference-dev/dispositions/**" --temporary-hold
@@ -124,8 +67,8 @@ gcloud storage objects describe gs://hds-sellntell-reference-dev/catalog/v1/univ
 uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
 ```
 
-Expected: 5 objects updated; `temporary_hold: true`; `check` as before.
-Send a screenshot of each part.
+Expected: 5 objects updated; `temporary_hold: true`; `check` as before (same
+sha256 values). Send a screenshot.
 
 ## Step 37 -- dev, hds-agent-infra: the qa and prod setting
 
