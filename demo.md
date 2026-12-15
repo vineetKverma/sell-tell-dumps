@@ -7,9 +7,7 @@ AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
 Round 2 fixes are on the branch as 59af7f3 (924 passed, 1 xfailed on dev),
-and all round 2 replies are posted. The bucket's other environments and the
-upload role are in AIML-3559 (backlog, 3 points); Sainitheesh has the message.
-Suresh has his answer about Jeremy's chat.
+and all round 2 replies are posted.
 
 ## Step 34 -- Jira: unblock AIML-3338 and AIML-3403, with a comment each
 
@@ -27,12 +25,7 @@ AIML-3403:
 > Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
 > Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
 
-## Step 35 -- "0 builds": asked Suresh
-
-Sent: whether PRs into development merge without a build (his #27 has none
-either), or there is a build to run. Send his answer when it comes.
-
-## Step 36 -- AIML-3559: the story (final)
+## Step 35 -- AIML-3559: the story (final)
 
 Update AIML-3559 to this.
 
@@ -60,20 +53,26 @@ Update AIML-3559 to this.
 
 > 3
 
-## Step 37 -- dev, sell-n-tell: the hold (do not commit yet)
+## Step 36 -- dev, sell-n-tell: the hold (do not commit yet)
 
-A new branch on top of the AIML-3195 branch; its PR goes up after AIML-3195
-merges. In PowerShell on dev, one line at a time:
-
-If you ran this in hds-agent-infra by mistake, first remove the empty
-branch it made there:
+First, clean up hds-agent-infra: the earlier run there downloaded
+sell-n-tell's test file into its `tests/` folder (the stray branch is
+already deleted). In the hds-agent-infra terminal, one line at a time:
 
 ```powershell
-git switch master
-git branch -d feature/AIML-3559-version-holds
+Get-Content tests/test_reference_data.py -TotalCount 3
+Remove-Item tests/test_reference_data.py
+git status --short
 ```
 
-Then, in the sell-n-tell folder:
+Expected: the first lines mention extract()'s reference data (ours), then
+`git status` prints nothing.
+
+The hold goes on a new branch on top of the AIML-3195 branch; its PR goes up
+after AIML-3195 merges. Use a separate terminal for sell-n-tell, one line at
+a time.
+
+In the sell-n-tell terminal:
 
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
@@ -128,7 +127,7 @@ uv run python -m app.extraction.reference check --store gs://hds-sellntell-refer
 Expected: 5 objects updated; `temporary_hold: true`; `check` as before.
 Send a screenshot of each part.
 
-## Step 38 -- dev, hds-agent-infra: the qa and prod setting
+## Step 37 -- dev, hds-agent-infra: the qa and prod setting
 
 ```powershell
 cd C:/Developer/hds-agent-infra
@@ -146,5 +145,12 @@ When the infra PR is up, send Sainitheesh (Teams, put the PR link in):
 
 ## Next
 
-Left: Suresh verifies rounds 1 and 2 on the PR. Resolve each thread only
-after he says it is verified. AIML-3116 steps come here after that.
+Waiting on:
+
+- Suresh: his check of rounds 1 and 2 on the PR (resolve each thread only
+  after he says it is verified), and his answer on PRs into development
+  getting no build.
+- Jeremy: the two follow-ups (a quote plus a negative outcome; the
+  Commercial outcome field).
+
+AIML-3116 steps come here after AIML-3195 merges.
