@@ -237,15 +237,23 @@ class FakeBlob:
         assert timeout
         if if_generation_match is not None and if_generation_match != (self.generation or 0):
             raise PreconditionFailed(self.name)
+        if self.name in self.bucket.held:
+            raise Forbidden(f"{self.name} is under a temporary hold")
         self.bucket.objects[self.name] = data if isinstance(data, bytes) else data.encode()
         self.bucket.last += 1
         self.bucket.generations[self.name] = self.bucket.last
+
+    def patch(self, if_generation_match=None, timeout=None):
+        assert timeout and if_generation_match == self.generation, "the hold goes on the generation written"
+        if getattr(self, "temporary_hold", False):
+            self.bucket.held.add(self.name)
 
 
 class FakeBucket:
     def __init__(self):
         self.objects: dict[str, bytes] = {}
         self.generations: dict[str, int] = {}
+        self.held: set[str] = set()
         self.last = 0
 
     def blob(self, name):
@@ -270,6 +278,29 @@ def test_the_bucket_store_reads_lists_and_never_overwrites_a_version(tmp_path):
         gcs.create("catalog/v1/universal_fields.csv", b"x")
     with pytest.raises(ReferenceDataError, match=r"gs://other/manifest\.json: not found"):
         load_reference(GcsStore("other", client=mock.Mock(bucket=mock.Mock(return_value=FakeBucket()))))
+
+
+def test_every_version_file_is_held_and_the_manifest_is_not(tmp_path):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    upload(gcs, {"campaigns": sources(tmp_path / "q2")["campaigns"]})
+    assert bucket.held == set(bucket.objects) - {"manifest.json"}
+    assert "campaigns/v2/campaign_topics.csv" in bucket.held
+    assert ref.set_version(gcs, "campaigns", "v1")["campaigns"] == "v1"       # the manifest still moves
+
+
+def test_a_hold_that_cannot_be_set_stops_the_upload(tmp_path, capsys):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    before = bucket.objects["manifest.json"]
+    with mock.patch("google.cloud.storage.Client", return_value=mock.Mock(bucket=mock.Mock(return_value=bucket))), \
+            mock.patch.object(FakeBlob, "patch", side_effect=Forbidden("no storage.objects.update")):
+        assert ref.main(["upload", "--store", "gs://b", "--campaigns", str(sources(tmp_path / "q2")["campaigns"])]) == 1
+    assert "gs://b/campaigns/v2/campaign_topics.csv: 403 Forbidden: this account needs write access" \
+        in capsys.readouterr().err
+    assert bucket.objects["manifest.json"] == before
 
 
 # --- the app and the records ----------------------------------------------------

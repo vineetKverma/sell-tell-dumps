@@ -376,9 +376,10 @@ the campaign registry's first version in the reference bucket.
 codes live in their own bucket, apart from the golden data, so the app's run
 account can read them without reading the notes. Each kind is kept as numbered
 versions, and `manifest.json` names the one in use. The commands never
-overwrite a version; a hand overwrite by an account with write access would
-show as a changed sha256 in the startup log and the eval summary, and stopping
-it outright is an IAM change in hds-agent-infra:
+overwrite a version, and `upload` puts a temporary hold on every version file
+it writes: Cloud Storage then refuses to overwrite or delete that file, for
+any account, until the hold is removed on purpose. `manifest.json` has no hold,
+so `upload` and `set-version` can move it:
 
 ```text
 manifest.json                       {"campaigns": "v2", "catalog": "v1", ...}
@@ -415,10 +416,14 @@ Going back (or forward again) is `set-version`, never a hand edit of
 uv run python -m app.extraction.reference set-version --store gs://<bucket> --kind campaigns --version v1
 ```
 
+To delete an old version on purpose, remove its hold first (`gcloud storage
+objects update gs://<bucket>/<kind>/vN/* --no-temporary-hold`), then delete it.
+
 The commands use your own Google login: with none, or an expired one, they say
 to run `gcloud auth application-default login`; with no access (403) they say
 which access the account needs. Uploads and `set-version` need write access;
-the app's run account has read access only.
+the app's run account has read access only. Uploads also need
+storage.objects.update, to set the hold (storage admin has it).
 
 Rolling out. Each instance reads the manifest once, when it starts, and logs
 `Reference data loaded: ...`; until every instance has restarted, some serve
@@ -443,9 +448,11 @@ that does not start. Instances already running are not affected, and a wrong
 version that loads (both commands refuse one that does not) is undone with
 another set-version before the next deploy. Every environment
 the image deploys to needs its own bucket, the run account's read access and
-`SELLNTELL_REFERENCE_BUCKET`; today only dev has them. Deploying this image to
-another environment waits on AIML-3446 for that environment: without them the
-new revision does not start and traffic stays on the old one.
+`SELLNTELL_REFERENCE_BUCKET`. hds-agent-infra creates the bucket and the
+read access for each environment that is live in the app's release file, and
+sets the variable for dev, qa and prod (hds-sellntell-reference-<env>). Before
+an environment's first deploy, upload v1 to its bucket: without it the new
+revision does not start and traffic stays on the old one.
 
 Do not copy the golden data anywhere else. Without it, `run` stops with a
 message saying where it looked, and the data-dependent unit tests skip.

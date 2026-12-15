@@ -148,7 +148,8 @@ class DirStore:
 
 
 class GcsStore:
-    """The bucket. Reads need storage.objects.get only."""
+    """The bucket. Reads need storage.objects.get only; an upload also needs
+    storage.objects.update, to put the hold on each version file."""
 
     def __init__(self, bucket: str, client=None) -> None:
         # Imported here, so tests and a local-folder run never load the client.
@@ -213,10 +214,16 @@ class GcsStore:
             PreconditionFailed,
         )
         with self._errors(path, "write"):
-            try:     # generation 0: only if no object has that name, so a version is never overwritten
-                self._bucket.blob(path).upload_from_string(data, if_generation_match=0, timeout=GCS_TIMEOUT_S)
+            blob = self._bucket.blob(path)
+            try:     # generation 0: only if no object has that name, so this command never overwrites
+                blob.upload_from_string(data, if_generation_match=0, timeout=GCS_TIMEOUT_S)
             except PreconditionFailed:
                 raise FileExistsError(path) from None
+            # A temporary hold: Cloud Storage refuses to overwrite or delete the file, for any
+            # account, until the hold is removed on purpose. The upload call cannot set it, so it
+            # is a second call, on the generation just written.
+            blob.temporary_hold = True
+            blob.patch(if_generation_match=blob.generation, timeout=GCS_TIMEOUT_S)
 
     def replace(self, path: str, data: bytes, expected: object = _ANY) -> None:
         from google.api_core.exceptions import (  # noqa: PLC0415
