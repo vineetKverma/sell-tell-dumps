@@ -417,23 +417,29 @@ uv run python -m app.extraction.reference set-version --store gs://<bucket> --ki
 
 The commands use your own Google login: with none, or an expired one, they say
 to run `gcloud auth application-default login`; with no access (403) they say
-which access the account needs. Uploads and `set-version` need write access;
+which access the account needs. Uploads and `set-version` need write access, and
+permission to overwrite `manifest.json` (`storage.objects.delete`);
 the app's run account has read access only.
 
 Rolling out. Each instance reads the manifest once, when it starts, and logs
 `Reference data loaded: ...`; until every instance has restarted, some serve
 the old versions (each record carries the versions it used). To put an upload
-or a `set-version` in use everywhere, start a new revision right after it. Cloud
-Run makes one only when the service's template changes, and a redeploy of the
-same image may change nothing, so change the template on purpose:
+or a `set-version` in use everywhere, start a new revision right after it. The
+service is managed by hds-agent-infra, so do not change it with `gcloud run
+services update`: the next infra apply would undo that. Instead, the person who
+ran the upload or `set-version` opens a pull request in hds-agent-infra that
+changes `SELLNTELL_REFERENCE_ROLLOUT` in `apps/sell-n-tell/app.yaml`, under that
+environment's `env`:
 
-```powershell
-gcloud run services update <service> --region <region> --update-env-vars SELLNTELL_REFERENCE_ROLLOUT=campaigns-v2
+```yaml
+    env:
+      SELLNTELL_REFERENCE_ROLLOUT: campaigns-v2
 ```
 
-Any new value works (the app does not read it); naming what changed keeps the
-revision history readable. The old revision serves until the new instances have
-started. Both commands print this reminder after a change.
+Merging it applies the change, and the changed template starts a new revision
+(a redeploy of the same image may not). Any new value works (the app does not
+read it); naming what changed keeps the revision history readable. The old
+revision serves until the new instances have started. Both commands print this reminder after a change.
 
 Failing closed. An instance that cannot load the data (setting missing, no
 read access, a file missing or malformed, the bucket unreachable for 20 s of

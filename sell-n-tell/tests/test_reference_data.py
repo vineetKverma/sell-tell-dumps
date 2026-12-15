@@ -650,7 +650,8 @@ def test_the_eval_reports_missing_credentials():
     ("upload", (FakeBlob, "upload_from_string"), Forbidden("denied"),
      r"gs://b/campaigns/v3/campaign_topics\.csv: 403 Forbidden: this account needs write access to the bucket$"),
     ("set-version", (FakeBlob, "upload_from_string"), Forbidden("denied"),
-     r"gs://b/manifest\.json: 403 Forbidden: this account needs write access to the bucket$"),
+     r"gs://b/manifest\.json: 403 Forbidden: this account needs permission to overwrite it "
+     r"\(storage\.objects\.create and storage\.objects\.delete\); nothing was changed$"),
     ("check", (FakeBlob, "download_as_bytes"), Forbidden("denied"),
      r"gs://b/manifest\.json: 403 Forbidden: this account needs read access to the bucket$"),
     ("upload", (FakeBucket, "get_blob"), RefreshError("expired"),
@@ -678,6 +679,56 @@ def test_a_bucket_failure_is_one_error_line_naming_the_object(tmp_path, capsys, 
     assert err.startswith("ERROR: ") and err.count("\n") == 1 and re.search(message, err.rstrip("\n")), err
     assert "unreadable" not in err      # not wrapped a second time
     assert bucket.objects["manifest.json"] == before
+
+
+@pytest.mark.parametrize("error,message", [
+    (Forbidden("denied"), r"gs://b/manifest\.json: 403 Forbidden: this account needs permission to overwrite it "
+                          r"\(storage\.objects\.create and storage\.objects\.delete\)"),
+    (ServiceUnavailable("backend"), r"gs://b/manifest\.json: ServiceUnavailable: 503 backend"),
+])
+def test_a_manifest_write_that_fails_after_the_files_names_them(tmp_path, capsys, error, message):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    before = bucket.objects["manifest.json"]
+    real = FakeBlob.upload_from_string
+
+    def fail_on_manifest(blob, *args, **kwargs):
+        if blob.name == "manifest.json":
+            raise error
+        return real(blob, *args, **kwargs)
+
+    with mock.patch("google.cloud.storage.Client", return_value=mock.Mock(bucket=mock.Mock(return_value=bucket))), \
+            mock.patch.object(FakeBlob, "upload_from_string", fail_on_manifest):
+        assert ref.main(["upload", "--store", "gs://b", "--campaigns",
+                         str(sources(tmp_path / "q2")["campaigns"])]) == 1
+    err = capsys.readouterr().err.rstrip("\n")
+    assert re.search(message + r"; gs://b/manifest\.json was not updated; campaigns/v2 were written but are not "
+                     r"used$", err), err
+    assert bucket.objects["manifest.json"] == before
+    assert any(n.startswith("campaigns/v2/") for n in bucket.objects)
+
+
+def test_a_read_back_that_fails_says_the_manifest_was_updated(tmp_path, capsys):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    before = bucket.objects["manifest.json"]
+    real = FakeBlob.download_as_bytes
+
+    def fail_after_switch(blob, *args, **kwargs):
+        if bucket.objects["manifest.json"] != before:
+            raise ServiceUnavailable("backend")
+        return real(blob, *args, **kwargs)
+
+    with mock.patch("google.cloud.storage.Client", return_value=mock.Mock(bucket=mock.Mock(return_value=bucket))), \
+            mock.patch.object(FakeBlob, "download_as_bytes", fail_after_switch):
+        assert ref.main(["upload", "--store", "gs://b", "--campaigns",
+                         str(sources(tmp_path / "q2")["campaigns"])]) == 1
+    err = capsys.readouterr().err.rstrip("\n")
+    assert re.fullmatch(r"ERROR: gs://b/manifest\.json was updated, but reading it back failed: "
+                        r"gs://b/manifest\.json: ServiceUnavailable: 503 backend", err), err
+    assert json.loads(bucket.objects["manifest.json"])["campaigns"] == "v2"
 
 
 def test_a_change_reminds_that_running_instances_keep_the_old_data(store, tmp_path, capsys):

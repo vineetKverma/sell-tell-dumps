@@ -168,7 +168,7 @@ class GcsStore:
         self.name = f"gs://{bucket}"
 
     @contextlib.contextmanager
-    def _errors(self, path: str, access: str):
+    def _errors(self, path: str, need: str):
         """Any other bucket failure (no access, expired credentials, retries
         used up) as a ReferenceDataError naming the object, not a traceback."""
         from google.api_core.exceptions import (  # noqa: PLC0415
@@ -183,8 +183,7 @@ class GcsStore:
         try:
             yield
         except Forbidden:
-            raise ReferenceDataError(f"{where}: 403 Forbidden: this account needs {access} access "
-                                     "to the bucket") from None
+            raise ReferenceDataError(f"{where}: 403 Forbidden: this account needs {need}") from None
         except RefreshError:
             raise ReferenceDataError(f"{where}: the Google credentials have expired or were revoked: run "
                                      "gcloud auth application-default login") from None
@@ -193,18 +192,18 @@ class GcsStore:
 
     def read(self, path: str) -> bytes:
         from google.api_core.exceptions import NotFound  # noqa: PLC0415
-        with self._errors(path, "read"):
+        with self._errors(path, "read access to the bucket"):
             try:
                 return self._bucket.blob(path).download_as_bytes(**self._limits)
             except NotFound:
                 raise FileNotFoundError(path) from None
 
     def list(self, prefix: str) -> list[str]:
-        with self._errors(prefix, "read"):
+        with self._errors(prefix, "read access to the bucket"):
             return sorted(b.name for b in self._bucket.list_blobs(prefix=prefix, **self._limits))
 
     def generation(self, path: str) -> object:
-        with self._errors(path, "read"):
+        with self._errors(path, "read access to the bucket"):
             blob = self._bucket.get_blob(path, **self._limits)
         return None if blob is None else blob.generation
 
@@ -212,7 +211,7 @@ class GcsStore:
         from google.api_core.exceptions import (  # noqa: PLC0415
             PreconditionFailed,
         )
-        with self._errors(path, "write"):
+        with self._errors(path, "write access to the bucket"):
             try:     # generation 0: only if no object has that name, so a version is never overwritten
                 self._bucket.blob(path).upload_from_string(data, if_generation_match=0, timeout=GCS_TIMEOUT_S)
             except PreconditionFailed:
@@ -224,7 +223,8 @@ class GcsStore:
         )
         # generation 0 when it was absent: only if there is still no such object
         condition = {} if expected is _ANY else {"if_generation_match": expected or 0}
-        with self._errors(path, "write"):
+        # replacing an object is a delete as well as a create, so a 403 here is that permission
+        with self._errors(path, "permission to overwrite it (storage.objects.create and storage.objects.delete)"):
             try:
                 self._bucket.blob(path).upload_from_string(data, content_type="application/json",
                                                            timeout=GCS_TIMEOUT_S, **condition)
@@ -555,7 +555,13 @@ def _switch(store: Store, new: dict[str, str], generation: object, action: str, 
         raise ReferenceDataError(
             f"{store.name}/{MANIFEST} changed while this {action} ran (another upload?), so it was not "
             f"updated; {unused}. Run the {action} again.") from None
-    load_reference(store)     # what the app will read at its next start
+    except ReferenceDataError as exc:     # no access, credentials, retries used up
+        tail = f"{store.name}/{MANIFEST} was not updated; {unused}" if written else unused
+        raise ReferenceDataError(f"{exc}; {tail}") from None
+    try:
+        load_reference(store)     # what the app will read at its next start
+    except ReferenceDataError as exc:
+        raise ReferenceDataError(f"{store.name}/{MANIFEST} was updated, but reading it back failed: {exc}") from None
 
 
 def main(argv: list[str] | None = None) -> int:
