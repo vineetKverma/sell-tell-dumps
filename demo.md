@@ -46,6 +46,12 @@ Add after it:
 
 Then resolve every thread on the PR (he approved: that is his verify).
 
+### 4. Merge (when the build has passed and every check is green)
+
+Merge -> merge strategy "Merge commit" -> leave "Close source branch"
+unticked (AIML-3559 is rebuilt from this branch) -> Merge. Send a screenshot
+of the merged PR.
+
 ## Later (not now)
 
 ### Teams (Jeremy, direct chat): thank him
