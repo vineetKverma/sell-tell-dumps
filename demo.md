@@ -33,21 +33,18 @@ AIML-3403:
 > Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
 > Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
 
-## Step 35 -- why the PR shows "0 builds"
+## Step 35 -- why the PR shows "0 builds": ask Suresh
 
-Found so far: no Cloud Build trigger in prj-hds-np-data, neither global nor
-us-central1. The five recent builds in us-central1 have no branch, so they
-were not started by a repo trigger. To see what started them, run on dev:
+Checked on dev: prj-hds-np-data has no Cloud Build trigger, and its recent
+builds belong to another team's project, submitted by hand (an uploaded
+source, no trigger, no branch). Nothing builds sell-n-tell, so the "1+ build
+passed" merge check can't pass on its own.
 
-```powershell
-gcloud builds describe 6d3f5f5c-25de-47ac-9b0a-daa3d099e861 --project prj-hds-np-data --region us-central1 --format="yaml(buildTriggerId,source,substitutions,tags,images)"
-```
+Send Suresh (Teams):
 
-Then send Suresh this message (Teams):
+> Hi Suresh, the sell-n-tell PR can't meet the "1+ build passed" merge check: no build has run for it, and there's no Cloud Build trigger for sell-n-tell in prj-hds-np-data. How do PRs here get their build? Is there a trigger elsewhere, or do we run cloudbuild.yaml by hand? Thanks!
 
-> Hi Suresh, the sell-n-tell PR can't meet the "1+ build passed" merge check: no build has run for it, and I can't find a Cloud Build trigger for sell-n-tell in prj-hds-np-data. How do PRs here get their build? Is there a trigger elsewhere, or do we run cloudbuild.yaml by hand? Thanks!
-
-Send a screenshot of the describe output, and his answer.
+Send his answer.
 
 ## Next
 
