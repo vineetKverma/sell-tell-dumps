@@ -11,12 +11,6 @@ and all round 2 replies are posted. The bucket's other environments and the
 upload role are in AIML-3559 (backlog, 3 points); Sainitheesh has the message.
 Suresh has his answer about Jeremy's chat.
 
-## Step 33 -- Jeremy follow-up: sent
-
-One small edit: point 1 lost its closing "Is that right?". Edit the message
-and add it after the rebate-program line, so he knows point 1 needs a
-yes or no.
-
 ## Step 34 -- Jira: unblock AIML-3338 and AIML-3403, with a comment each
 
 Unblocking is right now: most answers are in, and the work can start (after
@@ -33,18 +27,45 @@ AIML-3403:
 > Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
 > Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
 
-## Step 35 -- why the PR shows "0 builds": ask Suresh
+## Step 35 -- "0 builds": ask Suresh
 
-Checked on dev: prj-hds-np-data has no Cloud Build trigger, and its recent
-builds belong to another team's project, submitted by hand (an uploaded
-source, no trigger, no branch). Nothing builds sell-n-tell, so the "1+ build
-passed" merge check can't pass on its own.
+Not ours alone: Suresh's own PR into development (#27) also has 0 builds and
+the same two red checks, while the PR into master (#24) has a green build. So
+builds seem to run only for PRs into master, and nothing builds a PR into
+development. Checked on dev: prj-hds-np-data has no Cloud Build trigger, and its
+recent builds belong to another team. Send Suresh (Teams):
 
-Send Suresh (Teams):
-
-> Hi Suresh, the sell-n-tell PR can't meet the "1+ build passed" merge check: no build has run for it, and there's no Cloud Build trigger for sell-n-tell in prj-hds-np-data. How do PRs here get their build? Is there a trigger elsewhere, or do we run cloudbuild.yaml by hand? Thanks!
+> Hi Suresh, PRs into development (mine and your #27) never get a build, so "1+ build passed" can't pass; only PRs into master seem to. Should we merge into development without it, or is there a build to run? Thanks!
 
 Send his answer.
+
+## Step 36 -- AIML-3559: we raise the infra PR (Sainitheesh: "you can raise PR in agent-infra for this, will review")
+
+What changes in the story, from reading hds-agent-infra (D-140):
+
+1. Other environments: the platform already makes one bucket per active
+   environment of the app, with the run account's read access. So when
+   sell-n-tell gets qa or prod in its app.yaml, the bucket and grant come by
+   themselves; the infra PR adds only `SELLNTELL_REFERENCE_BUCKET` under that
+   environment's env, and v1 is uploaded there. Which environments
+   sell-n-tell has today is in app.yaml on dev (it holds personal emails, so
+   it is read there, not copied).
+2. The upload role, as written, would not work: IAM only adds access. Per
+   Sainitheesh's own terms for AIML-3446, uploads come from the ML admins
+   group, which has storage admin on the whole np project, so a narrower role
+   on the bucket takes nothing away. Two ways that do work:
+   - (a) Recommended: the upload command puts a temporary hold on every
+     version file it writes. Cloud Storage then refuses to overwrite or delete
+     that file, for any account, until someone removes the hold on purpose.
+     This is a code change in sell-n-tell only (no infra), with a test; to be
+     checked on dev that the hold is set at upload and an overwrite is
+     refused.
+   - (b) Move uploads off the ML admins group onto a group without project
+     storage admin, then add the bucket roles from the story. This takes away
+     access the team uses today, so it's the platform team's call.
+
+Waiting on your choice of (a) or (b); after that, the AIML-3559 description
+and AC are updated to match, and the steps come here.
 
 ## Next
 
