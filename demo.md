@@ -17,25 +17,9 @@ He asked for two optional fixes (done in poc c57dce4: set-version returns
 whether it changed; version ids must match in full, so "v1\n" is refused), a
 green pipeline and a fuller PR description. Local: 1065 passed, 1 xfailed.
 
-### 1. Download the two files, check, test, push (C:\Developer\sellNtell\sell-n-tell)
+### 1. Commit and push (C:\Developer\sellNtell\sell-n-tell)
 
-```powershell
-git status --short
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/c57dce44d2d2003bf8f8c0abf36d94566dd20868/sell-n-tell"
-foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") {
-  Invoke-WebRequest "$base/$f" -OutFile $f
-}
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-fp app/extraction/reference.py tests/test_reference_data.py
-uv run pytest tests -q
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-git diff --stat
-```
-
-Expect: the first status is empty;
-`2a4a0d67df1f app/extraction/reference.py`, `dbe7a5dd10ec tests/test_reference_data.py`;
-929 passed, 1 xfailed (2 new); All checks passed!; 2 files in the diff.
-If all match:
+Checked on dev: fingerprints match; 929 passed, 1 xfailed; ruff clean; 2 files.
 
 ```powershell
 git add app/extraction/reference.py tests/test_reference_data.py
