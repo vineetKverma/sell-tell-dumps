@@ -688,6 +688,8 @@ def test_a_change_reminds_that_running_instances_keep_the_old_data(store, tmp_pa
     assert capsys.readouterr().out.rstrip("\n").endswith(ref.ROLLOUT_REMINDER)
     assert ref.main(["set-version", "--store", str(store.root), "--kind", "campaigns", "--version", "v1"]) == 0
     assert capsys.readouterr().out.rstrip("\n").endswith(ref.ROLLOUT_REMINDER)
+    assert ref.main(["set-version", "--store", str(store.root), "--kind", "campaigns", "--version", "v1"]) == 0
+    assert ref.ROLLOUT_REMINDER not in capsys.readouterr().out      # already v1: nothing changed
 
 
 def test_both_catalog_readers_agree_on_crlf_in_a_cell(tmp_path):

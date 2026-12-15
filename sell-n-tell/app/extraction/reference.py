@@ -583,8 +583,9 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("give at least one of --campaigns, --catalog, --event-types, --dispositions")
     try:
         store = open_store(args.store)
+        changed = args.cmd == "upload"
         if args.cmd == "set-version":
-            set_version(store, args.kind, args.version)
+            changed = read_manifest(store)[args.kind] != set_version(store, args.kind, args.version)[args.kind]
         elif args.cmd == "upload":
             upload(store, sources)
         ref = load_reference(store)
@@ -596,7 +597,7 @@ def main(argv: list[str] | None = None) -> int:
           f"codes {len(ref.dispositions)}")
     for note in notes(ref):
         print(f"NOTE: {note}")
-    if args.cmd != "check":
+    if changed:
         print(ROLLOUT_REMINDER)
     return 0
 
