@@ -31,12 +31,11 @@ is submitted).
 
 > Fixed: 5xx, 429 and RetryError now say "may not have been updated (run check ...)"; 403 and credentials stay firm. A 412 on our own landed write is now checked (same manifest, same file bytes) and not reported as a conflict. Tests cover each.
 
-### 5. Teams (group chat with Bobby and Likhit): ask Likhit to nudge Jeremy
+### 5. Teams (Jeremy, direct chat): thank him
 
-> Thanks Likhit, that worked: Jeremy answered most of it and both stories are unblocked. Two small follow-ups are left, which I sent him in a direct chat (copied below). Could you remind him when you see him? A short answer like "1: yes, 2: the negative one" is all we need. Thanks!
->
-> 1. Commercial outcome (one value per visit, separate from Topic Feedback): fill it only when something was ordered or quoted in the visit, e.g. "She ordered 4 microwaves today" → Order placed: 4 microwaves; an order from last week, a future order or a program sign-up → blank. Is that right?
-> 2. A quote plus a negative outcome on one topic, which wins? "Gave her a quote; she said it's too pricey" → Pricing concerns, or Create Opportunity? "Under contract with another supplier" → Contracted to buy from competitor, or Create Opportunity?
+Jeremy answered (no need to send the Likhit message). Reply:
+
+> Thanks Jeremy, that's clear: Commercial outcome is the category only (the detail won't save in the picklist), a rebate sign-up maps to "No current need - revisit in the future", and a negative customer response wins over a quote. I'll wait for your answer on the contract one.
 
 ### 6. Then: Jira, unblock AIML-3338 and AIML-3403
 
@@ -44,13 +43,13 @@ Move each out of Blocked and add the comment.
 
 AIML-3338:
 
-> Unblocked: Jeremy answered Contact (everyone the note names), blank when nothing applies, an order before the visit (Recently Purchased) and the priority of positive outcomes on one topic.
-> Next: starts after AIML-3195; two follow-ups with him (a quote plus a negative outcome, the Commercial outcome field) are needed before the key fix script runs.
+> Unblocked: Jeremy answered Contact (everyone the note names), blank when nothing applies, an order before the visit (Recently Purchased), the order of positive outcomes, a negative response winning over a quote, and a program sign-up as "No current need - revisit in the future".
+> Next: starts after AIML-3195; his answer on a quote plus a competitor contract is still open.
 
 AIML-3403:
 
-> Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
-> Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
+> Unblocked: Jeremy answered U-01 (every contact the note names), a blank field when nothing applies, and U-04 (Commercial outcome) as the picklist category only, without the detail.
+> Next: runs after AIML-3338's key v1.7; whether the U-04 field limits values is to be checked with the Salesforce team.
 
 ## Later (not now)
 
@@ -61,5 +60,9 @@ AIML-3403:
 - Waiting on Suresh: his "verified" on rounds 1-4 on the AIML-3195 PR (resolve each
   thread only after he says it is verified), and his answer on PRs into
   development getting no build.
-- Waiting on Jeremy: the two follow-ups.
+- Waiting on Jeremy: a quote plus a competitor contract (he is checking with
+  his stakeholders).
+- AIML-3403: ask Suresh whether U-04 goes into a Salesforce picklist as is;
+  Jeremy named the Salesforce team for field limits. Today U-04 is
+  "category: detail"; a picklist keeps only the category.
 - Waiting on Sainitheesh: approval of the AIML-3559 infra PR.
