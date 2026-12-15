@@ -59,8 +59,6 @@ Send screenshots of the terminal and the PR.
 
 - Jira: unblock AIML-3338 and AIML-3403, with these comments.
 
-AIML-3195). The two open answers are needed only for AIML-3338's key fix
-
 AIML-3338:
 
 > Unblocked: Jeremy answered Contact (everyone the note names), blank when nothing applies, an order before the visit (Recently Purchased) and the priority of positive outcomes on one topic.
