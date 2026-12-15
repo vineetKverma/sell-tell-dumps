@@ -32,30 +32,9 @@ AIML-3403:
 Sent: whether PRs into development merge without a build (his #27 has none
 either), or there is a build to run. Send his answer when it comes.
 
-## Step 36 -- AIML-3559: a small infra PR after all, plus the hold
+## Step 36 -- AIML-3559: the story (final)
 
-Checked on dev (hds-agent-infra master d0624e5): sell-n-tell's app.yaml has
-three environments, dev, qa and prod, but only dev is live (the one image in
-release.np.yaml). Only dev has `SELLNTELL_REFERENCE_BUCKET`. When qa or prod
-gets an image, the platform makes its bucket and grant, but the app would
-not start there, because the setting is missing. So the infra PR adds the
-setting to qa and prod now (hds-sellntell-reference-qa and
-hds-sellntell-reference-prod, the platform's naming). It changes nothing
-live until those environments get an image.
-
-First, show the environment block, so the edit matches its layout (one line
-at a time):
-
-```powershell
-git switch -c feature/AIML-3559-reference-bucket-env
-$lines = Get-Content apps/sell-n-tell/app.yaml
-$lines[75..($lines.Count-1)]
-```
-
-Expected: the new branch, then app.yaml from line 76 to the end (dev, qa,
-prod and their settings). Send a screenshot. Don't edit yet.
-
-Then update AIML-3559 to:
+Update AIML-3559 to this.
 
 **Title**
 
@@ -71,8 +50,8 @@ Then update AIML-3559 to:
 **Acceptance criteria**
 
 > - app.yaml sets SELLNTELL_REFERENCE_BUCKET for qa and prod; the infra checks pass and the plan shows no change to live resources.
-> - The upload command writes every version file with a temporary hold, and manifest.json without one; unit tests check both.
-> - On dev, after an upload, the new version files show the hold, overwriting one of them is refused, and set-version still moves the manifest.
+> - The upload command writes every version file with a temporary hold, and manifest.json without one; unit tests check both, and that a hold that can't be set stops the upload.
+> - On dev, a file written the way upload writes it carries the hold, and overwriting it is refused.
 > - The v1 files in the dev bucket carry the hold.
 > - The README covers the hold, how to remove it on purpose, and the upload before a new environment's first deploy.
 > - The full test suite passes.
@@ -81,7 +60,78 @@ Then update AIML-3559 to:
 
 > 3
 
-Hold the Sainitheesh message from before; he gets one when the PR is up.
+## Step 37 -- dev, sell-n-tell: the hold (do not commit yet)
+
+A new branch on top of the AIML-3195 branch; its PR goes up after AIML-3195
+merges. In PowerShell on dev, one line at a time:
+
+```powershell
+cd C:/Developer/sellNtell/sell-n-tell
+git switch feature/AIML-3195-reference-data
+git status --short
+git switch -c feature/AIML-3559-version-holds
+$raw = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/8c73fa3eb156ba8e392757e2e61f6ebdf0fd4d75"
+$files = @(
+  "app/extraction/reference.py"
+  "evals/README.md"
+  "tests/test_reference_data.py"
+)
+$files.Count
+fp @files
+```
+
+Expected: only the three untracked files; 3 files; fingerprints
+`5ce8cfa79827` reference.py, `2bef681a1dbe` README.md, `d4f10a72f81b`
+test_reference_data.py. If any differs, stop and send it. Otherwise:
+
+```powershell
+foreach ($f in $files) { Invoke-WebRequest "$raw/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+fp @files
+git diff --stat
+uv run pytest tests -q | Select-Object -Last 1
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
+Invoke-WebRequest "$raw/tools/aiml3559_hold_check.py" -OutFile "$env:TEMP/aiml3559_hold_check.py" -UseBasicParsing
+uv run python "$env:TEMP/aiml3559_hold_check.py" hds-sellntell-reference-dev
+```
+
+Expected:
+
+- After the download: `d543edf77e84` reference.py, `2cfe3aa2193f` README.md,
+  `bc5e706c8a31` test_reference_data.py.
+- `git diff --stat`: 3 files changed, 55 insertions(+), 10 deletions(-).
+- Tests: 926 passed, 1 xfailed (2 new).
+- ruff: `All checks passed!`
+- The hold check writes one scratch file under `holdcheck/` (no version
+  folder is touched) and prints `temporary hold: True`, `overwrite: refused
+  (403)`, `cleaned up: ...` and `HOLD CHECK OK`.
+
+Then put the hold on v1 (the files written before this change), and check
+one file:
+
+```powershell
+gcloud storage objects update "gs://hds-sellntell-reference-dev/campaigns/**" "gs://hds-sellntell-reference-dev/catalog/**" "gs://hds-sellntell-reference-dev/event_types/**" "gs://hds-sellntell-reference-dev/dispositions/**" --temporary-hold
+gcloud storage objects describe gs://hds-sellntell-reference-dev/catalog/v1/universal_fields.csv | Select-String hold
+uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
+```
+
+Expected: 5 objects updated; `temporary_hold: true`; `check` as before.
+Send a screenshot of each part.
+
+## Step 38 -- dev, hds-agent-infra: the qa and prod setting
+
+```powershell
+cd C:/Developer/hds-agent-infra
+git switch -c feature/AIML-3559-reference-bucket-env
+$lines = Get-Content apps/sell-n-tell/app.yaml
+$lines[75..($lines.Count-1)]
+```
+
+Send a screenshot (line 76 to the end: dev, qa, prod and their settings).
+The exact edit, the checks and the PR text come next, from that layout.
+
+When the infra PR is up, send Sainitheesh (Teams, put the PR link in):
+
+> Hi Sainitheesh, thanks! The agent-infra PR for AIML-3559 is up: <PR link>. It only adds SELLNTELL_REFERENCE_BUCKET for sell-n-tell's qa and prod in app.yaml (hds-sellntell-reference-qa and -prod, your platform's naming), so those environments can start once they get an image; nothing live changes. The overwrite protection went into the sell-n-tell upload command instead of a bucket role (a hold on each version file), since the ML admins group has storage admin across np anyway. Whenever you have a moment, could you take a look? Thanks!
 
 ## Next
 
