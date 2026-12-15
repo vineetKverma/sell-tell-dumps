@@ -7,7 +7,7 @@ AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
 Rounds 1 and 2 are replied. Done: dev is on `feature/AIML-3195-reference-data`
-at 59af7f3; the three round 3 files are downloaded and their fingerprints match; 920 passed, 1 xfailed, ruff clean, `check` unchanged. The stash `aiml3559-hold` holds the AIML-3559 hold work and
+at 59af7f3; the three round 3 files are downloaded and their fingerprints match; 920 passed, 1 xfailed, ruff clean, `check` unchanged; committed and pushed as abb3467. The stash `aiml3559-hold` holds the AIML-3559 hold work and
 the untracked `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; leave it until AIML-3559 is rebuilt.
 
@@ -18,40 +18,19 @@ permission to overwrite it; a failed manifest write names the folders written;
 a failed read-back says the manifest was updated; the README's rollout is an
 hds-agent-infra PR, not gcloud. Local: 1056 passed, 1 xfailed.
 
-### 4. Commit and push
+### 5. hds-agent-infra: commit and push the rollout setting
 
-```powershell
-git add app/extraction/reference.py tests/test_reference_data.py evals/README.md
-git commit -m "Manifest write and read-back errors name what changed; rollout through hds-agent-infra"
-git push
-```
-
-Send a screenshot of the push.
-
-### 5. hds-agent-infra: declare the rollout setting on the AIML-3559 PR
-
-```powershell
-cd <your hds-agent-infra clone>
-git switch feature/AIML-3559-reference-bucket-env
-git pull
-$p = "apps/sell-n-tell/app.yaml"
-$t = [IO.File]::ReadAllText($p)
-$nl = if ($t -match "`r`n") { "`r`n" } else { "`n" }
-$t = [regex]::Replace($t, '(?m)^([ \t]*)SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-\w+[^\r\n]*', ('$0' + $nl + '${1}SELLNTELL_REFERENCE_ROLLOUT: initial'))
-[IO.File]::WriteAllText($p, $t)
-git diff
-uvx --with pyyaml --with jsonschema pytest tests/test_apps.py -q
-```
-
-Expect: 3 insertions, one `SELLNTELL_REFERENCE_ROLLOUT: initial` under each
-`SELLNTELL_REFERENCE_BUCKET` line (dev, qa, prod), same indent; tests pass.
-Send a screenshot of the diff, then:
+Done: the diff adds `SELLNTELL_REFERENCE_ROLLOUT: initial` under dev, qa and
+prod; tests/test_apps.py passes.
 
 ```powershell
 git add apps/sell-n-tell/app.yaml
 git commit -m "Declare the sell-n-tell reference rollout setting"
 git push
 ```
+
+Then open the infra PR page and send a screenshot once its builds finish (both
+should pass again).
 
 ### 6. Update the infra PR description, tell Sainitheesh
 
@@ -63,7 +42,7 @@ Send Sainitheesh (Teams):
 
 > Added one small thing to the PR: SELLNTELL_REFERENCE_ROLLOUT for each environment. After a reference data change we bump it here to start a new revision, so nothing is changed outside Terraform. On merge dev gets one new revision, same image. Hope that is OK.
 
-### 7. Reply on the AIML-3195 PR (after step 4 is pushed)
+### 7. Reply on the AIML-3195 PR (abb3467 is pushed, so these can go now)
 
 [Low] manifest errors:
 
