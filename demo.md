@@ -11,9 +11,10 @@ The AIML-3195 PR is at eabee30, approved by Suresh. The dev stash
 `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it.
 
-## Now -- AIML-3195: build, description, re-approval, merge
+## Now -- AIML-3195: build, threads, merge
 
-The follow-ups are pushed (eabee30) and the PR now targets master.
+The follow-ups are pushed (eabee30), the PR targets master, the description
+is updated and Suresh is asked to approve again. Jeremy is thanked.
 
 ### 1. Get a build on the master PR
 
@@ -31,43 +32,14 @@ git push
 ```
 
 Expect: the first status is empty; a build appears on the PR within a few
-minutes. Do step 2 while it runs, then send a screenshot of the builds panel.
+minutes. Send a screenshot of the builds panel.
 
-### 2. PR description (edit the PR)
+### 2. Resolve the threads
 
-Replace the "Tests:" line with:
+Done: description edited, reply to his approval posted. Now resolve every open
+comment thread on the PR (Resolve under each).
 
-> Tests: 929 passed, 1 xfailed on dev; ruff clean on the changed files. New tests cover the manifest and versions, every refused input, two uploads at once (also against a mocked bucket), bucket errors (one line naming the object; firm or "may not have been updated"), a retried write of our own, startup stopping before background work, and the version ids on every record. No test reaches the network.
-
-Add after it:
-
-> Reference data on dev (v1 of each kind; sha256, first 8): campaigns a629814d, catalog 58ba4a72, event_types 85220d06, dispositions 2873f341. The app logs these at startup and `check` prints them, so a change shows.
->
-> Rolling out: each instance reads the manifest once, at startup. After an upload or set-version, whoever ran it opens an hds-agent-infra PR that changes SELLNTELL_REFERENCE_ROLLOUT in apps/sell-n-tell/app.yaml for that environment; merging it starts a new revision. Not gcloud run services update: the next infra apply would undo it. Details in evals/README.md.
->
-> Fails closed: an instance that cannot load the data (setting missing, no read access, a file missing or malformed, the bucket unreachable for 20 s of retries) does not start; there is no last-known-good copy. Running instances are not affected, and a new revision that fails keeps traffic on the old one.
-
-### 3. Reply to his approval comment (after steps 1 and 2)
-
-> Thanks! Both follow-ups are in (set_version returns whether it changed; fullmatch), the description now has the digests, the rollout step and fail-closed, and the PR now targets master so the pipeline runs. The last push reset your approval; could you approve again once the build passes?
-
-Then resolve every thread on the PR (he approved: that is his verify).
-
-### 4. Merge (when the build has passed and every check is green)
-
-Merge -> merge strategy "Merge commit" -> leave "Close source branch"
-unticked (AIML-3559 is rebuilt from this branch) -> Merge. Send a screenshot
-of the merged PR.
-
-## Later (not now)
-
-### Teams (Jeremy, direct chat): thank him
-
-Jeremy answered (no need to send the Likhit message). Reply:
-
-> Thanks Jeremy, that's clear: Commercial outcome is the category only (the detail won't save in the picklist), a rebate sign-up maps to "No current need - revisit in the future", and a negative customer response wins over a quote. I'll wait for your answer on the contract one.
-
-### Jira, unblock AIML-3338 and AIML-3403
+### 3. Jira: unblock AIML-3338 and AIML-3403
 
 Move each out of Blocked and add the comment.
 
@@ -80,6 +52,14 @@ AIML-3403:
 
 > Unblocked: Jeremy answered U-01 (every contact the note names), a blank field when nothing applies, and U-04 (Commercial outcome) as the picklist category only, without the detail.
 > Next: runs after AIML-3338's key v1.7; whether the U-04 field limits values is to be checked with the Salesforce team.
+
+### 4. Merge (when the build has passed and Suresh has approved again)
+
+Merge -> merge strategy "Merge commit" -> leave "Close source branch"
+unticked (AIML-3559 is rebuilt from this branch) -> Merge. Send a screenshot
+of the merged PR.
+
+## Later (not now)
 
 ### Waiting and next
 
