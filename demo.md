@@ -34,6 +34,18 @@ Jeremy on the group thread. Reply to his message (quoted):
 
 Send a screenshot of the three messages, and Jeremy's reply when it comes.
 
+## Step 34 -- Jira: comment on AIML-3338 and AIML-3403 (both stay Blocked)
+
+AIML-3338:
+
+> Jeremy answered: Contact lists everyone the note names; a field stays blank when nothing applies; an order placed before the visit is Recently Purchased; on one topic, Order Placed beats Create Opportunity, which beats a quote.
+> Next: two follow-ups are with him (a quote plus a negative outcome, and the Commercial outcome field); the story stays blocked until he answers, then resumes after AIML-3195.
+
+AIML-3403:
+
+> Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies (the CRM won't take "None").
+> Next: waiting on his U-04 answer and on AIML-3338's key v1.7; the story stays blocked until both are in.
+
 ## Next
 
 Left: Suresh verifies rounds 1 and 2 on the PR. Resolve each thread only
