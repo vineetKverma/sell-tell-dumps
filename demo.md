@@ -11,57 +11,26 @@ and all round 2 replies are posted. AIML-3559's hold is done on dev, not
 committed (`feature/AIML-3559-version-holds`: 926 passed, hold check OK, v1
 held, `check` unchanged); its PR goes up after AIML-3195 merges.
 
-## Step 34 -- Jira: unblock AIML-3338 and AIML-3403, with a comment each
-
-Unblocking is right now: most answers are in, and the work can start (after
-AIML-3195). The two open answers are needed only for AIML-3338's key fix
-script and AIML-3403's U-04 rule, both late in each story.
-
-AIML-3338:
-
-> Unblocked: Jeremy answered Contact (everyone the note names), blank when nothing applies, an order before the visit (Recently Purchased) and the priority of positive outcomes on one topic.
-> Next: starts after AIML-3195; two follow-ups with him (a quote plus a negative outcome, the Commercial outcome field) are needed before the key fix script runs.
-
-AIML-3403:
-
-> Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
-> Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
-
-## Step 37 -- dev, hds-agent-infra: the qa and prod setting
+## Now -- AIML-3559 infra PR: test, commit, push, open the PR
 
 On `feature/AIML-3559-reference-bucket-env` (from master d0624e5). qa and prod
 are `stage: none` with no `env` block; the schema allows `env` there, and a
 `stage: none` environment creates nothing, so the plan does not change.
 
-In VS Code, open `apps/sell-n-tell/app.yaml` and add two lines under qa and
-two under prod, right after each `stage:` line, with the same indents as
-dev's `env:` (4 spaces, then 6):
-
-```yaml
-  qa:
-    hostname: qa-sellntell.agents.hdsupply.com
-    stage: none
-    env:
-      SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-qa
-  prod:
-    hostname: sellntell.agents.hdsupply.com
-    stage: none               # needs a prod Agent Engine and auth.mode: entra
-    env:
-      SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-prod
-```
-
-Done: the four lines are in, and the diff is clean (1 file, 4 insertions).
-In the hds-agent-infra terminal, one line at a time:
+Done: app.yaml has the bucket setting under qa and prod, and the diff is
+clean (1 file, 4 insertions). dev has no system Python, so the app test runs
+through uvx. In the hds-agent-infra terminal, one line at a time:
 
 ```powershell
-python -m pytest tests -q
+uvx --with pyyaml --with jsonschema pytest tests/test_apps.py -q
 git add apps/sell-n-tell/app.yaml
 git commit -m "[AIML-3559] sell-n-tell: reference bucket setting for qa and prod"
 git push -u origin feature/AIML-3559-reference-bucket-env
 ```
 
-Expected: the tests pass (if `python -m pytest` is not found, send it and
-skip that line); the commit and the branch are pushed.
+Expected: the tests pass. If one fails on sell-n-tell or env, stop and send
+it (don't commit). If it fails only on a missing module, carry on: CI runs
+the full checks on the PR. Then the commit and the branch are pushed.
 
 Then open the PR into master (Bitbucket, hds-agent-infra), reviewer
 Sainitheesh.
@@ -86,14 +55,24 @@ Then send Sainitheesh (Teams, with the PR link):
 
 Send screenshots of the terminal and the PR.
 
-## Next
+## Later (not now)
 
-Waiting on:
+- Jira: unblock AIML-3338 and AIML-3403, with these comments.
 
-- Suresh: his check of rounds 1 and 2 on the PR (resolve each thread only
-  after he says it is verified), and his answer on PRs into development
-  getting no build.
-- Jeremy: the two follow-ups (a quote plus a negative outcome; the
-  Commercial outcome field).
+AIML-3195). The two open answers are needed only for AIML-3338's key fix
 
-AIML-3116 steps come here after AIML-3195 merges.
+AIML-3338:
+
+> Unblocked: Jeremy answered Contact (everyone the note names), blank when nothing applies, an order before the visit (Recently Purchased) and the priority of positive outcomes on one topic.
+> Next: starts after AIML-3195; two follow-ups with him (a quote plus a negative outcome, the Commercial outcome field) are needed before the key fix script runs.
+
+AIML-3403:
+
+> Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
+> Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
+
+- Waiting on Suresh: his check of rounds 1 and 2 on the AIML-3195 PR (resolve
+  each thread only after he says it is verified), and his answer on PRs into
+  development getting no build.
+- Waiting on Jeremy: the two follow-ups.
+- AIML-3559's sell-n-tell branch: its PR goes up after AIML-3195 merges.
