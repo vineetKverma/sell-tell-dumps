@@ -21,8 +21,11 @@ to go to master (PRs into master get builds).
 Checked: master and development are the same commit, and the branch carries
 only its own 9 AIML-3195 commits on top. So nothing else comes along.
 
-On the PR page: ... menu (top right) -> Edit -> Destination branch: master ->
-Save. Then check: "Files changed" is still 18, and within a few minutes the
+Open the PR (click its title in the list). Top right, next to Approve and
+Merge, click the "..." button -> Edit. On the edit page, the branch pair is at
+the top: change the right-hand (destination) branch from development to
+master -> Save. If "..." has no Edit, the PR's title row has a pencil icon
+that opens the same page. Then check: "Files changed" is still 18, and within a few minutes the
 builds panel shows a build (no longer "0 builds"). Send a screenshot of the
 PR header and the builds panel.
 
