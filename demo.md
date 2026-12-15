@@ -11,29 +11,11 @@ and all round 2 replies are posted. The bucket's other environments and the
 upload role are in AIML-3559 (backlog, 3 points); Sainitheesh has the message.
 Suresh has his answer about Jeremy's chat.
 
-## Step 33 -- Teams: follow-up to Jeremy (replaces the draft in the box)
+## Step 33 -- Jeremy follow-up: sent
 
-This covers every question still open. U-01 and blank-not-"None" are
-answered. His earlier "I don't understand" was about "None", which his last
-reply answered. His other question, "Do you mean the Pre-call Plan Topic
-Feedback?", is answered in point 1, with an example for each case:
-
-> Thanks Jeremy, this unblocks most of it. Two small follow-ups, with examples:
->
-> 1. Commercial outcome. To your question: no, this is a different field from the Pre-call Plan Topic Feedback. It is one value per visit, saying what was ordered or quoted, and it can only start with Order placed, Quote created, Quote pending approval or Return/credit. From your answers, I'd fill it like this:
->    - "She ordered 4 microwaves today" → Order placed: 4 microwaves
->    - "Checked on the order she placed last week" → blank (the topic gets Recently Purchased)
->    - "They'll start ordering from us next month" → blank (the topic gets Create Opportunity)
->    - "They signed up for the rebate program" → blank: the note is read after the visit, so there's no one to prompt
->
->    Is that right?
-> 2. A quote plus a negative outcome on one topic. Your order covers the positive outcomes; for these, which wins?
->    - "Gave her a quote; she said it's too pricey" → Pricing concerns, or Create Opportunity?
->    - "She asked for a quote, but they're under contract with another supplier" → Contracted to buy from competitor, or Create Opportunity?
->
-> Something like "1: yes, 2: the negative one" works perfectly. Thanks!
-
-Send a screenshot, and Jeremy's reply when it comes.
+One small edit: point 1 lost its closing "Is that right?". Edit the message
+and add it after the rebate-program line, so he knows point 1 needs a
+yes or no.
 
 ## Step 34 -- Jira: unblock AIML-3338 and AIML-3403, with a comment each
 
