@@ -15,20 +15,9 @@ The AIML-3195 PR is at abb3467 (rounds 1-3 replied). The dev stash
 
 Round 3 is done: abb3467 pushed, both replies posted; the infra PR has the
 rollout setting, its description line, 2 of 2 builds passed, and Sainitheesh
-has the note.
+has the note. Infra branch is at e4333db, pushed.
 
-One quick check first: the infra PR page shows "Commits 1", but there should
-be two. In C:\Developer\hds-agent-infra:
-
-```powershell
-git log --oneline -3
-git status -sb
-```
-
-Expect: "Declare the sell-n-tell reference rollout setting" on top, and no
-"ahead" in the status. Send a screenshot.
-
-Then on each story: move it out of Blocked and add the comment.
+On each story: move it out of Blocked and add the comment.
 
 AIML-3338:
 
