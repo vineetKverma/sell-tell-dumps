@@ -6,9 +6,10 @@ ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
-Rounds 1 and 2 are replied. AIML-3559's hold work sits uncommitted on dev
-(`feature/AIML-3559-version-holds`); step 1 stashes it, and it is rebuilt on
-top of round 3 later.
+Rounds 1 and 2 are replied. Done: dev is on `feature/AIML-3195-reference-data`
+at 59af7f3, clean. The stash `aiml3559-hold` holds the AIML-3559 hold work and
+the untracked `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
+`tests/test_dataset_fix_left_material.py`; leave it until AIML-3559 is rebuilt.
 
 ## Now -- AIML-3195 review round 3 (2 comments)
 
@@ -16,19 +17,6 @@ Fixes are in poc commit 4eac315: a 403 on manifest.json says it needs
 permission to overwrite it; a failed manifest write names the folders written;
 a failed read-back says the manifest was updated; the README's rollout is an
 hds-agent-infra PR, not gcloud. Local: 1056 passed, 1 xfailed.
-
-### 1. sell-n-tell (C:\Developer\sellNtell): stash the AIML-3559 work, switch
-
-```powershell
-cd C:\Developer\sellNtell
-git status --short
-git stash push -u -m "aiml3559-hold"
-git switch feature/AIML-3195-reference-data
-git log -1 --oneline
-git status --short
-```
-
-Expect: the last commit is 59af7f3, and the second status is empty.
 
 ### 2. Download the three files, check fingerprints
 
@@ -119,8 +107,9 @@ Send Sainitheesh (Teams):
 
 ## Later (not now)
 
-- Rebuild AIML-3559's sell-n-tell branch on top of round 3 (the stash from
-  step 1 conflicts with it; new files will come from poc).
+- Rebuild AIML-3559's sell-n-tell branch on top of round 3 (new files will
+  come from poc; the stash `aiml3559-hold` also holds the untracked dataset
+  files, so restore those from it, do not drop it).
 - Jira: unblock AIML-3338 and AIML-3403, with these comments.
 
 AIML-3338:
