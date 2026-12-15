@@ -38,25 +38,19 @@ still open.
    Approved-by: Suresh Thiagarajan
    ```
 
-   Click at the end of the `[AIML-3195] ...` title line, press Enter twice,
-   and paste the text below. Keep one blank line before `Approved-by:`.
+   Select everything between the `[AIML-3195] ...` title line and
+   `Approved-by:` and replace it with the text below (one paragraph per line,
+   so nothing breaks mid-sentence). Keep one blank line after the title and
+   one before `Approved-by:`.
 
    ```
-   extract()'s reference data (campaigns, catalog, event types, dispositions) is
-   read from the bucket in SELLNTELL_REFERENCE_BUCKET, as immutable vN folders
-   named by manifest.json. Upload, check and set-version: python -m
-   app.extraction.reference.
+   extract()'s reference data (campaigns, catalog, event types, dispositions) is read from the bucket in SELLNTELL_REFERENCE_BUCKET, as immutable vN folders named by manifest.json. Upload, check and set-version: python -m app.extraction.reference.
 
-   Reference data on dev (v1, sha256 first 8): campaigns a629814d, catalog
-   58ba4a72, event_types 85220d06, dispositions 2873f341.
+   Reference data on dev (v1, sha256 first 8): campaigns a629814d, catalog 58ba4a72, event_types 85220d06, dispositions 2873f341.
 
-   Rolling out: instances read the manifest once, at startup. After an upload or
-   set-version, an hds-agent-infra PR bumps SELLNTELL_REFERENCE_ROLLOUT in
-   apps/sell-n-tell/app.yaml to start a new revision (not gcloud: Terraform would
-   undo it). See evals/README.md.
+   Rolling out: instances read the manifest once, at startup. After an upload or set-version, an hds-agent-infra PR bumps SELLNTELL_REFERENCE_ROLLOUT in apps/sell-n-tell/app.yaml to start a new revision (not gcloud: Terraform would undo it). See evals/README.md.
 
-   Fails closed: an instance that cannot load the data does not start; running
-   instances are not affected.
+   Fails closed: an instance that cannot load the data does not start; running instances are not affected.
    ```
 
 4. Click **Merge**.
