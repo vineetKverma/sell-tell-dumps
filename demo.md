@@ -50,22 +50,8 @@ dev's `env:` (4 spaces, then 6):
       SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-prod
 ```
 
-Done: the four lines are in, with the right indents. Left: the edit also
-added a line of spaces at the end of the file (the diff shows 5 insertions,
-the last `+` in red). In the hds-agent-infra terminal (press `q` first if git's
-pager is still open), one line at a time:
-
-```powershell
-$p = "apps/sell-n-tell/app.yaml"
-[IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p).TrimEnd() + "`r`n"))
-git diff --stat
-git --no-pager diff apps/sell-n-tell/app.yaml
-```
-
-Expected: `1 file changed, 4 insertions(+)`; the diff shows only the two
-`env:` lines and the two bucket lines, with no red `+` at the end. If VS Code
-asks to reload app.yaml, reload; don't save its copy over the fix. Send a
-screenshot, then, one line at a time:
+Done: the four lines are in, and the diff is clean (1 file, 4 insertions).
+In the hds-agent-infra terminal, one line at a time:
 
 ```powershell
 python -m pytest tests -q
