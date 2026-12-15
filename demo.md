@@ -11,33 +11,25 @@ The AIML-3195 PR is at eabee30, approved by Suresh. The dev stash
 `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it.
 
-## Now -- AIML-3195: build, threads, merge
+## Now -- AIML-3195: ready to merge
 
-The follow-ups are pushed (eabee30), the PR targets master, the description
-is updated and Suresh is asked to approve again. Jeremy is thanked.
+Build passed (sell-n-tell-pipeline), Suresh approved again, 5 of 5 checks
+green. No empty commit needed.
 
-### 1. Get a build on the master PR
-
-Done: the PR targets master (18 files, 9 commits). No build has started yet;
-the build trigger may fire only on a push, not on a retarget.
-
-Refresh the PR page after about 5 minutes. If the builds panel still shows
-nothing, push an empty commit to start it (C:\Developer\sellNtell):
-
-```powershell
-git switch feature/AIML-3195-reference-data
-git status --short
-git commit --allow-empty -m "Run the pipeline for the master PR"
-git push
-```
-
-Expect: the first status is empty; a build appears on the PR within a few
-minutes. Send a screenshot of the builds panel.
-
-### 2. Resolve the threads
+### 1. Resolve the threads
 
 Done: description edited, reply to his approval posted. Now resolve every open
 comment thread on the PR (Resolve under each).
+
+### 2. Merge
+
+Merge -> merge strategy "Merge commit" -> leave "Close source branch"
+unticked (AIML-3559 is rebuilt from this branch) -> Merge.
+
+Then watch the build on the merge commit (Pipelines, or the commit's build
+status). If it deploys to dev, check the new revision starts: its log has
+`Reference data loaded: campaigns v1, catalog v1, event_types v1,
+dispositions v1`. Send a screenshot of the merged PR and the build.
 
 ### 3. Jira: unblock AIML-3338 and AIML-3403
 
@@ -52,12 +44,6 @@ AIML-3403:
 
 > Unblocked: Jeremy answered U-01 (every contact the note names), a blank field when nothing applies, and U-04 (Commercial outcome) as the picklist category only, without the detail.
 > Next: runs after AIML-3338's key v1.7; whether the U-04 field limits values is to be checked with the Salesforce team.
-
-### 4. Merge (when the build has passed and Suresh has approved again)
-
-Merge -> merge strategy "Merge commit" -> leave "Close source branch"
-unticked (AIML-3559 is rebuilt from this branch) -> Merge. Send a screenshot
-of the merged PR.
 
 ## Later (not now)
 
