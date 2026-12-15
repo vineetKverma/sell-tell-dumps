@@ -7,7 +7,9 @@ AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
 Round 2 fixes are on the branch as 59af7f3 (924 passed, 1 xfailed on dev),
-and all round 2 replies are posted.
+and all round 2 replies are posted. AIML-3559's hold is done on dev, not
+committed (`feature/AIML-3559-version-holds`: 926 passed, hold check OK, v1
+held, `check` unchanged); its PR goes up after AIML-3195 merges.
 
 ## Step 34 -- Jira: unblock AIML-3338 and AIML-3403, with a comment each
 
@@ -52,23 +54,6 @@ Update AIML-3559 to this.
 **Story points**
 
 > 3
-
-## Step 36 -- dev, sell-n-tell: the hold on v1 (do not commit yet)
-
-Done on dev, on `feature/AIML-3559-version-holds`: 3 files changed (55+,
-10-), 926 passed and 1 xfailed, ruff clean, and the hold check on the bucket
-said `HOLD CHECK OK` (hold set, overwrite refused with 403, scratch file
-removed). Left: the hold on v1, which was written before this change. In the
-sell-n-tell terminal, one line at a time:
-
-```powershell
-gcloud storage objects update "gs://hds-sellntell-reference-dev/campaigns/**" "gs://hds-sellntell-reference-dev/catalog/**" "gs://hds-sellntell-reference-dev/event_types/**" "gs://hds-sellntell-reference-dev/dispositions/**" --temporary-hold
-gcloud storage objects describe gs://hds-sellntell-reference-dev/catalog/v1/universal_fields.csv | Select-String hold
-uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
-```
-
-Expected: 5 objects updated; `temporary_hold: true`; `check` as before (same
-sha256 values). Send a screenshot.
 
 ## Step 37 -- dev, hds-agent-infra: the qa and prod setting
 
