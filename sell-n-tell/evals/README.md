@@ -375,7 +375,10 @@ the campaign registry's first version in the reference bucket.
 `extract()`'s campaign registry, field catalog, event types and disposition
 codes live in their own bucket, apart from the golden data, so the app's run
 account can read them without reading the notes. Each kind is kept as numbered
-versions that are never overwritten, and `manifest.json` names the one in use:
+versions, and `manifest.json` names the one in use. The commands never
+overwrite a version; a hand overwrite by an account with write access would
+show as a changed sha256 in the startup log and the eval summary, and stopping
+it outright is an IAM change in hds-agent-infra:
 
 ```text
 manifest.json                       {"campaigns": "v2", "catalog": "v1", ...}
@@ -412,15 +415,25 @@ Going back (or forward again) is `set-version`, never a hand edit of
 uv run python -m app.extraction.reference set-version --store gs://<bucket> --kind campaigns --version v1
 ```
 
-The commands use your own Google login: with none, they say to run `gcloud
-auth application-default login`.
+The commands use your own Google login: with none, or an expired one, they say
+to run `gcloud auth application-default login`; with no access (403) they say
+which access the account needs. Uploads and `set-version` need write access;
+the app's run account has read access only.
 
 Rolling out. Each instance reads the manifest once, when it starts, and logs
 `Reference data loaded: ...`; until every instance has restarted, some serve
 the old versions (each record carries the versions it used). To put an upload
-or a `set-version` in use everywhere, deploy a new revision of the service (the
-normal deploy, same image) right after it; the old revision's instances keep
-serving until the new ones have started.
+or a `set-version` in use everywhere, start a new revision right after it. Cloud
+Run makes one only when the service's template changes, and a redeploy of the
+same image may change nothing, so change the template on purpose:
+
+```powershell
+gcloud run services update <service> --region <region> --update-env-vars SELLNTELL_REFERENCE_ROLLOUT=campaigns-v2
+```
+
+Any new value works (the app does not read it); naming what changed keeps the
+revision history readable. The old revision serves until the new instances have
+started. Both commands print this reminder after a change.
 
 Failing closed. An instance that cannot load the data (setting missing, no
 read access, a file missing or malformed, the bucket unreachable for 20 s of
@@ -430,7 +443,9 @@ that does not start. Instances already running are not affected, and a wrong
 version that loads (both commands refuse one that does not) is undone with
 another set-version before the next deploy. Every environment
 the image deploys to needs its own bucket, the run account's read access and
-`SELLNTELL_REFERENCE_BUCKET`; today only dev has them.
+`SELLNTELL_REFERENCE_BUCKET`; today only dev has them. Deploying this image to
+another environment waits on AIML-3446 for that environment: without them the
+new revision does not start and traffic stays on the old one.
 
 Do not copy the golden data anywhere else. Without it, `run` stops with a
 message saying where it looked, and the data-dependent unit tests skip.

@@ -28,6 +28,7 @@ eval report carries the four version ids (``Reference.versions``).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -76,6 +77,8 @@ BLOCK_MARKERS = ("<<<", ">>>")
 GCS_TIMEOUT_S = 10
 GCS_RETRY_S = 20
 _ANY = object()       # replace(): no condition on what is there
+ROLLOUT_REMINDER = ("Running instances keep the old data until a new revision is deployed: "
+                    "see Rolling out in evals/README.md.")
 
 
 class ReferenceDataError(RuntimeError):
@@ -164,28 +167,56 @@ class GcsStore:
         self._limits = {"timeout": GCS_TIMEOUT_S, "retry": DEFAULT_RETRY.with_timeout(GCS_RETRY_S)}
         self.name = f"gs://{bucket}"
 
+    @contextlib.contextmanager
+    def _errors(self, path: str, access: str):
+        """Any other bucket failure (no access, expired credentials, retries
+        used up) as a ReferenceDataError naming the object, not a traceback."""
+        from google.api_core.exceptions import (  # noqa: PLC0415
+            Forbidden,
+            GoogleAPIError,
+        )
+        from google.auth.exceptions import (  # noqa: PLC0415
+            GoogleAuthError,
+            RefreshError,
+        )
+        where = f"{self.name}/{path}"
+        try:
+            yield
+        except Forbidden:
+            raise ReferenceDataError(f"{where}: 403 Forbidden: this account needs {access} access "
+                                     "to the bucket") from None
+        except RefreshError:
+            raise ReferenceDataError(f"{where}: the Google credentials have expired or were revoked: run "
+                                     "gcloud auth application-default login") from None
+        except (GoogleAPIError, GoogleAuthError) as exc:     # GoogleAPIError covers RetryError
+            raise ReferenceDataError(f"{where}: {type(exc).__name__}: {exc}"[:300]) from None
+
     def read(self, path: str) -> bytes:
         from google.api_core.exceptions import NotFound  # noqa: PLC0415
-        try:
-            return self._bucket.blob(path).download_as_bytes(**self._limits)
-        except NotFound:
-            raise FileNotFoundError(path) from None
+        with self._errors(path, "read"):
+            try:
+                return self._bucket.blob(path).download_as_bytes(**self._limits)
+            except NotFound:
+                raise FileNotFoundError(path) from None
 
     def list(self, prefix: str) -> list[str]:
-        return sorted(b.name for b in self._bucket.list_blobs(prefix=prefix, **self._limits))
+        with self._errors(prefix, "read"):
+            return sorted(b.name for b in self._bucket.list_blobs(prefix=prefix, **self._limits))
 
     def generation(self, path: str) -> object:
-        blob = self._bucket.get_blob(path, **self._limits)
+        with self._errors(path, "read"):
+            blob = self._bucket.get_blob(path, **self._limits)
         return None if blob is None else blob.generation
 
     def create(self, path: str, data: bytes) -> None:
         from google.api_core.exceptions import (  # noqa: PLC0415
             PreconditionFailed,
         )
-        try:     # generation 0: only if no object has that name, so a version is never overwritten
-            self._bucket.blob(path).upload_from_string(data, if_generation_match=0, timeout=GCS_TIMEOUT_S)
-        except PreconditionFailed:
-            raise FileExistsError(path) from None
+        with self._errors(path, "write"):
+            try:     # generation 0: only if no object has that name, so a version is never overwritten
+                self._bucket.blob(path).upload_from_string(data, if_generation_match=0, timeout=GCS_TIMEOUT_S)
+            except PreconditionFailed:
+                raise FileExistsError(path) from None
 
     def replace(self, path: str, data: bytes, expected: object = _ANY) -> None:
         from google.api_core.exceptions import (  # noqa: PLC0415
@@ -193,11 +224,12 @@ class GcsStore:
         )
         # generation 0 when it was absent: only if there is still no such object
         condition = {} if expected is _ANY else {"if_generation_match": expected or 0}
-        try:
-            self._bucket.blob(path).upload_from_string(data, content_type="application/json",
-                                                       timeout=GCS_TIMEOUT_S, **condition)
-        except PreconditionFailed:
-            raise StaleWrite(path) from None
+        with self._errors(path, "write"):
+            try:
+                self._bucket.blob(path).upload_from_string(data, content_type="application/json",
+                                                           timeout=GCS_TIMEOUT_S, **condition)
+            except PreconditionFailed:
+                raise StaleWrite(path) from None
 
 
 def open_store(spec: str) -> Store:
@@ -320,6 +352,8 @@ def read_manifest(store: Store) -> dict[str, str]:
         manifest = json.loads(store.read(MANIFEST).decode("utf-8"))
     except FileNotFoundError:
         raise ReferenceDataError(f"{where}: not found") from None
+    except ReferenceDataError:      # the bucket's own message already names the file
+        raise
     except Exception as exc:
         raise ReferenceDataError(f"{where}: {type(exc).__name__}: {exc}"[:300]) from None
     return _check_manifest(manifest, where)
@@ -359,6 +393,8 @@ def load_reference(store: Store, manifest: dict[str, str] | None = None) -> Refe
                 files[name] = store.read(f"{folder}/{name}")
             except FileNotFoundError:
                 raise ReferenceDataError(f"{store.name}/{folder}/{name}: not found") from None
+            except ReferenceDataError:
+                raise
             except Exception as exc:     # permission, network
                 raise ReferenceDataError(
                     f"{store.name}/{folder}/{name}: unreadable: {type(exc).__name__}: {exc}"[:300]) from None
@@ -480,7 +516,7 @@ def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
                 raise ReferenceDataError(f"{store.name}/{kind}/{version}/{name}: already exists") from None
         new[kind] = version
     folders = ", ".join(f"{k}/{v}" for k, v in new.items() if manifest.get(k) != v)
-    _switch(store, new, generation, "upload", f"{folders} were written but are not used")
+    _switch(store, new, generation, "upload", written=folders)
     return new
 
 
@@ -497,24 +533,28 @@ def set_version(store: Store, kind: str, version: str) -> dict[str, str]:
     if manifest[kind] == version:
         return manifest
     new = {**manifest, kind: version}
-    _switch(store, new, generation, "set-version", "nothing was changed")
+    _switch(store, new, generation, "set-version")
     return new
 
 
-def _switch(store: Store, new: dict[str, str], generation: object, action: str, otherwise: str) -> None:
+def _switch(store: Store, new: dict[str, str], generation: object, action: str, written: str = "") -> None:
     """Write the manifest, only if the set it names loads and nobody wrote the
-    manifest since ``generation`` was read; then read it back as the app will."""
+    manifest since ``generation`` was read; then read it back as the app will.
+    ``written``: the folders an upload has already written, named on failure so
+    nobody takes them for live."""
+    unused = f"{written} were written but are not used" if written else "nothing was changed"
     try:
         load_reference(store, new)
     except ReferenceDataError as exc:
-        raise ReferenceDataError(f"{exc}; {store.name}/{MANIFEST} was not changed") from None
+        tail = f"; {unused}" if written else ""
+        raise ReferenceDataError(f"{exc}; {store.name}/{MANIFEST} was not changed{tail}") from None
     try:
         store.replace(MANIFEST, (json.dumps(new, indent=1, sort_keys=True) + "\n").encode("utf-8"),
                       expected=generation)
     except StaleWrite:      # another upload changed it: writing ours would undo theirs
         raise ReferenceDataError(
             f"{store.name}/{MANIFEST} changed while this {action} ran (another upload?), so it was not "
-            f"updated; {otherwise}. Run the {action} again.") from None
+            f"updated; {unused}. Run the {action} again.") from None
     load_reference(store)     # what the app will read at its next start
 
 
@@ -556,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
           f"codes {len(ref.dispositions)}")
     for note in notes(ref):
         print(f"NOTE: {note}")
+    if args.cmd != "check":
+        print(ROLLOUT_REMINDER)
     return 0
 
 

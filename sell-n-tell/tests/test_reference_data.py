@@ -15,7 +15,14 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
-from google.api_core.exceptions import NotFound, PreconditionFailed
+from google.api_core.exceptions import (
+    Forbidden,
+    NotFound,
+    PreconditionFailed,
+    RetryError,
+    ServiceUnavailable,
+)
+from google.auth.exceptions import RefreshError
 
 _ROOT = str(Path(__file__).resolve().parents[1])
 if _ROOT not in sys.path:
@@ -528,7 +535,8 @@ def test_an_upload_that_would_not_load_leaves_the_manifest(store, tmp_path):
     before = store.read("manifest.json")
     (store.root / "dispositions" / "v1" / "dispositions.yaml").unlink()     # a kind not being uploaded
     with pytest.raises(ReferenceDataError,
-                       match=r"dispositions/v1/dispositions\.yaml: not found; .*manifest\.json was not changed"):
+                       match=r"dispositions/v1/dispositions\.yaml: not found; .*manifest\.json was not changed; "
+                             r"campaigns/v2 were written but are not used$"):
         upload(store, {"campaigns": sources(tmp_path / "s")["campaigns"]})
     assert store.read("manifest.json") == before
 
@@ -578,8 +586,8 @@ def test_set_version_refuses_what_would_not_load(store, kind, version, reason):
 def test_set_version_to_a_broken_folder_leaves_the_manifest(store):
     before = store.read("manifest.json")
     store.create("event_types/v2/event_types.yaml", b"event_types: [\n")     # written by hand, never checked
-    with pytest.raises(ReferenceDataError, match=r"(?s)event_types/v2/event_types\.yaml: .*was not changed"):
-        ref.set_version(store, "event_types", "v2")
+    with pytest.raises(ReferenceDataError, match=r"(?s)event_types/v2/event_types\.yaml: .*was not changed$"):
+        ref.set_version(store, "event_types", "v2")     # it wrote nothing, so names no folder
     assert store.read("manifest.json") == before
 
 
@@ -636,6 +644,50 @@ def test_the_eval_reports_missing_credentials():
     from evals.extract_eval import run  # noqa: PLC0415
     with _no_credentials(), pytest.raises(SystemExit, match=r"Reference data: gs://b: no Google credentials"):
         run._reference_and_priorities("gs://b")
+
+
+@pytest.mark.parametrize("cmd,where,error,message", [
+    ("upload", (FakeBlob, "upload_from_string"), Forbidden("denied"),
+     r"gs://b/campaigns/v3/campaign_topics\.csv: 403 Forbidden: this account needs write access to the bucket$"),
+    ("set-version", (FakeBlob, "upload_from_string"), Forbidden("denied"),
+     r"gs://b/manifest\.json: 403 Forbidden: this account needs write access to the bucket$"),
+    ("check", (FakeBlob, "download_as_bytes"), Forbidden("denied"),
+     r"gs://b/manifest\.json: 403 Forbidden: this account needs read access to the bucket$"),
+    ("upload", (FakeBucket, "get_blob"), RefreshError("expired"),
+     r"gs://b/manifest\.json: the Google credentials have expired or were revoked: run "
+     r"gcloud auth application-default login$"),
+    ("set-version", (FakeBucket, "get_blob"), RefreshError("expired"), r"expired or were revoked"),
+    ("upload", (FakeBucket, "list_blobs"), RetryError("Timeout of 20.0s exceeded", None),
+     r"gs://b/campaigns/: RetryError: Timeout of 20\.0s exceeded"),
+    ("set-version", (FakeBucket, "get_blob"), ServiceUnavailable("backend"),
+     r"gs://b/manifest\.json: ServiceUnavailable: 503 backend"),
+])
+def test_a_bucket_failure_is_one_error_line_naming_the_object(tmp_path, capsys, cmd, where, error, message):
+    bucket = FakeBucket()
+    gcs = GcsStore("b", client=mock.Mock(bucket=mock.Mock(return_value=bucket)))
+    upload(gcs, sources(tmp_path / "src"))
+    upload(gcs, {"campaigns": sources(tmp_path / "q2")["campaigns"]})          # campaigns v2
+    before = bucket.objects["manifest.json"]
+    argv = {"check": ["check", "--store", "gs://b"],
+            "upload": ["upload", "--store", "gs://b", "--campaigns", str(sources(tmp_path / "q3")["campaigns"])],
+            "set-version": ["set-version", "--store", "gs://b", "--kind", "campaigns", "--version", "v1"]}[cmd]
+    with mock.patch("google.cloud.storage.Client", return_value=mock.Mock(bucket=mock.Mock(return_value=bucket))), \
+            mock.patch.object(*where, side_effect=error):
+        assert ref.main(argv) == 1      # returned, not raised: no traceback
+    err = capsys.readouterr().err
+    assert err.startswith("ERROR: ") and err.count("\n") == 1 and re.search(message, err.rstrip("\n")), err
+    assert "unreadable" not in err      # not wrapped a second time
+    assert bucket.objects["manifest.json"] == before
+
+
+def test_a_change_reminds_that_running_instances_keep_the_old_data(store, tmp_path, capsys):
+    assert ref.main(["check", "--store", str(store.root)]) == 0
+    assert ref.ROLLOUT_REMINDER not in capsys.readouterr().out
+    assert ref.main(["upload", "--store", str(store.root), "--campaigns",
+                     str(sources(tmp_path / "s")["campaigns"])]) == 0
+    assert capsys.readouterr().out.rstrip("\n").endswith(ref.ROLLOUT_REMINDER)
+    assert ref.main(["set-version", "--store", str(store.root), "--kind", "campaigns", "--version", "v1"]) == 0
+    assert capsys.readouterr().out.rstrip("\n").endswith(ref.ROLLOUT_REMINDER)
 
 
 def test_both_catalog_readers_agree_on_crlf_in_a_cell(tmp_path):
