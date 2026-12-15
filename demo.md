@@ -14,25 +14,17 @@ The AIML-3195 PR is at eabee30, approved by Suresh. The dev stash
 ## Now -- AIML-3195: point the PR at master (Suresh approved)
 
 The follow-ups are pushed (eabee30). The PR goes to development today; it has
-to go to master (PRs into master get builds). Before changing it, see what a
-PR into master would carry: the branch started from development, so if
-development is ahead of master, those commits would come along.
+to go to master (PRs into master get builds).
 
-### 1. Compare the branches (C:\Developer\sellNtell)
+### 1. Change the PR's destination to master
 
-```powershell
-git fetch origin
-git log --oneline origin/master..origin/development
-git log --oneline origin/development..origin/master
-git log --oneline origin/master..origin/feature/AIML-3195-reference-data
-```
+Checked: master and development are the same commit, and the branch carries
+only its own 9 AIML-3195 commits on top. So nothing else comes along.
 
-Send a screenshot. What happens next depends on it:
-- first list empty (development has nothing master lacks): edit the PR
-  (... menu, Edit) and change the destination to master; the diff stays the
-  same 18 files.
-- first list not empty: those commits would be in our master PR too; we
-  then decide with Suresh before changing anything.
+On the PR page: ... menu (top right) -> Edit -> Destination branch: master ->
+Save. Then check: "Files changed" is still 18, and within a few minutes the
+builds panel shows a build (no longer "0 builds"). Send a screenshot of the
+PR header and the builds panel.
 
 ### 2. PR description (edit the PR, after step 1)
 
