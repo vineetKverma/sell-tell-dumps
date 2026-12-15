@@ -18,19 +18,18 @@ permission to overwrite it; a failed manifest write names the folders written;
 a failed read-back says the manifest was updated; the README's rollout is an
 hds-agent-infra PR, not gcloud. Local: 1056 passed, 1 xfailed.
 
-### 3. Tests, ruff, check
+### 3. Ruff on the two changed Python files
+
+Done: 920 passed, 1 xfailed (expected: 924 last round, minus the 7 tests in
+the two stashed test_dataset_fix files, plus the 3 new ones); `check` shows the
+same four sha256; the diff covers 3 files. The project's ruff is not in the dev
+venv, so run the version used for this branch:
 
 ```powershell
-uv run pytest tests -q
-uv run ruff check app tests evals
-uv run python -m app.extraction.reference check --store gs://hds-sellntell-reference-dev
-git diff --stat
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
 ```
 
-Expect: 927 passed, 1 xfailed (3 new tests); ruff clean; `check` prints the
-same four sha256 as before (campaigns a629814d, catalog 58ba4a72, event_types
-85220d06, dispositions 2873f341); the diff covers 3 files.
-Send a screenshot.
+Expect: All checks passed! Then go straight on to step 4.
 
 ### 4. Commit and push
 
