@@ -35,27 +35,19 @@ AIML-3403:
 
 ## Step 35 -- why the PR shows "0 builds"
 
-Nothing failed: no build has run for this PR, so the "1+ build passed" merge
-check can't pass. The repo has no Bitbucket pipeline. Its CI is
-`cloudbuild.yaml` (pytest), started by a Cloud Build trigger set up in GCP,
-not in the repo. On dev, one line at a time:
+Found so far: no Cloud Build trigger in prj-hds-np-data, neither global nor
+us-central1. The five recent builds in us-central1 have no branch, so they
+were not started by a repo trigger. To see what started them, run on dev:
 
 ```powershell
-gcloud builds triggers list --project prj-hds-np-data --format="table(name,github.push.branch,bitbucketServerTriggerConfig,repositoryEventConfig,disabled)"
-gcloud builds triggers list --project prj-hds-np-data --region us-central1 --format="table(name,repositoryEventConfig,disabled)"
-gcloud builds list --project prj-hds-np-data --region us-central1 --limit 5 --format="table(id,status,createTime,substitutions.BRANCH_NAME)"
+gcloud builds describe 6d3f5f5c-25de-47ac-9b0a-daa3d099e861 --project prj-hds-np-data --region us-central1 --format="yaml(buildTriggerId,source,substitutions,tags,images)"
 ```
 
-What to look for:
+Then send Suresh this message (Teams):
 
-- Is there a trigger for sell-n-tell at all?
-- Which branches or events does it fire on? For example, push to
-  development only, or pull requests only with a `/gcbrun` comment.
-- Did any build run for `feature/AIML-3195-reference-data`?
+> Hi Suresh, the sell-n-tell PR can't meet the "1+ build passed" merge check: no build has run for it, and I can't find a Cloud Build trigger for sell-n-tell in prj-hds-np-data. How do PRs here get their build? Is there a trigger elsewhere, or do we run cloudbuild.yaml by hand? Thanks!
 
-If you can't see triggers (permission denied), or there's no sell-n-tell
-trigger, check whether the last merged PR showed a build. If it did, ask
-Suresh how builds get started for a PR. Send a screenshot of what you find.
+Send a screenshot of the describe output, and his answer.
 
 ## Next
 
