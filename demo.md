@@ -44,7 +44,7 @@ still open.
    one before `Approved-by:`.
 
    ```
-   extract()'s reference data (campaigns, catalog, event types, dispositions) is read from the bucket in SELLNTELL_REFERENCE_BUCKET, as immutable vN folders named by manifest.json. Upload, check and set-version: python -m app.extraction.reference.
+   extract()'s reference data (campaigns, catalog, event types, dispositions) is read from the bucket in SELLNTELL_REFERENCE_BUCKET, in numbered version folders (v1, v2, ...) that are never overwritten; manifest.json names the version in use. Upload, check and set-version: python -m app.extraction.reference.
 
    Reference data on dev (v1, sha256 first 8): campaigns a629814d, catalog 58ba4a72, event_types 85220d06, dispositions 2873f341.
 
