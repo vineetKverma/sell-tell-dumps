@@ -11,39 +11,15 @@ and all round 2 replies are posted. AIML-3559's hold is done on dev, not
 committed (`feature/AIML-3559-version-holds`: 926 passed, hold check OK, v1
 held, `check` unchanged); its PR goes up after AIML-3195 merges.
 
-## Now -- AIML-3559 infra PR: open it and tell Sainitheesh
+## Now -- AIML-3559 infra PR: create it and send the link
 
-Done on dev: `feature/AIML-3559-reference-bucket-env` committed as 28c0ec9
-(1 file, 4 insertions) and pushed; `tests/test_apps.py` passes.
+Done: branch pushed (28c0ec9, tests/test_apps.py passes); the PR form has the
+title and the filled template. Left:
 
-Open the PR (the link the push printed:
-https://bitbucket.org/fm_ebiz/hds-agent-infra/pull-requests/new?source=feature/AIML-3559-reference-bucket-env&t=1),
-into master, reviewer Sainitheesh.
+1. Under Reviewers add Sainitheesh, then Create.
+2. Send Sainitheesh (Teams, with the PR link; he already knows you're raising it):
 
-**Title**
-
-> [AIML-3559] sell-n-tell: reference bucket setting for qa and prod
-
-**Description**: the repo's template fills the box. Keep it, and change
-only these two parts:
-
-1. Under **What this PR changes**, replace the grey `<!-- ... -->` lines with:
-
-> Adds SELLNTELL_REFERENCE_BUCKET under environments.qa.env and environments.prod.env in apps/sell-n-tell/app.yaml (hds-sellntell-reference-qa and hds-sellntell-reference-prod, the names app_manifest gives the reference bucket there). sell-n-tell does not start without the setting (AIML-3195), and only dev had it. qa and prod are stage: none, so nothing is created and both plans should show no changes; when either goes live it still needs its other settings, and v1 uploaded to its bucket before the first deploy.
-> - **Jira:** AIML-3559
-> - **Environment:** qa, prod (stage: none, no change today)
-> - **Agents affected:** none (the sell-n-tell app only)
-
-2. Under **Agent details**, delete the table and write:
-
-> Not applicable: no agent added or changed.
-
-Leave **Reviewer checklist** and **What happens after merge** as they are
-(they are for the reviewer). Add Sainitheesh under Reviewers, then Create.
-
-Then send Sainitheesh (Teams, with the PR link):
-
-> Hi Sainitheesh, thanks! The agent-infra PR for AIML-3559 is up: <PR link>. It only adds SELLNTELL_REFERENCE_BUCKET for sell-n-tell's qa and prod in app.yaml (hds-sellntell-reference-qa and -prod, your platform's naming), so those environments can start once they go live; nothing changes today. The overwrite protection went into the sell-n-tell upload command instead of a bucket role (a hold on each version file), since the ML admins group has storage admin across np anyway. Whenever you have a moment, could you take a look? Thanks!
+> Here it is: <PR link>. It adds the bucket setting for qa and prod only; nothing changes today. The overwrite protection is in the sell-n-tell upload command instead (a hold on each version file). Thanks!
 
 Send a screenshot of the PR (and its build when it finishes).
 
