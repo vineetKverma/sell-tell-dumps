@@ -65,8 +65,19 @@ Update AIML-3559 to this.
 A new branch on top of the AIML-3195 branch; its PR goes up after AIML-3195
 merges. In PowerShell on dev, one line at a time:
 
+If you ran this in hds-agent-infra by mistake, first remove the empty
+branch it made there:
+
+```powershell
+git switch master
+git branch -d feature/AIML-3559-version-holds
+```
+
+Then, in the sell-n-tell folder:
+
 ```powershell
 cd C:/Developer/sellNtell/sell-n-tell
+function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
 git switch feature/AIML-3195-reference-data
 git status --short
 git switch -c feature/AIML-3559-version-holds
