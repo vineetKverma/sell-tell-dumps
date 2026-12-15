@@ -27,17 +27,10 @@ AIML-3403:
 > Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
 > Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
 
-## Step 35 -- "0 builds": ask Suresh
+## Step 35 -- "0 builds": asked Suresh
 
-Not ours alone: Suresh's own PR into development (#27) also has 0 builds and
-the same two red checks, while the PR into master (#24) has a green build. So
-builds seem to run only for PRs into master, and nothing builds a PR into
-development. Checked on dev: prj-hds-np-data has no Cloud Build trigger, and its
-recent builds belong to another team. Send Suresh (Teams):
-
-> Hi Suresh, PRs into development (mine and your #27) never get a build, so "1+ build passed" can't pass; only PRs into master seem to. Should we merge into development without it, or is there a build to run? Thanks!
-
-Send his answer.
+Sent: whether PRs into development merge without a build (his #27 has none
+either), or there is a build to run. Send his answer when it comes.
 
 ## Step 36 -- AIML-3559: no infra PR needed now; the story is rewritten
 
