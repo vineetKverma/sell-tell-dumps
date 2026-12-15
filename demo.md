@@ -33,6 +33,30 @@ AIML-3403:
 > Unblocked: Jeremy answered U-01 (every contact the note names) and that a blank field is right when nothing applies.
 > Next: runs after AIML-3338's key v1.7; his Commercial outcome answer is needed before the U-04 rule.
 
+## Step 35 -- why the PR shows "0 builds"
+
+Nothing failed: no build has run for this PR, so the "1+ build passed" merge
+check can't pass. The repo has no Bitbucket pipeline. Its CI is
+`cloudbuild.yaml` (pytest), started by a Cloud Build trigger set up in GCP,
+not in the repo. On dev, one line at a time:
+
+```powershell
+gcloud builds triggers list --project prj-hds-np-data --format="table(name,github.push.branch,bitbucketServerTriggerConfig,repositoryEventConfig,disabled)"
+gcloud builds triggers list --project prj-hds-np-data --region us-central1 --format="table(name,repositoryEventConfig,disabled)"
+gcloud builds list --project prj-hds-np-data --region us-central1 --limit 5 --format="table(id,status,createTime,substitutions.BRANCH_NAME)"
+```
+
+What to look for:
+
+- Is there a trigger for sell-n-tell at all?
+- Which branches or events does it fire on? For example, push to
+  development only, or pull requests only with a `/gcbrun` comment.
+- Did any build run for `feature/AIML-3195-reference-data`?
+
+If you can't see triggers (permission denied), or there's no sell-n-tell
+trigger, check whether the last merged PR showed a build. If it did, ask
+Suresh how builds get started for a PR. Send a screenshot of what you find.
+
 ## Next
 
 Left: Suresh verifies rounds 1 and 2 on the PR. Resolve each thread only
