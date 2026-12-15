@@ -50,20 +50,32 @@ dev's `env:` (4 spaces, then 6):
       SELLNTELL_REFERENCE_BUCKET: hds-sellntell-reference-prod
 ```
 
-Save, then in the hds-agent-infra terminal, one line at a time:
+Done: the four lines are in, with the right indents. Left: the edit also
+added a line of spaces at the end of the file (the diff shows 5 insertions,
+the last `+` in red). In the hds-agent-infra terminal (press `q` first if git's
+pager is still open), one line at a time:
 
 ```powershell
+$p = "apps/sell-n-tell/app.yaml"
+[IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p).TrimEnd() + "`r`n"))
 git diff --stat
-git diff apps/sell-n-tell/app.yaml
+git --no-pager diff apps/sell-n-tell/app.yaml
+```
+
+Expected: `1 file changed, 4 insertions(+)`; the diff shows only the two
+`env:` lines and the two bucket lines, with no red `+` at the end. If VS Code
+asks to reload app.yaml, reload; don't save its copy over the fix. Send a
+screenshot, then, one line at a time:
+
+```powershell
 python -m pytest tests -q
 git add apps/sell-n-tell/app.yaml
 git commit -m "[AIML-3559] sell-n-tell: reference bucket setting for qa and prod"
 git push -u origin feature/AIML-3559-reference-bucket-env
 ```
 
-Expected: 1 file changed, 4 insertions(+); the diff shows only the four
-lines above; the tests pass (if `python -m pytest` is not found, send it and
-skip that line); the branch is pushed.
+Expected: the tests pass (if `python -m pytest` is not found, send it and
+skip that line); the commit and the branch are pushed.
 
 Then open the PR into master (Bitbucket, hds-agent-infra), reviewer
 Sainitheesh.
