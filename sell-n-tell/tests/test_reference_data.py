@@ -138,6 +138,8 @@ def test_a_malformed_file_stops_the_load_naming_it(store, path, text, reason):
 
 @pytest.mark.parametrize("manifest", ['{"campaigns": "v1"}', "[]", "not json",
                                       '{"campaigns": "1", "catalog": "v1", "event_types": "v1", '
+                                      '"dispositions": "v1"}',
+                                      '{"campaigns": "v1\\n", "catalog": "v1", "event_types": "v1", '
                                       '"dispositions": "v1"}'])
 def test_a_bad_manifest_stops_the_load_naming_it(store, manifest):
     store.replace("manifest.json", manifest.encode())
@@ -565,16 +567,19 @@ def test_a_file_over_the_size_cap_is_refused(store, tmp_path, monkeypatch, where
 def test_set_version_goes_back_and_forward(store, tmp_path):
     upload(store, {"campaigns": sources(tmp_path / "s", campaigns=CAMPAIGNS.replace("About A.", "Newer A."))
                    ["campaigns"]})
-    assert ref.set_version(store, "campaigns", "v1")["campaigns"] == "v1"
+    assert ref.set_version(store, "campaigns", "v1") == ({**ref.read_manifest(store), "campaigns": "v1"}, True)
     assert load_reference(store).registry.lookup("Sample Campaign A", "HS").description == "About A."
-    assert ref.set_version(store, "campaigns", "v2")["campaigns"] == "v2"
+    assert ref.set_version(store, "campaigns", "v2")[0]["campaigns"] == "v2"
     assert load_reference(store).registry.lookup("Sample Campaign A", "HS").description == "Newer A."
-    assert ref.set_version(store, "campaigns", "v2")["campaigns"] == "v2"     # already there: nothing written
+    before = store.read("manifest.json")
+    assert ref.set_version(store, "campaigns", "v2") == (ref.read_manifest(store), False)     # already there
+    assert store.read("manifest.json") == before     # nothing written
 
 
 @pytest.mark.parametrize("kind,version,reason", [
     ("nope", "v1", "unknown kind"), ("campaigns", "1", "not a version"),
     ("campaigns", "v0", "not a version"), ("campaigns", "../v1", "not a version"),
+    ("campaigns", "v1\n", "not a version"),
     ("campaigns", "v7", r"campaigns/v7/campaign_topics\.csv: not found; .*was not changed"),
 ])
 def test_set_version_refuses_what_would_not_load(store, kind, version, reason):

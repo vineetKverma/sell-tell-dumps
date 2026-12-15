@@ -62,7 +62,7 @@ KINDS: dict[str, tuple[str, ...]] = {
     "event_types": ("event_types.yaml",),
     "dispositions": ("dispositions.yaml",),
 }
-_VERSION = re.compile(r"^v([1-9]\d*)$")
+_VERSION = re.compile(r"v([1-9]\d*)")     # always fullmatch: "v1\n" is not a version
 # The rule goes into every prompt as it is; a cap keeps a pasted document out.
 MAX_RULE_CHARS = 2000
 MAX_EVENT_TYPE_CHARS = 40
@@ -374,7 +374,7 @@ def _check_manifest(manifest: object, where: str) -> dict[str, str]:
     if not isinstance(manifest, dict) or set(manifest) != set(KINDS):
         got = sorted(manifest) if isinstance(manifest, dict) else type(manifest).__name__
         raise ReferenceDataError(f"{where}: expected exactly {sorted(KINDS)}, got {got}")
-    bad = {k: v for k, v in manifest.items() if not (isinstance(v, str) and _VERSION.match(v))}
+    bad = {k: v for k, v in manifest.items() if not (isinstance(v, str) and _VERSION.fullmatch(v))}
     if bad:
         raise ReferenceDataError(f"{where}: not a version like v1: {bad}")
     return manifest
@@ -470,7 +470,7 @@ def next_version(store: Store, kind: str) -> str:
     numbers = []
     for path in store.list(f"{kind}/"):
         folder, _, rest = path[len(kind) + 1:].partition("/")
-        if rest and (m := _VERSION.match(folder)):
+        if rest and (m := _VERSION.fullmatch(folder)):
             numbers.append(int(m.group(1)))
     return f"v{max(numbers, default=0) + 1}"
 
@@ -535,21 +535,22 @@ def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
     return new
 
 
-def set_version(store: Store, kind: str, version: str) -> dict[str, str]:
+def set_version(store: Store, kind: str, version: str) -> tuple[dict[str, str], bool]:
     """Point one kind at a version already in the store (going back, or
     forward again), with the same checks as an upload: the set it would name
-    must load, and the manifest must not have changed since it was read."""
+    must load, and the manifest must not have changed since it was read.
+    Returns the manifest and whether it changed (False: already there)."""
     if kind not in KINDS:
         raise ReferenceDataError(f"unknown kind {kind!r}; one of {', '.join(KINDS)}")
-    if not _VERSION.match(version):
+    if not _VERSION.fullmatch(version):
         raise ReferenceDataError(f"{version!r}: not a version like v1")
     generation = store.generation(MANIFEST)
     manifest = read_manifest(store)
     if manifest[kind] == version:
-        return manifest
+        return manifest, False
     new = {**manifest, kind: version}
     _switch(store, new, generation, "set-version")
-    return new
+    return new, True
 
 
 def _switch(store: Store, new: dict[str, str], generation: object, action: str, written: str = "") -> None:
@@ -620,7 +621,7 @@ def main(argv: list[str] | None = None) -> int:
         store = open_store(args.store)
         changed = args.cmd == "upload"
         if args.cmd == "set-version":
-            changed = read_manifest(store)[args.kind] != set_version(store, args.kind, args.version)[args.kind]
+            _, changed = set_version(store, args.kind, args.version)
         elif args.cmd == "upload":
             upload(store, sources)
         ref = load_reference(store)
