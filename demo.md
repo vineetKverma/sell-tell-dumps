@@ -32,65 +32,56 @@ AIML-3403:
 Sent: whether PRs into development merge without a build (his #27 has none
 either), or there is a build to run. Send his answer when it comes.
 
-## Step 36 -- AIML-3559: no infra PR needed now; the story is rewritten
+## Step 36 -- AIML-3559: a small infra PR after all, plus the hold
 
-Why no hds-agent-infra PR:
+Checked on dev (hds-agent-infra master d0624e5): sell-n-tell's app.yaml has
+three environments, dev, qa and prod, but only dev is live (the one image in
+release.np.yaml). Only dev has `SELLNTELL_REFERENCE_BUCKET`. When qa or prod
+gets an image, the platform makes its bucket and grant, but the app would
+not start there, because the setting is missing. So the infra PR adds the
+setting to qa and prod now (hds-sellntell-reference-qa and
+hds-sellntell-reference-prod, the platform's naming). It changes nothing
+live until those environments get an image.
 
-- Other environments: the platform from AIML-3446 already makes the bucket
-  and the run account's read access for every environment that is live in
-  the app's release file (dev and qa in np, stg and prod in prod).
-  sell-n-tell has only `release.np.yaml`, so prod gets nothing until someone
-  adds it. When an environment is added, the only extra is one
-  `SELLNTELL_REFERENCE_BUCKET` line under it in app.yaml, plus a v1 upload.
-- Upload role: a narrower bucket role takes nothing away from the ML admins
-  group, which has storage admin on the whole np project. The protection goes
-  in sell-n-tell's upload command instead: a temporary hold on each version
-  file.
-
-First, check which environments sell-n-tell has. In PowerShell on dev, in
-hds-agent-infra, one line at a time:
+First, show the environment block, so the edit matches its layout (one line
+at a time):
 
 ```powershell
-cd C:/Developer/hds-agent-infra
-git switch master
-git pull
-Get-ChildItem apps/sell-n-tell
-Select-String -Path apps/sell-n-tell/app.yaml -Pattern "^\s{2}(dev|qa|stg|prod):|SELLNTELL_REFERENCE_BUCKET"
-Get-Content apps/sell-n-tell/release.np.yaml
+git switch -c feature/AIML-3559-reference-bucket-env
+$lines = Get-Content apps/sell-n-tell/app.yaml
+$lines[75..($lines.Count-1)]
 ```
 
-Expected: app.yaml and release.np.yaml only (no release.prod.yaml); dev
-(maybe qa) under environments, with the bucket line under dev. Send a
-screenshot (the Select-String lines show no emails).
+Expected: the new branch, then app.yaml from line 76 to the end (dev, qa,
+prod and their settings). Send a screenshot. Don't edit yet.
 
 Then update AIML-3559 to:
 
 **Title**
 
-> Reference data: protect version files from overwrites, and the steps for other environments
+> Reference data: the bucket setting for qa and prod, and version files protected from overwrites
 
 **Description**
 
 > Two follow-ups from the sell-n-tell PR review (AIML-3195).
 >
-> 1. Version files can be overwritten by hand. The upload command never overwrites a version, but anyone with write access can replace a file inside a vN folder; the sha256 in the startup log only shows it afterwards. A narrower bucket role can't prevent it: uploads come from the ML admins group, which has storage admin on the whole np project, and IAM only adds access. Instead, the upload command puts a temporary hold on every version file it writes. Cloud Storage then refuses to overwrite or delete a held file, for any account, until someone removes the hold on purpose. manifest.json gets no hold, so upload and set-version still move it. The v1 files already in the dev bucket get the hold once, by hand.
-> 2. Other environments. hds-agent-infra (AIML-3446) already creates the bucket and the run account's read access for each environment that is live in the app's release file. sell-n-tell runs only in np today, so nothing changes there now. When an environment is added, app.yaml needs SELLNTELL_REFERENCE_BUCKET under it, and v1 is uploaded to its bucket before the first deploy; the README records this.
+> 1. qa and prod. hds-agent-infra (AIML-3446) already creates the reference bucket and the run account's read access for each environment that is live in the app's release file, but the app also needs SELLNTELL_REFERENCE_BUCKET, which only dev has. sell-n-tell's app.yaml lists qa and prod, which are not live yet; without the setting they would not start when they get an image. An hds-agent-infra PR adds it to both now (hds-sellntell-reference-qa, hds-sellntell-reference-prod). Nothing live changes. v1 is uploaded to each bucket before its first deploy.
+> 2. Overwrites. The upload command never overwrites a version, but anyone with write access can replace a file inside a vN folder, and the sha256 in the startup log only shows it afterwards. A narrower bucket role can't prevent it: uploads come from the ML admins group, which has storage admin on the whole np project, and IAM only adds access. Instead, the upload command puts a temporary hold on every version file it writes. Cloud Storage then refuses to overwrite or delete a held file, for any account, until someone removes the hold on purpose. manifest.json gets no hold, so upload and set-version still move it. The v1 files already in the dev bucket get the hold once, by hand.
 
 **Acceptance criteria**
 
+> - app.yaml sets SELLNTELL_REFERENCE_BUCKET for qa and prod; the infra checks pass and the plan shows no change to live resources.
 > - The upload command writes every version file with a temporary hold, and manifest.json without one; unit tests check both.
 > - On dev, after an upload, the new version files show the hold, overwriting one of them is refused, and set-version still moves the manifest.
 > - The v1 files in the dev bucket carry the hold.
-> - The README covers the hold, how to remove it on purpose, and the steps for a new environment.
+> - The README covers the hold, how to remove it on purpose, and the upload before a new environment's first deploy.
 > - The full test suite passes.
 
 **Story points**
 
-> 2
+> 3
 
-Then tell Sainitheesh (Teams):
-
-> Thanks Sainitheesh! Looking closer, no agent-infra PR is needed for now: your platform already gives each live environment its bucket and grant, and sell-n-tell only runs in np. The overwrite protection will live in the sell-n-tell upload command (a hold on each version file) instead of a bucket role, since the ML admins group has storage admin across np anyway. I'll come back with a PR if a new environment needs the env line.
+Hold the Sainitheesh message from before; he gets one when the PR is up.
 
 ## Next
 
