@@ -7,7 +7,7 @@ AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
 Rounds 1 and 2 are replied. Done: dev is on `feature/AIML-3195-reference-data`
-at 59af7f3; the three round 3 files are downloaded and their fingerprints match. The stash `aiml3559-hold` holds the AIML-3559 hold work and
+at 59af7f3; the three round 3 files are downloaded and their fingerprints match; 920 passed, 1 xfailed, ruff clean, `check` unchanged. The stash `aiml3559-hold` holds the AIML-3559 hold work and
 the untracked `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; leave it until AIML-3559 is rebuilt.
 
@@ -18,19 +18,6 @@ permission to overwrite it; a failed manifest write names the folders written;
 a failed read-back says the manifest was updated; the README's rollout is an
 hds-agent-infra PR, not gcloud. Local: 1056 passed, 1 xfailed.
 
-### 3. Ruff on the two changed Python files
-
-Done: 920 passed, 1 xfailed (expected: 924 last round, minus the 7 tests in
-the two stashed test_dataset_fix files, plus the 3 new ones); `check` shows the
-same four sha256; the diff covers 3 files. The project's ruff is not in the dev
-venv, so run the version used for this branch:
-
-```powershell
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-```
-
-Expect: All checks passed! Then go straight on to step 4.
-
 ### 4. Commit and push
 
 ```powershell
@@ -38,6 +25,8 @@ git add app/extraction/reference.py tests/test_reference_data.py evals/README.md
 git commit -m "Manifest write and read-back errors name what changed; rollout through hds-agent-infra"
 git push
 ```
+
+Send a screenshot of the push.
 
 ### 5. hds-agent-infra: declare the rollout setting on the AIML-3559 PR
 
