@@ -6,7 +6,7 @@ ends with what to send back.
 AIML-3338 is parked on its own branch (fa395ef, not pushed); its steps come
 back after AIML-3195.
 
-The AIML-3195 PR is at abb3467 (rounds 1-3 replied; round 4 open). The dev stash
+The AIML-3195 PR is at 0985638 (rounds 1-3 replied; round 4 fix pushed). The dev stash
 `aiml3559-hold` holds the AIML-3559 hold work and the untracked
 `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it.
@@ -22,17 +22,12 @@ conflict. Local: 1063 passed, 1 xfailed; ruff clean.
 Done on dev: fingerprints match; 927 passed, 1 xfailed; ruff clean; `check`
 unchanged; the diff covers 2 files.
 
-### 3. Commit and push
+Pushed on dev as 0985638.
 
-```powershell
-git add app/extraction/reference.py tests/test_reference_data.py
-git commit -m "A manifest write that may have landed says so; a retried write of our own is not a conflict"
-git push
-```
+### 4. Reply
 
-Send a screenshot of the push.
-
-### 4. Reply (after the push)
+Click "Add comment now", not "Start review" (a review stays hidden until it
+is submitted).
 
 > Fixed: 5xx, 429 and RetryError now say "may not have been updated (run check ...)"; 403 and credentials stay firm. A 412 on our own landed write is now checked (same manifest, same file bytes) and not reported as a conflict. Tests cover each.
 
