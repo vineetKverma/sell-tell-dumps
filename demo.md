@@ -11,34 +11,29 @@ The AIML-3195 PR is at eabee30, approved by Suresh. The dev stash
 `evals/dataset/`, `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it.
 
-## Now -- AIML-3195: point the PR at master (Suresh approved)
+## Now -- AIML-3195: build, description, re-approval, merge
 
-The follow-ups are pushed (eabee30). The PR goes to development today; it has
-to go to master (PRs into master get builds).
+The follow-ups are pushed (eabee30) and the PR now targets master.
 
-### 1. Change the PR's destination to master
+### 1. Get a build on the master PR
 
-Checked: master and development are the same commit, and the branch carries
-only its own 9 AIML-3195 commits on top. So nothing else comes along.
+Done: the PR targets master (18 files, 9 commits). No build has started yet;
+the build trigger may fire only on a push, not on a retarget.
 
-The "..." menu has no Edit. Try in this order, stop at the first that works:
-1. Click the "development" label in the branch pair under the title; if it
-   opens a branch picker, pick master and confirm.
-2. Open https://bitbucket.org/fm_ebiz/sell-n-tell/pull-requests/26/edit ; if
-   it shows a destination branch field, set master -> Save.
-3. If neither works: Create pull request -> source
-   feature/AIML-3195-reference-data, destination master; title and
-   description copied from this PR (with step 2's changes); reviewer Suresh.
-   Then add a comment on the old PR "Moved to the master PR: <new link>, so the
-   pipeline runs" and Decline it. The comments stay readable on the old PR.
+Refresh the PR page after about 5 minutes. If the builds panel still shows
+nothing, push an empty commit to start it (C:\Developer\sellNtell):
 
-Then check: "Files changed" is 18, and within a few minutes the builds panel
-shows a build. Send a screenshot.
+```powershell
+git switch feature/AIML-3195-reference-data
+git status --short
+git commit --allow-empty -m "Run the pipeline for the master PR"
+git push
+```
 
-Note: Suresh's approval was reset by the last push ("1+ approval" is red
-again), so he has to approve once more; the reply in step 3 asks for it.
+Expect: the first status is empty; a build appears on the PR within a few
+minutes. Do step 2 while it runs, then send a screenshot of the builds panel.
 
-### 2. PR description (edit the PR, after step 1)
+### 2. PR description (edit the PR)
 
 Replace the "Tests:" line with:
 
