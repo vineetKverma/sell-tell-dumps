@@ -24,7 +24,32 @@ comment thread on the PR (Resolve under each).
 ### 2. Merge
 
 Merge -> merge strategy "Merge commit" -> leave "Close source branch"
-unticked (AIML-3559 is rebuilt from this branch) -> Merge.
+unticked (AIML-3559 is rebuilt from this branch). Leave "Transition work item
+AIML-3195 -> Done" ticked.
+
+The dialog's commit message has only the title, not the description. Suresh
+wants the key facts in the merge commit, so add this between the title line
+and "Approved-by:" (blank line before and after):
+
+```
+extract()'s reference data (campaigns, catalog, event types, dispositions) is
+read from the bucket in SELLNTELL_REFERENCE_BUCKET, as immutable vN folders
+named by manifest.json. Upload, check and set-version: python -m
+app.extraction.reference.
+
+Reference data on dev (v1, sha256 first 8): campaigns a629814d, catalog
+58ba4a72, event_types 85220d06, dispositions 2873f341.
+
+Rolling out: instances read the manifest once, at startup. After an upload or
+set-version, an hds-agent-infra PR bumps SELLNTELL_REFERENCE_ROLLOUT in
+apps/sell-n-tell/app.yaml to start a new revision (not gcloud: Terraform would
+undo it). See evals/README.md.
+
+Fails closed: an instance that cannot load the data does not start; running
+instances are not affected.
+```
+
+Then Merge.
 
 Then watch the build on the merge commit (Pipelines, or the commit's build
 status). If it deploys to dev, check the new revision starts: its log has
