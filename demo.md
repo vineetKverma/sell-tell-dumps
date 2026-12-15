@@ -31,7 +31,14 @@ is submitted).
 
 > Fixed: 5xx, 429 and RetryError now say "may not have been updated (run check ...)"; 403 and credentials stay firm. A 412 on our own landed write is now checked (same manifest, same file bytes) and not reported as a conflict. Tests cover each.
 
-### 5. Then: Jira, unblock AIML-3338 and AIML-3403
+### 5. Teams (group chat with Bobby and Likhit): ask Likhit to nudge Jeremy
+
+> Thanks Likhit, that worked: Jeremy answered most of it and both stories are unblocked. Two small follow-ups are left, which I sent him in a direct chat (copied below). Could you remind him when you see him? A short answer like "1: yes, 2: the negative one" is all we need. Thanks!
+>
+> 1. Commercial outcome (one value per visit, separate from Topic Feedback): fill it only when something was ordered or quoted in the visit, e.g. "She ordered 4 microwaves today" → Order placed: 4 microwaves; an order from last week, a future order or a program sign-up → blank. Is that right?
+> 2. A quote plus a negative outcome on one topic, which wins? "Gave her a quote; she said it's too pricey" → Pricing concerns, or Create Opportunity? "Under contract with another supplier" → Contracted to buy from competitor, or Create Opportunity?
+
+### 6. Then: Jira, unblock AIML-3338 and AIML-3403
 
 Move each out of Blocked and add the comment.
 
