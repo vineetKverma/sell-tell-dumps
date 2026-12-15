@@ -24,15 +24,22 @@ into master, reviewer Sainitheesh.
 
 > [AIML-3559] sell-n-tell: reference bucket setting for qa and prod
 
-**Description**
+**Description**: the repo's template fills the box. Keep it, and change
+only these two parts:
 
-> **What:** `SELLNTELL_REFERENCE_BUCKET` under `environments.qa.env` and `environments.prod.env` in `apps/sell-n-tell/app.yaml`: `hds-sellntell-reference-qa` and `hds-sellntell-reference-prod`, the names app_manifest gives the reference bucket in those environments.
->
-> **Why:** sell-n-tell does not start without this setting (AIML-3195). The platform creates each environment's reference bucket and read access when the environment goes live, but the setting is per environment, and only dev had it.
->
-> **Effect:** none today. qa and prod are `stage: none`, so nothing is created and the plan does not change. When either goes live it still needs its other settings (project and Agent Engine; prod also Entra auth), and v1 uploaded to its bucket before the first deploy.
->
-> **Checks:** tests/test_apps.py passes; terraform tests and checkov run in CI.
+1. Under **What this PR changes**, replace the grey `<!-- ... -->` lines with:
+
+> Adds SELLNTELL_REFERENCE_BUCKET under environments.qa.env and environments.prod.env in apps/sell-n-tell/app.yaml (hds-sellntell-reference-qa and hds-sellntell-reference-prod, the names app_manifest gives the reference bucket there). sell-n-tell does not start without the setting (AIML-3195), and only dev had it. qa and prod are stage: none, so nothing is created and both plans should show no changes; when either goes live it still needs its other settings, and v1 uploaded to its bucket before the first deploy.
+> - **Jira:** AIML-3559
+> - **Environment:** qa, prod (stage: none, no change today)
+> - **Agents affected:** none (the sell-n-tell app only)
+
+2. Under **Agent details**, delete the table and write:
+
+> Not applicable: no agent added or changed.
+
+Leave **Reviewer checklist** and **What happens after merge** as they are
+(they are for the reviewer). Add Sainitheesh under Reviewers, then Create.
 
 Then send Sainitheesh (Teams, with the PR link):
 
