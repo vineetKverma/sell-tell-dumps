@@ -25,19 +25,33 @@ he decides its priority).
 
 Story text:
 
-> **Title:** Reference-data bucket: other environments and an upload role
+**Title**
+
+> Reference-data bucket: other environments and an upload role
+
+**Description**
+
+> sell-n-tell (AIML-3195) loads its reference data from a bucket at startup and does not start without it. AIML-3446 created the bucket for dev only.
 >
-> sell-n-tell (AIML-3195) loads its reference data from a bucket at startup and does not start without it. AIML-3446 created it for dev only.
->
-> 1. Each environment the image is promoted to needs, before its first deploy: its own reference bucket, `roles/storage.objectViewer` for the service's run account, and `SELLNTELL_REFERENCE_BUCKET` set on the service.
-> 2. Upload role: uploads today use the developer's own login through project roles, which can overwrite any version file. Proposed for an upload group on the bucket:
->    - `roles/storage.objectViewer` (the upload command lists and reads)
->    - `roles/storage.objectCreator` (creates new version files; it cannot overwrite them, because overwriting needs `storage.objects.delete`)
->    - `roles/storage.objectUser` with an IAM condition `resource.name == "projects/_/buckets/<bucket>/objects/manifest.json"` (only the manifest can be replaced)
+> 1. Other environments. Each environment the image is promoted to needs, before its first deploy: its own reference bucket, `roles/storage.objectViewer` for the service's run account, and `SELLNTELL_REFERENCE_BUCKET` set on the service.
+> 2. Upload role. Uploads today use the developer's own login through project roles, which can overwrite any version file. Proposed for an upload group on the bucket:
+>    - `roles/storage.objectViewer`: the upload command lists and reads.
+>    - `roles/storage.objectCreator`: creates new version files but cannot overwrite them, because overwriting needs `storage.objects.delete`.
+>    - `roles/storage.objectUser` with the IAM condition `resource.name == "projects/_/buckets/<bucket>/objects/manifest.json"`: only the manifest can be replaced.
 >
 >    This matches the upload command: version files are created only if absent (generation 0), and only manifest.json is replaced, conditionally.
->
-> **Done when:** each target environment has the bucket, grant and setting; the upload group exists; and overwriting a version file as the upload group is refused.
+
+**Acceptance criteria**
+
+> - Each target environment has its reference bucket, the run account's `roles/storage.objectViewer` on it, and `SELLNTELL_REFERENCE_BUCKET` set on its service.
+> - An upload group exists with the three roles above on each bucket.
+> - As the upload group, the upload and set-version commands succeed.
+> - As the upload group, overwriting an existing version file (e.g. `catalog/v1/universal_fields.csv`) is refused with 403.
+> - The run account still has read access only.
+
+**Story points**
+
+> 3
 
 objectViewer is in the list because the upload command also lists and reads
 the bucket, and objectCreator alone allows neither.
