@@ -11,29 +11,14 @@ and all round 2 replies are posted. AIML-3559's hold is done on dev, not
 committed (`feature/AIML-3559-version-holds`: 926 passed, hold check OK, v1
 held, `check` unchanged); its PR goes up after AIML-3195 merges.
 
-## Now -- AIML-3559 infra PR: test, commit, push, open the PR
+## Now -- AIML-3559 infra PR: open it and tell Sainitheesh
 
-On `feature/AIML-3559-reference-bucket-env` (from master d0624e5). qa and prod
-are `stage: none` with no `env` block; the schema allows `env` there, and a
-`stage: none` environment creates nothing, so the plan does not change.
+Done on dev: `feature/AIML-3559-reference-bucket-env` committed as 28c0ec9
+(1 file, 4 insertions) and pushed; `tests/test_apps.py` passes.
 
-Done: app.yaml has the bucket setting under qa and prod, and the diff is
-clean (1 file, 4 insertions). dev has no system Python, so the app test runs
-through uvx. In the hds-agent-infra terminal, one line at a time:
-
-```powershell
-uvx --with pyyaml --with jsonschema pytest tests/test_apps.py -q
-git add apps/sell-n-tell/app.yaml
-git commit -m "[AIML-3559] sell-n-tell: reference bucket setting for qa and prod"
-git push -u origin feature/AIML-3559-reference-bucket-env
-```
-
-Expected: the tests pass. If one fails on sell-n-tell or env, stop and send
-it (don't commit). If it fails only on a missing module, carry on: CI runs
-the full checks on the PR. Then the commit and the branch are pushed.
-
-Then open the PR into master (Bitbucket, hds-agent-infra), reviewer
-Sainitheesh.
+Open the PR (the link the push printed:
+https://bitbucket.org/fm_ebiz/hds-agent-infra/pull-requests/new?source=feature/AIML-3559-reference-bucket-env&t=1),
+into master, reviewer Sainitheesh.
 
 **Title**
 
@@ -47,13 +32,13 @@ Sainitheesh.
 >
 > **Effect:** none today. qa and prod are `stage: none`, so nothing is created and the plan does not change. When either goes live it still needs its other settings (project and Agent Engine; prod also Entra auth), and v1 uploaded to its bucket before the first deploy.
 >
-> **Checks:** schema tests pass locally; terraform tests and checkov run in CI.
+> **Checks:** tests/test_apps.py passes; terraform tests and checkov run in CI.
 
 Then send Sainitheesh (Teams, with the PR link):
 
 > Hi Sainitheesh, thanks! The agent-infra PR for AIML-3559 is up: <PR link>. It only adds SELLNTELL_REFERENCE_BUCKET for sell-n-tell's qa and prod in app.yaml (hds-sellntell-reference-qa and -prod, your platform's naming), so those environments can start once they go live; nothing changes today. The overwrite protection went into the sell-n-tell upload command instead of a bucket role (a hold on each version file), since the ML admins group has storage admin across np anyway. Whenever you have a moment, could you take a look? Thanks!
 
-Send screenshots of the terminal and the PR.
+Send a screenshot of the PR (and its build when it finishes).
 
 ## Later (not now)
 
