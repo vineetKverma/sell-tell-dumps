@@ -22,30 +22,20 @@ made from origin/master (now 2374edd). Run all of this in
 Done: master is 2374edd, the AIML-3195 merge (pull request #26), and its
 files equal eabee30's (empty diff). Next:
 
+Done: fingerprints all match; 943 passed, 1 xfailed; status as expected.
+Ruff printed 43 errors, all in extract.py and test_extraction.py lines
+AIML-3338 does not touch (my "All checks passed!" was wrong: locally the
+merged code gives the same 43). Confirm on dev that master's own copies give
+43 too:
+
 ```powershell
-git restore --source="stash@{0}^3" --worktree -- evals/dataset tests/test_dataset_fix_field_values.py tests/test_dataset_fix_left_material.py
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/60e1907d0388ebf988ed25d0412254f6c1ad00fa"
-foreach ($f in "app/extraction/extract.py", "evals/README.md", "tests/test_extraction.py", "evals/dataset/fix_answers_v17.py", "tests/test_dataset_fix_answers_v17.py") {
-  Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f
-}
-Invoke-WebRequest "$base/tools/answers_probe.py" -OutFile C:/tmp/answers_probe.py
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-fp app/extraction/extract.py evals/README.md tests/test_extraction.py evals/dataset/fix_answers_v17.py tests/test_dataset_fix_answers_v17.py C:/tmp/answers_probe.py
-uv run pytest tests -q
-uvx ruff@0.14.0 check app/extraction/extract.py tests/test_extraction.py evals/dataset/fix_answers_v17.py tests/test_dataset_fix_answers_v17.py
-git status --short
+git show HEAD:app/extraction/extract.py | uvx ruff@0.14.0 check --stdin-filename app/extraction/extract.py - | Select-Object -Last 2
+git show HEAD:tests/test_extraction.py | uvx ruff@0.14.0 check --stdin-filename tests/test_extraction.py - | Select-Object -Last 2
+uvx ruff@0.14.0 check evals/dataset/fix_answers_v17.py tests/test_dataset_fix_answers_v17.py
 ```
 
-Expect:
-- fingerprints: `d1b4ff0dd138` extract.py, `b94ec891a6fd` README.md,
-  `9a44229018c4` test_extraction.py, `87bf5bb27be3` fix_answers_v17.py,
-  `8634328347cc` test_dataset_fix_answers_v17.py, `af3485716798`
-  answers_probe.py;
-- pytest: 943 passed, 1 xfailed (929 at the merge + 7 dataset tests back
-  from the stash + 7 new). Send the number if it differs;
-- ruff: All checks passed!;
-- status: `M` for extract.py, evals/README.md, tests/test_extraction.py only;
-  the rest `??`.
+Expect: "Found 11 errors." and "Found 32 errors." (11 + 32 = 43, the same
+as with our files), and All checks passed! for the two new files.
 
 Then the probe (model calls; it reads the reference bucket):
 
@@ -54,7 +44,7 @@ uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash --repeats 3 --ref
 ```
 
 Expect `reference: {... v1 ...}` and `12/12 as expected` (as before the move).
-Do not commit yet. Send screenshots of each block's output.
+Do not commit yet. Send screenshots of the ruff check and the probe.
 
 ## Later (not now)
 
