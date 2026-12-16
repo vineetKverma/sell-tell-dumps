@@ -1,12 +1,47 @@
 # AIML-3338 -- your steps
 
-Dev clone: `C:\Developer\sellNtell`. Do the steps in order; each ends with
+Dev clone: `C:\Developer\sellNtell\sell-n-tell`. Do the steps in order; each ends with
 what to send back.
 
 AIML-3195 is merged into master (Jira Done). The dev stash `aiml3559-hold`
 holds the AIML-3559 hold work and the untracked `evals/dataset/`,
 `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it (do not drop or pop it).
+
+## Send now -- the questions that unblock AIML-3338 and AIML-3403
+
+Everything else Jeremy was asked is answered (D-144, D-148). These three
+are all that is left. Send each in Teams and send back the replies (a
+screenshot is fine). Order: 1 and 2 now; 3 now too (it states a proposal,
+so Suresh can say yes before 2 comes back).
+
+1. Jeremy (new chat) -- AIML-3338:
+
+> Hi Jeremy, one question left from our earlier chat on visit note outcomes, and it's the last open item for our current story.
+>
+> When a rep sends a quote but the customer says they're under contract with another supplier, which outcome should we record for that campaign?
+>
+> Following your earlier rule (positive codes only when the customer responds positively), we'd record "Buying from preferred vendor already", not Create Opportunity. Is that right?
+>
+> Example (made up): "Sent Maria a quote for the new microwaves; she said they're locked into a contract with another supplier until next year."
+>
+> A one-word "yes" or the code you'd prefer is plenty. Thanks!
+
+2. Salesforce team (Michelle Bura / Andy Hunter, Jeremy named them) -- AIML-3403:
+
+> Hi Michelle, Andy, Jeremy pointed us to you for Salesforce field details. We're building the step that turns a rep's visit note into the fields saved on the Event, and need a few facts:
+>
+> 1. Commercial outcome: is it a single-select or multi-select picklist, and what are its exact values?
+> 2. A quote's value and number: is there a field for them, or do they only go in the description?
+> 3. Service issue (backorder, mispick, damage, missing item, ETA request, warranty): picklist or text? If picklist, single or multi, and its values?
+> 4. Text fields we fill (contact, objection/competitor, next step): any length limits?
+> 5. Can one Event link several Contacts in our org (Shared Activities), and is there a limit?
+>
+> One line each is plenty. Thanks!
+
+3. Suresh -- AIML-3403 (after 2 comes back, or now with the proposal):
+
+> Hi Suresh, Jeremy confirmed Commercial outcome (U-04) is a Salesforce picklist, so only the category saves. Proposal for AIML-3403: extract() writes U-04 as the category only (detail dropped; it stays in the topic summary). If the picklist is single-select, one value per note, ranked order placed > quote created > quote pending approval > return/credit. I've asked the Salesforce team for the exact values and limits. OK to go ahead on that basis?
 
 ## Now -- AIML-3338 on top of master
 
@@ -39,12 +74,14 @@ Do not commit yet. Send a screenshot of the probe's output.
 
 ### Waiting and next
 
-- AIML-3338 after this step: Jeremy's answers into extract()'s prompt (a
+- AIML-3338 after the probe: Jeremy's answers into extract()'s prompt (a
   negative response wins over a quote; a program sign-up is code 3; an
   order before the visit is code 10; U-01 every contact), the PENDING list
   in fix_answers_v17.py cleared, key v1.7 built on dev, one golden run, the
-  agent baseline on v1.7, paired numbers, PR to master. Still open with
-  Jeremy: a quote plus a competitor contract.
+  agent baseline on v1.7, paired numbers, PR to master. Waits only on
+  question 1 above for its last prompt line.
+- AIML-3403 after AIML-3338 (it is measured on key v1.7): waits on
+  questions 2 and 3 above for U-04's shape.
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
 - Sainitheesh's ask (after AIML-3338): the app must ignore manifest kinds it does
@@ -54,33 +91,3 @@ Do not commit yet. Send a screenshot of the probe's output.
   come from poc; the stash `aiml3559-hold` also holds the untracked dataset
   files, so restore those from it, do not drop it). The rebuilt create must
   also set the hold when a retried write turns out to be ours (D-147).
-
-### Questions out (send each in Teams; send back the replies)
-
-1. Jeremy (new chat) -- AIML-3338:
-
-> Hi Jeremy, one question left from our earlier chat on visit note outcomes, and it's the last open item for our current story.
->
-> When a rep sends a quote but the customer says they're under contract with another supplier, which outcome should we record for that campaign?
->
-> Following your earlier rule (positive codes only when the customer responds positively), we'd record "Buying from preferred vendor already", not Create Opportunity. Is that right?
->
-> Example (made up): "Sent Maria a quote for the new microwaves; she said they're locked into a contract with another supplier until next year."
->
-> A one-word "yes" or the code you'd prefer is plenty. Thanks!
-
-2. Salesforce team (Michelle Bura / Andy Hunter, Jeremy named them) -- AIML-3403:
-
-> Hi Michelle, Andy, Jeremy pointed us to you for Salesforce field details. We're building the step that turns a rep's visit note into the fields saved on the Event, and need a few facts:
->
-> 1. Commercial outcome: is it a single-select or multi-select picklist, and what are its exact values?
-> 2. A quote's value and number: is there a field for them, or do they only go in the description?
-> 3. Service issue (backorder, mispick, damage, missing item, ETA request, warranty): picklist or text? If picklist, single or multi, and its values?
-> 4. Text fields we fill (contact, objection/competitor, next step): any length limits?
-> 5. Can one Event link several Contacts in our org (Shared Activities), and is there a limit?
->
-> One line each is plenty. Thanks!
-
-3. Suresh -- AIML-3403 (after 2 comes back, or now with the proposal):
-
-> Hi Suresh, Jeremy confirmed Commercial outcome (U-04) is a Salesforce picklist, so only the category saves. Proposal for AIML-3403: extract() writes U-04 as the category only (detail dropped; it stays in the topic summary). If the picklist is single-select, one value per note, ranked order placed > quote created > quote pending approval > return/credit. I've asked the Salesforce team for the exact values and limits. OK to go ahead on that basis?
