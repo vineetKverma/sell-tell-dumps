@@ -328,10 +328,10 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert '"Follow up later.") is not a next step' in p and '"call the warehouse | rep |"' in p
     assert 'and null when the rep says nothing was ordered' in p and '"none"' not in p   # U-04: postprocess drops "none"
     assert '"name | role | authority"' in p and "a job title is not buying authority" in p   # contact (U-01)
-    assert "when the rep came for someone who was not reached" in p
+    assert "unless the rep reached nobody: then the contact is the person the rep came for" in " ".join(p.split())
     assert '"competitor | objection"' in p                                       # U-06
     assert 'a quote the customer only asks for is not "quote created"' in p     # U-04
-    assert 'When the rep states several outcomes, record each, "; "' in p      # several outcomes
+    assert 'When the rep states several outcomes, record each, "; "' in " ".join(p.split())   # several outcomes
     assert "several next steps -- the rep's and the customer's -- record each" in p   # several next steps
     assert f"label: {PLANNED[0]}\n   about: Compact fridges and countertop microwaves." in p
     assert f"label: {PLANNED[1]}\n   about: (no description; judge by the label)" in p
@@ -669,7 +669,7 @@ def test_the_prompt_carries_answers_3_and_7_with_the_guideline_control():
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES, event_rule=EVENT_TYPES.rule).split())
     assert ("Another brand or vendor that the customer, or its owners, prefer or have chosen "
             "is code 5, not 7;") in p
-    assert "code 7 is only for a product that fails a stated brand or property guideline." in p
+    assert "code 7 is only for a product that fails a stated brand or property guideline;" in p
     assert "code 5, not 7" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())   # codes only when asked
 
 
@@ -693,6 +693,33 @@ def test_the_prompt_carries_answer_8_with_the_product_range_control():
     assert ("Other models of the campaign's own kind of product, talked about because the usual "
             "ones are unavailable, count as discussing it; a different product range still does not.") in p
     assert "neither does a related but different product" in p                    # the rule it refines
+
+
+def test_the_prompt_carries_the_business_answers_on_contacts_and_orders():
+    # AIML-3338 (D-144, D-148, D-154): every customer person the rep spoke with, not one
+    # named but not reached; an order placed before the visit or a later one is no U-04,
+    # and a refused quote is not "quote created".
+    p = " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
+    assert ("for each customer person the rep spoke with -- in person, by phone or by email -- one item "
+            'each, "; " between them') in p
+    assert "A person the rep names but did not reach (out, at lunch, no longer there) is not a contact" in p
+    assert 'a quote the rep gave or is sending is, unless the customer refused it.' in p
+    assert ('An order placed before the visit, or one the customer will place later, is not "order placed": '
+            "U-04 is null for it.") in p
+
+
+def test_the_codes_rule_carries_the_quote_and_order_answers():
+    # AIML-3338 (D-148, D-154): a contract elsewhere is 4, an order before the visit 10,
+    # a refusal's reason wins over a quote, no fitting reason or a program sign-up is 3,
+    # and an order wins over code 1. Codes only when the run asks for them.
+    p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES, event_rule=EVENT_TYPES.rule).split())
+    assert "a customer under contract with another supplier is code 4, not 5." in p
+    assert "An order placed during the visit is code 2; one placed before it is code 10." in p
+    assert ("Codes 1 and 2 need the customer's positive response: when the customer refuses or objects, the "
+            "reason's code wins over a quote or anything the rep did (too expensive is code 8)") in p
+    assert "a refusal with no reason that fits a code is code 3. A program or rebate sign-up is code 3." in p
+    assert "When the rep states several positive outcomes, code 2 wins over code 1." in p
+    assert "is code 10" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
 
 
 def test_sentence_numbers_never_reach_the_record():

@@ -17,6 +17,19 @@ if _ROOT not in sys.path:
 from evals.dataset import fix_answers_v17 as fx  # noqa: E402
 from evals.dataset.fix_event_types import stage_args  # noqa: E402
 
+# Made-up contacts stand in for the key's: the script holds only hashes of
+# the real values and places in the real notes.
+SPLIT_VALUE = "Cy, Di, and Ed | GM | orders"
+ADD_VALUE, ADD_NOTE = "Uma | | unknown", "Met with Uma and Bo today."
+
+
+@pytest.fixture(autouse=True)
+def _stand_in_contacts(monkeypatch):
+    monkeypatch.setattr(fx, "SPLIT", [("SP-001", fx._sha12(SPLIT_VALUE), "w")])
+    start = ADD_NOTE.index("Bo")
+    monkeypatch.setattr(fx, "ADD", [("AD-001", fx._sha12(ADD_VALUE), (start, start + 2), fx._sha12("Bo"),
+                                     "pm", "unknown", "w")])
+
 
 def _cases() -> list[dict]:
     """One case per listed id holding the reviewed values, plus an untouched
@@ -39,8 +52,12 @@ def _cases() -> list[dict]:
         fields = case(cid)["must_capture"]
         if value is not None:                   # a value the key left out stays absent
             fields[field] = value
+    case("SP-001")["must_capture"]["U-01"] = SPLIT_VALUE
+    case("AD-001")["must_capture"]["U-01"] = ADD_VALUE
     case("ZZ-001")
-    return [{"eval_id": cid, "conversation": [{"intermediate_data": {"tool_uses": [
+    notes = {"AD-001": ADD_NOTE}
+    return [{"eval_id": cid, "conversation": [{"user_content": {"parts": [{"text": notes.get(cid, "A note.")}]},
+                                               "intermediate_data": {"tool_uses": [
         {"name": "stage_visit_notes", "args": a}]}}]} for cid, a in args.items()]
 
 
@@ -68,6 +85,8 @@ def test_the_listed_values_change_and_nothing_else():
         assert out[cid]["event_type"] == new
     for cid, field, part, _was, new, _why in fx.FIELDS:
         assert out[cid]["must_capture"][field] == (f"some {new} words" if part == fx.WORD else new)
+    assert out["SP-001"]["must_capture"]["U-01"] == "Cy | GM | orders; Di | GM | orders; Ed | GM | orders"
+    assert out["AD-001"]["must_capture"]["U-01"] == "Uma | | unknown; Bo | pm | unknown"
     assert out["ZZ-001"] == was["ZZ-001"]                                   # an unlisted case as it was
     for cid in out:
         assert out[cid]["must_capture"]["U-10"] == "kept"
@@ -83,6 +102,9 @@ def test_a_moved_value_is_refused_and_the_set_left_as_it_was():
         lambda a: a["IS-014"]["must_capture"].update({"U-06": "spelled right"}),  # the word gone
         lambda a: a["IN-011"]["must_capture"].update({"U-06": "| something"}),    # no longer empty
         lambda a: a["MH-002"]["must_capture"].update({"U-03": "x"}),             # U-03 not in step
+        lambda a: a["IN-008"]["must_capture"].update({"U-04": None}),            # already blank
+        lambda a: a["SP-001"]["must_capture"].update({"U-01": "Cy | GM | orders"}),  # not the reviewed value
+        lambda a: a["AD-001"]["must_capture"].update({"U-01": "Uma | | orders"}),    # not the reviewed value
     ):
         data = _set(_cases())
         move({c["eval_id"]: stage_args(c) for c in data["eval_cases"]})
@@ -90,6 +112,20 @@ def test_a_moved_value_is_refused_and_the_set_left_as_it_was():
         with pytest.raises(SystemExit, match="not applied"):
             fx.apply(data, pending=[])
         assert data == frozen                                                   # checked first, changed after
+
+
+def test_a_changed_note_is_refused():
+    data = _set(_cases())
+    note = next(c for c in data["eval_cases"] if c["eval_id"] == "AD-001")["conversation"][0]
+    note["user_content"]["parts"][0]["text"] = "Met with Uma and Jo today."
+    with pytest.raises(SystemExit, match="AD-001: the note is not the reviewed one"):
+        fx.apply(data, pending=[])
+
+
+def test_names_joined_by_and_or_commas_become_one_item_each():
+    assert fx._split("Al and Bea | | unknown") == "Al | | unknown; Bea | | unknown"
+    assert fx._split("Al, Bea | lead | approves") == "Al | lead | approves; Bea | lead | approves"
+    assert fx._split("Al, Bea, and Cy | | unknown") == "Al | | unknown; Bea | | unknown; Cy | | unknown"
 
 
 def test_only_from_v16_and_every_listed_case_present():

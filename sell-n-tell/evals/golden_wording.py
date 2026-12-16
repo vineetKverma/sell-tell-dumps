@@ -50,6 +50,7 @@ ALLOWED = frozenset({
     "gave them a quote for the appliances",     # dispositions.py: the business's own example
     "don't save", "don't save this note",       # the confirmation step's own commands
     "property manager",                         # a job title
+    "missing items", "miss picks",              # category spellings the scorer accepts (score.py)
 }) | {" ".join(re.findall(r"[a-z0-9$']+", w)) for words in _CATEGORIES.values() for w in words}
 _QUOTED = re.compile(r"\"([^\"\n]{3,})\"|'([^'\n]{3,})'")
 _SPLIT = re.compile(r"\||->|;|:")

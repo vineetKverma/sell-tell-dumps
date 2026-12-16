@@ -68,13 +68,18 @@ vendors): on the golden set it gives HL-010 code 5 in 2 of 5 runs,
 The agent's prompt states only the quote rule, and in another form:
 `extract()`'s says a quote is code 1 *only when* it is for the topic's
 products (a condition for code 1); the agent's says a quote for the topic's
-products *is* code 1 (enough on its own). Neither says which code wins when
-the call also states another outcome (a quote and an order, a price
-objection, a contract elsewhere): of the 18 golden notes that mention a
-quote, every discussed topic is keyed 1 or 99, so the golden set cannot
-measure it. Neither covers a quote with no products named (IS-009: the agent
-code 1 in 1 of 2 runs with the shipped rule, `extract()` right in 3 of 3).
-Both go to the business and AIML-3338.
+products *is* code 1 (enough on its own). Which code wins when the call also
+states another outcome is the business's answer, stated in `extract()` only
+(AIML-3338): codes 1 and 2 need the customer's positive response, so a
+refusal's reason wins over a quote (too expensive is 8; under contract with
+another supplier is 4; buying elsewhere with no contract is 5; no reason
+that fits is 3); an order placed during the visit is 2 and wins over 1; one
+placed before it is 10; a program or rebate sign-up is 3. Of the 18 golden
+notes that mention a quote, every discussed topic is keyed 1 or 99 and none
+mentions a contract, so the golden set measures only the order rules
+(IN-008). Neither prompt covers a quote with no products named (IS-009: the
+agent code 1 in 1 of 2 runs with the shipped rule, `extract()` right in 3 of
+3).
 The quote notes, per agent run:
 
 | Agent prompt | Runs | Code 1 where the key is not 1 | Key-1 topics right (of 2) |
@@ -311,10 +316,11 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   spellings are a fixed list (joined words, "-s"/"-es"/"-ies" plurals,
   "-ed"/"-ing" in free wording); a category reworded ("placed an order",
   "created a quote") is not read -- none in either golden run. U-04 is one
-  of its four categories or null: a stated outcome
-  outside them (an order to start later, an order placed before the visit)
-  is not recorded, by design of this story; whether the business wants those
-  in the CRM is in AIML-3338, with TR-001's key question. The field sheet's
+  of its four categories or null: an order to start later or one placed
+  before the visit is null (the business's answer, AIML-3338; its topic
+  code says it), and so is a quote the customer refused. U-01 is every
+  customer person the rep spoke with, one item each; a person named but not
+  reached is not a contact. The field sheet's
   U-04 description still ends "or none" while the prompt says null;
   postprocess turns "none" into null, and a test shows the conflict until the
   sheet changes (AIML-3338).
