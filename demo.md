@@ -15,20 +15,23 @@ written before AIML-3195 merged. It now sits on the merged code, with its
 tests and the probe updated for the event types and versions AIML-3195 added.
 The old unpushed dev branch (fa395ef) stays as it is; this is a new branch.
 
+Done: status clean, stash is `stash@{0}`, branch `feature/AIML-3338-key-v17`
+made from origin/master (now 2374edd). Run all of this in
+`C:\Developer\sellNtell\sell-n-tell`.
+
+First, make sure master holds exactly the AIML-3195 code we tested (eabee30
+was its last commit); our files go on top of it:
+
 ```powershell
-cd C:\Developer\sellNtell
-git status --short
-git stash list
-git fetch origin
-git switch -c feature/AIML-3338-key-v17 origin/master
+git log --oneline -3
+git diff --stat eabee30 HEAD
 ```
 
-Expect: the status shows no `M` lines (untracked `??` lines are fine); the
-stash list has one line ending `aiml3559-hold` -- note its number N
-(`stash@{N}`). Then, with that N:
+Expect: the top line is the AIML-3195 merge; the diff prints nothing. If the
+diff lists files, stop and send it (someone else merged too). Otherwise:
 
 ```powershell
-git restore --source="stash@{N}^3" --worktree -- evals/dataset tests/test_dataset_fix_field_values.py tests/test_dataset_fix_left_material.py
+git restore --source="stash@{0}^3" --worktree -- evals/dataset tests/test_dataset_fix_field_values.py tests/test_dataset_fix_left_material.py
 $base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/60e1907d0388ebf988ed25d0412254f6c1ad00fa"
 foreach ($f in "app/extraction/extract.py", "evals/README.md", "tests/test_extraction.py", "evals/dataset/fix_answers_v17.py", "tests/test_dataset_fix_answers_v17.py") {
   Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f
