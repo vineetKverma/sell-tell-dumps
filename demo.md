@@ -80,8 +80,33 @@ Do not commit yet. Send screenshots of each block's output.
   come from poc; the stash `aiml3559-hold` also holds the untracked dataset
   files, so restore those from it, do not drop it). The rebuilt create must
   also set the hold when a retried write turns out to be ours (D-147).
-- Waiting on Jeremy: a quote plus a competitor contract (he is checking with
-  his stakeholders).
-- AIML-3403: ask Suresh whether U-04 goes into a Salesforce picklist as is;
-  Jeremy named the Salesforce team for field limits. Today U-04 is
-  "category: detail"; a picklist keeps only the category.
+
+### Questions out (send each in Teams; send back the replies)
+
+1. Jeremy (new chat) -- AIML-3338:
+
+> Hi Jeremy, one question left from our earlier chat on visit note outcomes, and it's the last open item for our current story.
+>
+> When a rep sends a quote but the customer says they're under contract with another supplier, which outcome should we record for that campaign?
+>
+> Following your earlier rule (positive codes only when the customer responds positively), we'd record "Buying from preferred vendor already", not Create Opportunity. Is that right?
+>
+> Example (made up): "Sent Maria a quote for the new microwaves; she said they're locked into a contract with another supplier until next year."
+>
+> A one-word "yes" or the code you'd prefer is plenty. Thanks!
+
+2. Salesforce team (Michelle Bura / Andy Hunter, Jeremy named them) -- AIML-3403:
+
+> Hi Michelle, Andy, Jeremy pointed us to you for Salesforce field details. We're building the step that turns a rep's visit note into the fields saved on the Event, and need a few facts:
+>
+> 1. Commercial outcome: is it a single-select or multi-select picklist, and what are its exact values?
+> 2. A quote's value and number: is there a field for them, or do they only go in the description?
+> 3. Service issue (backorder, mispick, damage, missing item, ETA request, warranty): picklist or text? If picklist, single or multi, and its values?
+> 4. Text fields we fill (contact, objection/competitor, next step): any length limits?
+> 5. Can one Event link several Contacts in our org (Shared Activities), and is there a limit?
+>
+> One line each is plenty. Thanks!
+
+3. Suresh -- AIML-3403 (after 2 comes back, or now with the proposal):
+
+> Hi Suresh, Jeremy confirmed Commercial outcome (U-04) is a Salesforce picklist, so only the category saves. Proposal for AIML-3403: extract() writes U-04 as the category only (detail dropped; it stays in the topic summary). If the picklist is single-select, one value per note, ranked order placed > quote created > quote pending approval > return/credit. I've asked the Salesforce team for the exact values and limits. OK to go ahead on that basis?
