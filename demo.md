@@ -19,16 +19,8 @@ Done: status clean, stash is `stash@{0}`, branch `feature/AIML-3338-key-v17`
 made from origin/master (now 2374edd). Run all of this in
 `C:\Developer\sellNtell\sell-n-tell`.
 
-First, make sure master holds exactly the AIML-3195 code we tested (eabee30
-was its last commit); our files go on top of it:
-
-```powershell
-git log --oneline -3
-git diff --stat eabee30 HEAD
-```
-
-Expect: the top line is the AIML-3195 merge; the diff prints nothing. If the
-diff lists files, stop and send it (someone else merged too). Otherwise:
+Done: master is 2374edd, the AIML-3195 merge (pull request #26), and its
+files equal eabee30's (empty diff). Next:
 
 ```powershell
 git restore --source="stash@{0}^3" --worktree -- evals/dataset tests/test_dataset_fix_field_values.py tests/test_dataset_fix_left_material.py
