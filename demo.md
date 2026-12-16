@@ -12,10 +12,10 @@ holds the AIML-3559 hold work and the untracked `evals/dataset/`,
 
 Send the question below to Jeremy; send back the replies (a screenshot is fine).
 
-1. Jeremy -- AIML-3338: the quote answers are settled (D-154). One last
-   question, same chat, while he is on:
+1. Jeremy -- AIML-3338: contacts answered (only the people the rep spoke
+   with). One follow-up for the visit where nobody was reached, same chat:
 
-> Thanks Jeremy, that's clear and very helpful. One last one, on contacts: you said list everyone the note names. Some notes name people the rep didn't talk to, e.g. "Bob was not available, met with Felicia" or "Joe was at lunch". Should we list only the people the rep actually talked with (in person, by phone or email), so here just Felicia, or everyone named, Bob too?
+> Got it, thanks! And when the rep reached nobody, e.g. "Jesse was out, will follow up next week", should Contact be left empty, or name Jesse as the person the visit was for?
 
 2. Suresh -- AIML-3403: sent. The closing ask was left out; if he has not
    replied by tomorrow, add:
