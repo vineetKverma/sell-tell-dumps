@@ -4,6 +4,9 @@ a control, on four made-up notes -- no golden data. Model calls: run on dev.
     cd <repo>/sell-n-tell
     uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash [--repeats 3]
 
+The catalog, codes and event types come from the reference data, as the app
+reads them: --reference gs://<bucket> or a folder, else as the eval finds it.
+
   answer 7   the owners chose another brand            -> discussed, code 5
   control 7  the product fails a stated guideline      -> discussed, code 7
   answer 8   other models of the same kind, the usual
@@ -21,10 +24,10 @@ import sys
 
 sys.path.insert(0, os.getcwd())
 
-from app.extraction.catalog import fields_for, load_catalog  # noqa: E402
-from app.extraction.dispositions import load_dispositions  # noqa: E402
+from app.extraction.catalog import fields_for  # noqa: E402
 from app.extraction.extract import extract  # noqa: E402
-from evals.extract_eval.run import GOLDEN_DIR, _client  # noqa: E402
+from app.extraction.reference import load_reference, open_store  # noqa: E402
+from evals.extract_eval.run import REFERENCE, _client  # noqa: E402
 
 FURNITURE, DRYERS = "Lobby Seating Refresh", "Hand Dryer Upgrade"
 NOTES = [
@@ -51,13 +54,18 @@ def main() -> int:
     ap.add_argument("--model", required=True)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--location", default="global")
+    ap.add_argument("--reference", default=REFERENCE, help="gs://<bucket> or a folder")
     args = ap.parse_args()
-    client, codes = _client(args.location), load_dispositions()
-    fields = fields_for(load_catalog(GOLDEN_DIR), "HL")
+    if not args.reference:
+        ap.error("pass --reference gs://<bucket> or set SELLNTELL_REFERENCE_BUCKET")
+    ref = load_reference(open_store(args.reference))
+    print(f"reference: {ref.versions}")
+    client, fields = _client(args.location), fields_for(ref.catalog, "HL")
     ok = n = 0
     for name, topic, (status, code), note in NOTES:
         for r in range(1, args.repeats + 1):
-            res = extract(note, [topic], "HL", fields, client=client, model=args.model, dispositions=codes)
+            res = extract(note, [topic], "HL", fields, client=client, model=args.model,
+                          event_types=ref.event_types, versions=ref.versions, dispositions=ref.dispositions)
             got = next((t for t in (res.record or {}).get("topics", []) if t.get("topic") == topic), {})
             g_status, g_code = got.get("status"), got.get("disposition_code")
             right = g_status == status and (code is None or g_code == code)
