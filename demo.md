@@ -10,10 +10,9 @@ holds the AIML-3559 hold work and the untracked `evals/dataset/`,
 
 ## Send now -- the questions that unblock AIML-3338 and AIML-3403
 
-Everything else Jeremy was asked is answered (D-144, D-148). These three
-are all that is left. Send each in Teams and send back the replies (a
-screenshot is fine). Order: 1 and 2 now; 3 now too (it states a proposal,
-so Suresh can say yes before 2 comes back).
+Everything else Jeremy was asked is answered (D-144, D-148). These two are
+all that is left; send both now in Teams and send back the replies (a
+screenshot is fine).
 
 1. Jeremy (new chat) -- AIML-3338:
 
@@ -27,21 +26,21 @@ so Suresh can say yes before 2 comes back).
 >
 > A one-word "yes" or the code you'd prefer is plenty. Thanks!
 
-2. Salesforce team (Michelle Bura / Andy Hunter, Jeremy named them) -- AIML-3403:
+2. Suresh -- AIML-3403 (he decides; Jeremy named Michelle Bura / Andy Hunter
+   on the Salesforce team for field details):
 
-> Hi Michelle, Andy, Jeremy pointed us to you for Salesforce field details. We're building the step that turns a rep's visit note into the fields saved on the Event, and need a few facts:
+> Hi Suresh, for AIML-3403 we need to settle how the note fields map to the Salesforce Event. Jeremy confirmed Commercial outcome (U-04) is a picklist, so only the category saves, and pointed us to Michelle Bura / Andy Hunter on the Salesforce team for field details.
 >
-> 1. Commercial outcome: is it a single-select or multi-select picklist, and what are its exact values?
-> 2. A quote's value and number: is there a field for them, or do they only go in the description?
-> 3. Service issue (backorder, mispick, damage, missing item, ETA request, warranty): picklist or text? If picklist, single or multi, and its values?
+> What we don't know yet:
+> 1. Commercial outcome: single-select or multi-select, and its exact values? Today extract() writes "category: detail" and joins several outcomes with "; ", which a single-select picklist can't take.
+> 2. A quote's value and number: is there a field for them, or only the description?
+> 3. Service issue (backorder, mispick, damage, missing item, ETA request, warranty): picklist or text?
 > 4. Text fields we fill (contact, objection/competitor, next step): any length limits?
-> 5. Can one Event link several Contacts in our org (Shared Activities), and is there a limit?
+> 5. Can one Event link several Contacts in our org? Jeremy wants every contact the note names.
 >
-> One line each is plenty. Thanks!
-
-3. Suresh -- AIML-3403 (after 2 comes back, or now with the proposal):
-
-> Hi Suresh, Jeremy confirmed Commercial outcome (U-04) is a Salesforce picklist, so only the category saves. Proposal for AIML-3403: extract() writes U-04 as the category only (detail dropped; it stays in the topic summary). If the picklist is single-select, one value per note, ranked order placed > quote created > quote pending approval > return/credit. I've asked the Salesforce team for the exact values and limits. OK to go ahead on that basis?
+> Our proposal: U-04 as the category only (the detail stays in the topic summary); if single-select, one value per note, ranked order placed > quote created > quote pending approval > return/credit.
+>
+> How would you like to take this: go ahead on the proposal, or should we check the points above with the Salesforce team first?
 
 ## Now -- AIML-3338 on top of master
 
@@ -81,7 +80,7 @@ Do not commit yet. Send a screenshot of the probe's output.
   agent baseline on v1.7, paired numbers, PR to master. Waits only on
   question 1 above for its last prompt line.
 - AIML-3403 after AIML-3338 (it is measured on key v1.7): waits on
-  questions 2 and 3 above for U-04's shape.
+  question 2 above (Suresh's call) for U-04's shape.
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
 - Sainitheesh's ask (after AIML-3338): the app must ignore manifest kinds it does
