@@ -16,12 +16,15 @@ AIML-3195 is merged into master (Jira moved to Done). The dev stash
 AIML-3195 (sell-n-tell) and the infra PR (SELLNTELL_REFERENCE_ROLLOUT) are
 both merged to master. Check what dev runs now:
 
-1. GCP console -> Cloud Run -> sellntell-dev -> Revisions. Click the revision
-   that serves 100%.
-2. On its Containers tab, note:
-   - the image (tag or digest) and when the revision was created;
-   - whether the env vars include `SELLNTELL_REFERENCE_ROLLOUT` = `initial`
-     and `SELLNTELL_REFERENCE_BUCKET` = `hds-sellntell-reference-dev`.
+1. Done: sellntell-dev-00004-t4d serves 100%, deployed 10 hours ago by
+   agentops-tf-apply (the infra apply).
+2. Same revision, Containers tab:
+   - Image row: click the copy icon and paste the full image name here (the
+     screen cuts it off after `agent-images/se...`).
+   - Scroll down to "Variables & secrets": does it list
+     `SELLNTELL_REFERENCE_ROLLOUT` = `initial` and
+     `SELLNTELL_REFERENCE_BUCKET` = `hds-sellntell-reference-dev`?
+     Screenshot the names only if other values there look sensitive.
 3. Its Logs tab: search `Reference data loaded`.
    - Found: the line shows `campaigns v1, catalog v1, event_types v1,
      dispositions v1; sha256 ...`. Send it.
