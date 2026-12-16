@@ -22,34 +22,18 @@ made from origin/master (now 2374edd). Run all of this in
 Done: master is 2374edd, the AIML-3195 merge (pull request #26), and its
 files equal eabee30's (empty diff). Next:
 
-Done: fingerprints all match; 943 passed, 1 xfailed; status as expected.
-Ruff printed 43 errors, all in extract.py and test_extraction.py lines
-AIML-3338 does not touch (my "All checks passed!" was wrong: locally the
-merged code gives the same 43). Dev gave 10 and 30 for master's copies through the PowerShell pipe, but that
-pipe re-encodes text and damages the en dashes and curly quotes ruff's
-RUF001 counts, so the numbers are not comparable. Same check through cmd,
-which passes the bytes unchanged, with a count per rule, for master's copies
-and then ours:
+Done: fingerprints all match; 943 passed, 1 xfailed; status as expected;
+ruff per rule identical for master's copies and ours (11 and 32, all
+pre-existing); the two new files clean.
 
-```powershell
-cmd /c "git show HEAD:app/extraction/extract.py | uvx ruff@0.14.0 check --stdin-filename app/extraction/extract.py - --statistics"
-cmd /c "git show HEAD:tests/test_extraction.py | uvx ruff@0.14.0 check --stdin-filename tests/test_extraction.py - --statistics"
-uvx ruff@0.14.0 check app/extraction/extract.py --statistics
-uvx ruff@0.14.0 check tests/test_extraction.py --statistics
-```
-
-Expect the same table twice per file: extract.py 6 RUF001, 2 PLC0415,
-2 UP045, 1 PLR0912 (11); test_extraction.py 15 PLC0415, 9 PLR2004, 4 B017,
-2 I001, 2 RUF001 (32). If master's and ours differ in any row, send it.
-
-Then the probe (model calls; it reads the reference bucket):
+Next, the probe (model calls; it reads the reference bucket):
 
 ```powershell
 uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash --repeats 3 --reference gs://hds-sellntell-reference-dev
 ```
 
 Expect `reference: {... v1 ...}` and `12/12 as expected` (as before the move).
-Do not commit yet. Send screenshots of the ruff check and the probe.
+Do not commit yet. Send a screenshot of the probe's output.
 
 ## Later (not now)
 
