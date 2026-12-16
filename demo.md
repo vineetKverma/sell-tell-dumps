@@ -10,21 +10,19 @@ holds the AIML-3559 hold work and the untracked `evals/dataset/`,
 
 ## Send now -- the questions that unblock AIML-3338 and AIML-3403
 
-Everything else Jeremy was asked is answered (D-144, D-148). These two are
-all that is left; send both now in Teams and send back the replies (a
+Everything else Jeremy was asked is answered (D-144, D-148). Send the
+reply below to Jeremy and message 2 to Suresh; send back the replies (a
 screenshot is fine).
 
-1. Jeremy (new chat) -- AIML-3338:
+1. Jeremy -- AIML-3338. Sent; he answered: "Created Quote means the customer
+   has been given the quote and they have not rejected it. If they reject
+   it, we capture Buying from preferred vendor already. Does this make
+   sense?" Reply in the same chat (the code list also has "Contracted to
+   buy from competitor", which my question left out):
 
-> Hi Jeremy, one question left from our earlier chat on visit note outcomes, and it's the last open item for our current story.
->
-> When a rep sends a quote but the customer says they're under contract with another supplier, which outcome should we record for that campaign?
->
-> Following your earlier rule (positive codes only when the customer responds positively), we'd record "Buying from preferred vendor already", not Create Opportunity. Is that right?
->
-> Example (made up): "Sent Maria a quote for the new microwaves; she said they're locked into a contract with another supplier until next year."
->
-> A one-word "yes" or the code you'd prefer is plenty. Thanks!
+> Yes, thanks, that makes sense. Two quick checks so we get it exactly right:
+> 1. The list also has "Contracted to buy from competitor". For a customer under contract with another supplier, should we use that one, or "Buying from preferred vendor already" as you said?
+> 2. When the quote is rejected, should Commercial outcome still say Created Quote (a quote was given), or stay empty?
 
 2. Suresh -- AIML-3403 (he decides; Jeremy named Michelle Bura / Andy Hunter
    on the Salesforce team for field details):
