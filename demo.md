@@ -8,37 +8,18 @@ holds the AIML-3559 hold work and the untracked `evals/dataset/`,
 `tests/test_dataset_fix_field_values.py` and
 `tests/test_dataset_fix_left_material.py`; keep it (do not drop or pop it).
 
-## Send now -- the questions that unblock AIML-3338 and AIML-3403
+## Waiting on -- the questions that unblock AIML-3338 and AIML-3403
 
-Everything else Jeremy was asked is answered (D-144, D-148). Send the
-reply below to Jeremy and message 2 to Suresh; send back the replies (a
-screenshot is fine).
+Both sent. Send back the replies (a screenshot is fine).
 
-1. Jeremy -- AIML-3338. Sent; he answered: "Created Quote means the customer
-   has been given the quote and they have not rejected it. If they reject
-   it, we capture Buying from preferred vendor already. Does this make
-   sense?" Reply in the same chat (the code list also has "Contracted to
-   buy from competitor", which my question left out):
+1. Jeremy -- AIML-3338: follow-up sent (code 4 or 5 for a contract
+   elsewhere; U-04 on a rejected quote, which his definition already makes
+   empty). Waiting for his reply.
 
-> Yes, thanks, that makes sense. Two quick checks so we get it exactly right:
-> 1. The list also has "Contracted to buy from competitor". For a customer under contract with another supplier, should we use that one, or "Buying from preferred vendor already" as you said?
-> 2. When the quote is rejected, should Commercial outcome still say Created Quote (a quote was given), or stay empty?
+2. Suresh -- AIML-3403: sent. The closing ask was left out; if he has not
+   replied by tomorrow, add:
 
-2. Suresh -- AIML-3403 (he decides; Jeremy named Michelle Bura / Andy Hunter
-   on the Salesforce team for field details):
-
-> Hi Suresh, for AIML-3403 we need to settle how the note fields map to the Salesforce Event. Jeremy confirmed Commercial outcome (U-04) is a picklist, so only the category saves, and pointed us to Michelle Bura / Andy Hunter on the Salesforce team for field details.
->
-> What we don't know yet:
-> 1. Commercial outcome: single-select or multi-select, and its exact values? Today extract() writes "category: detail" and joins several outcomes with "; ", which a single-select picklist can't take.
-> 2. A quote's value and number: is there a field for them, or only the description?
-> 3. Service issue (backorder, mispick, damage, missing item, ETA request, warranty): picklist or text?
-> 4. Text fields we fill (contact, objection/competitor, next step): any length limits?
-> 5. Can one Event link several Contacts in our org? Jeremy wants every contact the note names.
->
-> Our proposal: U-04 as the category only (the detail stays in the topic summary); if single-select, one value per note, ranked order placed > quote created > quote pending approval > return/credit.
->
-> How would you like to take this: go ahead on the proposal, or should we check the points above with the Salesforce team first?
+> Should we go ahead on this, or check these with the Salesforce team first?
 
 ## Now -- AIML-3338 on top of master
 
