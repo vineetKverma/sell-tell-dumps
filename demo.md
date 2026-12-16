@@ -10,11 +10,12 @@ holds the AIML-3559 hold work and the untracked `evals/dataset/`,
 
 ## Waiting on -- the questions that unblock AIML-3338 and AIML-3403
 
-Both sent. Send back the replies (a screenshot is fine).
+Send the question below to Jeremy; send back the replies (a screenshot is fine).
 
-1. Jeremy -- AIML-3338: follow-up sent (code 4 or 5 for a contract
-   elsewhere; U-04 on a rejected quote, which his definition already makes
-   empty). Waiting for his reply.
+1. Jeremy -- AIML-3338: the quote answers are settled (D-154). One last
+   question, same chat, while he is on:
+
+> Thanks Jeremy, that's clear and very helpful. One last one, on contacts: you said list everyone the note names. Some notes name people the rep didn't talk to, e.g. "Bob was not available, met with Felicia" or "Joe was at lunch". Should we list only the people the rep actually talked with (in person, by phone or email), so here just Felicia, or everyone named, Bob too?
 
 2. Suresh -- AIML-3403: sent. The closing ask was left out; if he has not
    replied by tomorrow, add:
