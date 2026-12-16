@@ -22,32 +22,54 @@ Send the question below to Jeremy; send back the replies (a screenshot is fine).
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338 on top of master
+## Now -- AIML-3338: the business's answers in the prompt and the key script
 
-AIML-3338's work (answers 3, 7, 8; the summary rule; the key v1.7 script) was
-written before AIML-3195 merged. It now sits on the merged code, with its
-tests and the probe updated for the event types and versions AIML-3195 added.
-The old unpushed dev branch (fa395ef) stays as it is; this is a new branch.
+Done: AIML-3338 on master (943 passed), probe 12/12.
 
-Done: status clean, stash is `stash@{0}`, branch `feature/AIML-3338-key-v17`
-made from origin/master (now 2374edd). Run all of this in
-`C:\Developer\sellNtell\sell-n-tell`.
+New since then (D-155): extract()'s prompt states Jeremy's answers
+(contacts, orders before the visit, refused quotes, contract elsewhere); the
+key v1.7 script makes the matching key edits (27 values) and still waits on
+one answer (contact when nobody was reached); the golden-wording check
+allows two category spellings v1.7 needs; the probe has five more notes.
+In `C:\Developer\sellNtell\sell-n-tell`, on `feature/AIML-3338-key-v17`:
 
-Done: master is 2374edd, the AIML-3195 merge (pull request #26), and its
-files equal eabee30's (empty diff). Next:
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/4752e080173ddae9ad5fda00c50f5d544187f06a"
+foreach ($f in "app/extraction/extract.py", "evals/README.md", "tests/test_extraction.py", "evals/dataset/fix_answers_v17.py", "tests/test_dataset_fix_answers_v17.py", "evals/golden_wording.py") {
+  Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f
+}
+Invoke-WebRequest "$base/tools/answers_probe.py" -OutFile C:/tmp/answers_probe.py
+function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
+fp app/extraction/extract.py evals/README.md tests/test_extraction.py evals/dataset/fix_answers_v17.py tests/test_dataset_fix_answers_v17.py evals/golden_wording.py C:/tmp/answers_probe.py
+uv run pytest tests -q
+uvx ruff@0.14.0 check app/extraction/extract.py --statistics
+uvx ruff@0.14.0 check tests/test_extraction.py --statistics
+uvx ruff@0.14.0 check evals/dataset/fix_answers_v17.py tests/test_dataset_fix_answers_v17.py evals/golden_wording.py
+uv run python -m evals.golden_wording --require-data
+git status --short
+```
 
-Done: fingerprints all match; 943 passed, 1 xfailed; status as expected;
-ruff per rule identical for master's copies and ours (11 and 32, all
-pre-existing); the two new files clean.
+Expect:
+- fingerprints: `3b2818784b8f` extract.py, `39a3c8772be5` README.md,
+  `1faf24b9f831` test_extraction.py, `4460cc800b25` fix_answers_v17.py,
+  `b5135f2458c4` test_dataset_fix_answers_v17.py, `bdeb5044f728`
+  golden_wording.py, `78220f0abe12` answers_probe.py;
+- pytest: 947 passed, 1 xfailed (943 + 4 new);
+- ruff: extract.py 11 and test_extraction.py 32, the same rules as before
+  (6 RUF001, 2 PLC0415, 2 UP045, 1 PLR0912 / 15 PLC0415, 9 PLR2004, 4 B017,
+  2 I001, 2 RUF001); the other three All checks passed!;
+- golden_wording: 0 lines hold golden wording (on dev's key, v1.6);
+- status: `M` for extract.py, evals/README.md, tests/test_extraction.py,
+  evals/golden_wording.py; the rest `??`.
 
-Next, the probe (model calls; it reads the reference bucket):
+Then the probe (27 model calls):
 
 ```powershell
 uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash --repeats 3 --reference gs://hds-sellntell-reference-dev
 ```
 
-Expect `reference: {... v1 ...}` and `12/12 as expected` (as before the move).
-Do not commit yet. Send a screenshot of the probe's output.
+Expect `27/27 as expected`; for `earlier` and `contacts` each line also shows
+U-01 and U-04. Any MISS: send the screenshot as it is. Do not commit yet.
 
 ## Later (not now)
 
