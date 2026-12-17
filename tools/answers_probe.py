@@ -98,12 +98,12 @@ def main() -> int:
                           event_types=ref.event_types, versions=ref.versions, dispositions=ref.dispositions)
             got = next((t for t in (res.record or {}).get("topics", []) if t.get("topic") == topic), {})
             g_status, g_code = got.get("status"), got.get("disposition_code")
-            fields = (res.record or {}).get("must_capture") or {}
+            captured = (res.record or {}).get("must_capture") or {}
             check = CHECKS.get(name)
             right = (g_status == status and (code is None or g_code == code)
-                     and (check is None or check(fields)))
+                     and (check is None or check(captured)))
             ok, n = ok + right, n + 1
-            shown = f"  U-01={fields.get('U-01')!r}  U-04={fields.get('U-04')!r}" if check else ""
+            shown = f"  U-01={captured.get('U-01')!r}  U-04={captured.get('U-04')!r}" if check else ""
             print(f"{name:10} r{r}  {g_status or res.error_kind or 'no record'}  code={g_code}{shown}  "
                   f"{'ok' if right else 'MISS'}")
     print(f"{ok}/{n} as expected")
