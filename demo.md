@@ -37,25 +37,31 @@ Done: fingerprints all match; 947 passed, 1 xfailed; ruff 11 and 32 with
 the same rules, the other three clean; golden_wording 0 lines (49 files);
 status as expected.
 
-Next, the probe (27 model calls):
+The first probe run (23/27) was a probe bug, not the model: the probe
+passed the previous answer's values to extract() in place of the field
+list, so U-01 and U-04 were never asked. Fixed; get the new probe and run
+it again (27 model calls):
 
 ```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/4de5915cdeb0d628e0a52cc9154131d4aae81669"
+Invoke-WebRequest "$base/tools/answers_probe.py" -OutFile C:/tmp/answers_probe.py
+function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
+fp C:/tmp/answers_probe.py
 uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash --repeats 3 --reference gs://hds-sellntell-reference-dev
 ```
 
-Expect `27/27 as expected`; for `earlier` and `contacts` each line also shows
-U-01 and U-04. Any MISS: send the screenshot as it is. Do not commit yet.
+Expect: fingerprint `b3236e2db293`; `27/27 as expected`; the `earlier` lines show
+a U-01 (the facilities lead) and `U-04=None`; the `contacts` lines show
+Priya and Tomas only. Any MISS: send the screenshot as it is. Do not
+commit yet.
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338 after the probe: Jeremy's answers into extract()'s prompt (a
-  negative response wins over a quote; a program sign-up is code 3; an
-  order before the visit is code 10; U-01 every contact), the PENDING list
-  in fix_answers_v17.py cleared, key v1.7 built on dev, one golden run, the
-  agent baseline on v1.7, paired numbers, PR to master. Waits only on
-  question 1 above for its last prompt line.
+- AIML-3338 after the probe: Jeremy's answer to question 1 into the prompt
+  and the PENDING list in fix_answers_v17.py, key v1.7 built on dev, one
+  golden run, the agent baseline on v1.7, paired numbers, PR to master.
 - AIML-3403 after AIML-3338 (it is measured on key v1.7): waits on
   question 2 above (Suresh's call) for U-04's shape.
 - Optional, any time: sellntell-dev revision 00004's logs, search
