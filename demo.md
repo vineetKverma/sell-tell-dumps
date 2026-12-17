@@ -22,7 +22,7 @@ Send the question below to Jeremy; send back the replies (a screenshot is fine).
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: the business's answers in the prompt and the key script
+## Now -- AIML-3338: waiting on question 1
 
 Done: AIML-3338 on master (943 passed), probe 12/12.
 
@@ -37,23 +37,12 @@ Done: fingerprints all match; 947 passed, 1 xfailed; ruff 11 and 32 with
 the same rules, the other three clean; golden_wording 0 lines (49 files);
 status as expected.
 
-The first probe run (23/27) was a probe bug, not the model: the probe
-passed the previous answer's values to extract() in place of the field
-list, so U-01 and U-04 were never asked. Fixed; get the new probe and run
-it again (27 model calls):
+Done: probe 26/27 -- every answered call as expected (contract 4,
+refused 3, too expensive 8, earlier order 10 with no U-04, contacts Priya
+and Tomas only); the one miss was a failed request (`call`), not an answer.
 
-```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/4de5915cdeb0d628e0a52cc9154131d4aae81669"
-Invoke-WebRequest "$base/tools/answers_probe.py" -OutFile C:/tmp/answers_probe.py
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-fp C:/tmp/answers_probe.py
-uv run python C:/tmp/answers_probe.py --model gemini-3.8-flash --repeats 3 --reference gs://hds-sellntell-reference-dev
-```
-
-Expect: fingerprint `b3236e2db293`; `27/27 as expected`; the `earlier` lines show
-a U-01 (the facilities lead) and `U-04=None`; the `contacts` lines show
-Priya and Tomas only. Any MISS: send the screenshot as it is. Do not
-commit yet.
+Nothing to run now: waiting on Jeremy's answer to question 1 above. Send
+his reply when it comes; the next step is key v1.7 on dev.
 
 ## Later (not now)
 
