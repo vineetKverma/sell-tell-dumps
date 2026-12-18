@@ -122,7 +122,6 @@ columns compare the majority answer per item; p is a sign test.
   repeats, 84 s at most. The same notes and prompt go out each time, so the
   prompt does not explain the rise. The median is 4.6 s, against 3.2 to 3.5 s
   before; the longer prompt may be part of that.
-
 - The prompt gives nine code numbers a meaning, while the code list is versioned
   in the bucket. A test holds the repo's list to the prompt. For the bucket's,
   `reference upload` and `reference check` report a list that differs from the
