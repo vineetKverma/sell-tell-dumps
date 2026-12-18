@@ -4,6 +4,7 @@ settling the record, scoring mapping. No model and no credentials: the Gemini cl
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +18,8 @@ from app.extraction import (  # noqa: E402
     DISCUSSED, NOT_DISCUSSED, UNCONFIRMED, Field, build_prompt, extract, fields_for, load_catalog,
     postprocess, record_model, sentences,
 )
+from app.extraction.dispositions import load_dispositions as bundled_codes  # noqa: E402
+from app.extraction.extract import CODES_RULE  # noqa: E402
 from app.extraction.reference import parse_event_types  # noqa: E402
 from evals.agent_eval.cases import GOLDEN_DIR  # noqa: E402
 
@@ -688,7 +691,7 @@ def test_the_prompt_carries_answer_8_with_the_product_range_control():
 
 
 def test_the_prompt_carries_the_business_answers_on_contacts_and_orders():
-    # AIML-3338 (D-144, D-148, D-154): every customer person the rep spoke with, not one
+    # The business's answers (AIML-3338): every customer person the rep spoke with, not one
     # named but not reached; an order placed before the visit or a later one is no U-04,
     # and a refused quote is not "quote created".
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
@@ -700,7 +703,7 @@ def test_the_prompt_carries_the_business_answers_on_contacts_and_orders():
 
 
 def test_the_codes_rule_carries_the_quote_and_order_answers():
-    # AIML-3338 (D-148, D-154): a contract elsewhere is 4, an order before the visit 10,
+    # The business's answers (AIML-3338): a contract elsewhere is 4, an order before the visit 10,
     # a refusal's reason wins over a quote, no fitting reason or a program sign-up is 3,
     # and an order wins over code 1. Codes only when the run asks for them.
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES, event_rule=EVENT_TYPES.rule).split())
@@ -711,6 +714,20 @@ def test_the_codes_rule_carries_the_quote_and_order_answers():
     assert "a refusal with no reason that fits a code is code 3. A program or rebate sign-up is code 3." in p
     assert "When the rep states several positive outcomes, code 2 wins over code 1." in p
     assert "is code 10" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
+
+
+def test_the_codes_the_rule_names_mean_what_it_says():
+    # CODES_RULE gives these numbers a meaning, so a relabelled or renumbered code needs the
+    # rule changed with it. The bucket's copy: ``reference check`` reports one that differs.
+    labels = {1: "Create Opportunity", 2: "Order Placed", 3: "No current need - revisit in the future",
+              4: "Contracted to buy from competitor", 5: "Buying from preferred vendor already",
+              7: "Does not meet brand/property guidelines", 8: "Pricing concerns",
+              10: "Customer recently purchased related item(s)", 99: "Outcome not covered - needs manual review"}
+    named = {int(n) for pair in re.findall(r"code (?:is )?(\d+)|codes (\d+)|and (\d+) need", CODES_RULE, re.I)
+             for n in pair if n}
+    assert named == set(labels)                              # a code added to the rule is added here
+    codes = {c: text.split(" (e.g. ")[0] for c, text in bundled_codes().items()}
+    assert {c: codes.get(c) for c in labels} == labels
 
 
 def test_sentence_numbers_never_reach_the_record():
