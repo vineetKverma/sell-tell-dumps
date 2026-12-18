@@ -14,31 +14,30 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: the golden run beside the earlier ones (no model calls)
+## Now -- AIML-3338: save the list of misses to the shared folder
 
-Done: key v1.7 made and in `evals/v1`; 947 passed; the golden run
-`extract-20261218-205927`, 0 errors.
+Done: the golden run; the two earlier runs copied and re-scored on v1.7 (do
+not copy them again).
 
-The last runs were scored on key v1.6, so their numbers cannot be put beside
-this one yet. Copy two of them (the final AIML-3346 run, and one with almost
-the same prompt, to see the normal spread), score the copies on v1.7, and
-list every miss side by side:
+Output can go to the shared C drive, so no more screenshots. Find its path
+once, then save the two outputs there:
 
 ```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/25d07c9a0206359b59de9f253fb233242a8cae68"
-Invoke-WebRequest "$base/tools/miss_table.py" -OutFile C:/tmp/miss_table.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/miss_table.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+$out = "\\tsclient\C\tmp\dev_out", "\\Client\C$\tmp\dev_out" | Where-Object { Test-Path $_ } | Select-Object -First 1; $out
 $new = "extract-20261218-205927"; $a = "extract-20261127-163227"; $b = "extract-20261127-174245"
-foreach ($r in $a, $b) { Copy-Item -Recurse "evals/runs/$r" "evals/runs/$r-v17"; uv run python -m evals.extract_eval.run --rescore "evals/runs/$r-v17" | Select-String -Pattern "re-scoring|INVALID|written" }
-uv run python -m evals.extract_eval.compare "evals/runs/$a-v17" "evals/runs/$b-v17" "evals/runs/$new"
-uv run python C:/tmp/miss_table.py --new $new --old "$a-v17" "$b-v17"
+uv run python -m evals.extract_eval.compare "evals/runs/$a-v17" "evals/runs/$b-v17" "evals/runs/$new" | Out-File "$out\compare.txt" -Encoding utf8
+uv run python C:/tmp/miss_table.py --new $new --old "$a-v17" "$b-v17" | Out-File "$out\misses.txt" -Encoding utf8
+Get-ChildItem $out
 ```
 
-Expect: fingerprint `25767c8c81cc`; each re-score prints `re-scoring run 1/3` to
-`3/3`, no INVALID; `compare` prints three rows with the same key `59552994`;
-then the list of misses (ids, labels and counts only, no note text). Send
-screenshots of all of it. Run the copy line once only. Do not upload v1.7 or
-commit yet.
+Expect: the first line prints a path; the last lists `compare.txt` and
+`misses.txt`, neither empty. Then say "done".
+
+If the first line prints nothing, stop there. In File Explorer open `C on
+EPINGUGW0009`, then `tmp`, click the address bar and send the path it shows.
+
+Only ids, labels and counts go to that folder: no notes, no answer key, no
+run folders. Do not upload v1.7 or commit yet.
 
 ## Later (not now)
 
