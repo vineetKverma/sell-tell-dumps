@@ -109,6 +109,13 @@ def test_a_moved_value_is_refused_and_the_set_left_as_it_was():
         assert data == frozen                                                   # checked first, changed after
 
 
+def test_every_new_meeting_has_a_contact_outcome():
+    # v1.3's rule (fix_contact_outcome.py): a Meeting with a blank U-02 is "spoke with
+    # contact". MH-013's is contested, so it is left.
+    filled = {cid for cid, field, _part, _was, new, _why in fx.FIELDS if (field, new) == ("U-02", "spoke with contact")}
+    assert filled == {cid for cid, _was, new, _why in fx.EVENTS if new == "Meeting"} - {"MH-013"}
+
+
 def test_a_changed_note_is_refused():
     data = _set(_cases())
     note = next(c for c in data["eval_cases"] if c["eval_id"] == "AD-001")["conversation"][0]

@@ -15,7 +15,10 @@ U-03 (the topic outcomes as text, a derived field) follows both.
 Event types (the confirmed rule, D-81: Meeting if the rep mentions
 interacting with anyone, named or not): IS-010, IS-011, IS-014 and MH-013
 record what the customer said or asked, and the review left them blank.
-IS-005 and TR-004 stay as they are (no interaction mentioned).
+IS-005 and TR-004 stay as they are (no interaction mentioned). A Meeting with
+no contact outcome (U-02) is "spoke with contact" since v1.3
+(fix_contact_outcome.py), so IS-010, IS-011 and IS-014 get it too; MH-013's
+is contested.
 
 Fields (D-108, D-127):
 - IS-014 U-06: the key kept the note's misspelling; the model spells it
@@ -93,6 +96,8 @@ FIELDS = [
      "missing items; miss picks; receiving items on different dates", "several items, '; ' between them"),
     ("IN-008", "U-04", None, "order placed", None, "the order was placed before the visit: its topic is code 10"),
     ("TR-001", "U-04", None, "order placed", None, "an agreement to start ordering, not an order placed in the visit"),
+    *((cid, "U-02", None, None, "spoke with contact", "now a Meeting: the v1.3 rule for a Meeting with no outcome")
+      for cid in ("IS-010", "IS-011", "IS-014")),
 ]
 # U-01, one item per person the rep spoke with. (id, sha256[:12] of the v1.6
 # value, why): the value's names, joined by "," or "and", become one item each.
