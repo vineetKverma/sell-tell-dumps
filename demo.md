@@ -14,30 +14,27 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: save the list of misses to the shared folder
+## Now -- AIML-3338: find which prompt line lowered event type
 
-Done: the golden run; the two earlier runs copied and re-scored on v1.7 (do
-not copy them again).
-
-Output can go to the shared C drive, so no more screenshots. Find its path
-once, then save the two outputs there:
+Done: golden run read beside the two earlier runs, all on key v1.7. Better:
+disposition 94.2 (was 87.4 and 89.7), faithfulness, invented values. Worse:
+event type 89.9 (was 95.3 and 96.9) and P1 field recall 88.9 (was 93.5 and
+92.7). The new misses are mostly notes where a talk is implied or nobody is
+named, so the new contact rule is the suspect. This run takes each prompt
+change out in turn and tries a reworded contact rule. Nothing in the repo
+changes. 1,176 model calls, about 10 minutes and about $5.
 
 ```powershell
-$out = "\\tsclient\C\tmp\dev_out", "\\Client\C$\tmp\dev_out" | Where-Object { Test-Path $_ } | Select-Object -First 1; $out
-$new = "extract-20261218-205927"; $a = "extract-20261127-163227"; $b = "extract-20261127-174245"
-uv run python -m evals.extract_eval.compare "evals/runs/$a-v17" "evals/runs/$b-v17" "evals/runs/$new" | Out-File "$out\compare.txt" -Encoding utf8
-uv run python C:/tmp/miss_table.py --new $new --old "$a-v17" "$b-v17" | Out-File "$out\misses.txt" -Encoding utf8
+$out = "\\tsclient\C\tmp\dev_out"
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/582c90e79633d143111ecde3d8be29c765fc7c2a/tools/contact_rule_probe.py" -OutFile C:/tmp/contact_rule_probe.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/contact_rule_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])" | Out-File "$out\probe_fp.txt" -Encoding utf8
+cmd /c "uv run python C:/tmp/contact_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\probe.txt 2>&1"
 Get-ChildItem $out
 ```
 
-Expect: the first line prints a path; the last lists `compare.txt` and
-`misses.txt`, neither empty. Then say "done".
-
-If the first line prints nothing, stop there. In File Explorer open `C on
-EPINGUGW0009`, then `tmp`, click the address bar and send the path it shows.
-
-Only ids, labels and counts go to that folder: no notes, no answer key, no
-run folders. Do not upload v1.7 or commit yet.
+The fourth line prints nothing while it runs; all of it goes to `probe.txt`.
+When the prompt comes back, say "done": the output is read from the folder,
+no screenshot. Do not upload v1.7 or commit yet.
 
 ## Later (not now)
 
