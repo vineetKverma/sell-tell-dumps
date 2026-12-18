@@ -22,23 +22,27 @@ key script no longer waits on anything.
 
 Done: files in, key v1.7 made and in `evals/v1` (`595529946be5`).
 
-### 2b -- one line to look at before the golden run
+### 2b -- fix the wording check
 
-945 passed, 1 failed: the golden-wording check flags line 264 of
-`tests/test_aiml_3014_dialogue_tools.py` against HL-003. Key v1.7 writes
-HL-003's contacts one by one, so each is now checked as a name by itself.
-The golden run makes the same check first and would stop INVALID, so do not
-start it yet. Show the line (read only):
+The flagged line is a false alarm: a comment that starts with an app command
+(a verb), which is also how one contact's name is spelled. The check now
+does not read an app command (save, skip, cancel, discard) as a name.
 
 ```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/515164ab53aa033c552f9c1318b7422999dd5b56"
+foreach ($f in "evals/README.md", "evals/golden_wording.py", "tests/test_golden_wording.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
+fp evals/README.md evals/golden_wording.py tests/test_golden_wording.py
+uv run pytest tests -q
 uv run python -m evals.golden_wording --require-data
-Get-Content tests/test_aiml_3014_dialogue_tools.py | Select-Object -Skip 255 -First 16
-git log --oneline -3 -- tests/test_aiml_3014_dialogue_tools.py
 ```
 
-Send the screenshot; the fix comes here next.
+Expect: `cd2064f59fe9` README.md, `e228bf00fce8` golden_wording.py,
+`e1ee05911b3a` test_golden_wording.py; 947 passed, 1 xfailed; 0 lines hold
+golden wording (49 files). All three right: go straight on to step 3.
+Anything else: stop and send the screenshot.
 
-### 3 -- after 2b is fixed: the golden run (270 calls plus the judge; the last ones took about an hour)
+### 3 -- the golden run (270 calls plus the judge; the last ones took about an hour)
 
 ```powershell
 uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev
