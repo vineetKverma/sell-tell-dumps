@@ -20,42 +20,25 @@ Jeremy's last answer (nobody reached: name the person the visit was for) is
 what the prompt and the key already say, so the prompt does not change. The
 key script no longer waits on anything.
 
-### 1 -- get the files and make the key
+Done: files in, key v1.7 made and in `evals/v1` (`595529946be5`).
 
-In `C:\Developer\sellNtell\sell-n-tell`, on `feature/AIML-3338-key-v17`:
+### 2b -- one line to look at before the golden run
 
-```powershell
-git branch --show-current
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/1e7342c40aa6ea783206bfd7992469081296fc71"
-foreach ($f in "evals/README.md", "evals/dataset/fix_answers_v17.py", "tests/test_dataset_fix_answers_v17.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-fp evals/README.md evals/dataset/fix_answers_v17.py tests/test_dataset_fix_answers_v17.py
-uv run python -m evals.dataset.fix_answers_v17 evals/v1/golden_v1.evalset.json C:/tmp/golden_v1.7
-```
-
-Expect:
-- fingerprints `5f8b1fdbc355` README.md, `b720809225b7` fix_answers_v17.py,
-  `4db22f356c91` test_dataset_fix_answers_v17.py;
-- `written: ... (3 topics, 4 event types, 7 field values, 10 contacts)` and
-  sha256 starting `595529946be5`.
-
-If it says `not applied`, or the sha256 differs, stop and send the screenshot.
-
-### 2 -- use it here and check
+945 passed, 1 failed: the golden-wording check flags line 264 of
+`tests/test_aiml_3014_dialogue_tools.py` against HL-003. Key v1.7 writes
+HL-003's contacts one by one, so each is now checked as a name by itself.
+The golden run makes the same check first and would stop INVALID, so do not
+start it yet. Show the line (read only):
 
 ```powershell
-Copy-Item C:/tmp/golden_v1.7/* evals/v1/ -Force
-fp evals/v1/golden_v1.evalset.json
-Remove-Item -Recurse C:/tmp/golden_v1.7
-uv run pytest tests -q
 uv run python -m evals.golden_wording --require-data
+Get-Content tests/test_aiml_3014_dialogue_tools.py | Select-Object -Skip 255 -First 16
+git log --oneline -3 -- tests/test_aiml_3014_dialogue_tools.py
 ```
 
-Expect: `595529946be5`; 946 passed, 1 xfailed (one test removed); 0 lines
-hold golden wording. The v1.7 upload to the bucket comes after the run is
-read, so do not upload it now.
+Send the screenshot; the fix comes here next.
 
-### 3 -- the golden run (270 calls plus the judge; the last ones took about an hour)
+### 3 -- after 2b is fixed: the golden run (270 calls plus the judge; the last ones took about an hour)
 
 ```powershell
 uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev
@@ -65,8 +48,8 @@ Get-ChildItem evals/runs -Directory | Sort-Object Name | Select-Object -Last 25 
 ```
 
 The scorecard will say the golden set differs from the baseline's: expected,
-the agent baseline is re-scored on v1.7 next. Send screenshots of steps 1 and
-2, and of the end of step 3 (the `compare` table and the folder list). Do
+the agent baseline is re-scored on v1.7 next. Send a screenshot
+of the end of step 3 (the `compare` table and the folder list). Do
 not commit yet.
 
 ## Later (not now)
