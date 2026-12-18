@@ -320,8 +320,8 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   before the visit is null (the business's answer, AIML-3338; its topic
   code says it), and so is a quote the customer refused. U-01 is every
   customer person the rep spoke with, one item each; a person named but not
-  reached is not a contact, unless the rep reached nobody: then it is the
-  person the visit was for. The field sheet's
+  reached is not a contact, nor is the front desk; when that leaves nobody,
+  it is the person the visit was for. The field sheet's
   U-04 description still ends "or none" while the prompt says null;
   postprocess turns "none" into null, and a test shows the conflict until the
   sheet changes (AIML-3338).

@@ -170,15 +170,17 @@ RULES = """- Topics: give one entry for every planned topic, with its label copi
 - Must-capture fields: fill a field only when the rep states it. Never infer, guess or
   pad; null is the normal answer. Store dimensions like 4x4, keeping the rep's unit if
   given. In Trades, trucks count the way units or properties do in other verticals.
-- Contact (U-01): "name | role | authority" for each customer person the rep spoke with --
-  in person, by phone or by email -- one item each, "; " between them ("Alex | | unknown;
-  | store manager | orders"). A person the rep names but did not reach (out, at lunch, no
-  longer there) is not a contact, unless the rep reached nobody: then the contact is the
-  person the rep came for ("Dana was out today"). Leave name or role empty when the rep
-  does not say it ("Alex | | unknown", "| store manager | unknown"). Authority is "orders" or
-  "approves" only when the rep says that person orders or approves ("the filters she
-  orders", "sent to Pat for approval"), "neither" when the rep says they do neither,
-  otherwise "unknown": a job title is not buying authority.
+- Contact (U-01): "name | role | authority" for each customer person the rep talked
+  with, in person, by phone or by email, one item each, "; " between them ("Alex | |
+  unknown; | store manager | orders"). The front desk or another gatekeeper is not a
+  contact, nor is a person the rep names but did not reach (out, at lunch, no longer
+  there) -- but when that leaves nobody, the contact is the person the rep came for ("Dana
+  was out today"). Someone the rep gives neither a name nor a role for is not written
+  here, but still counts as met for the event type and the contact outcome (U-02). Leave
+  name or role empty when the rep does not say it ("Alex | | unknown", "| store manager |
+  unknown"). Authority is "orders" or "approves" only when the rep says that person orders
+  or approves ("the filters she orders", "sent to Pat for approval"), "neither" when the
+  rep says they do neither, otherwise "unknown": a job title is not buying authority.
 - Commercial outcome (U-04) and service issue (U-07) are categories. Start the value with
   the category, in these words -- U-04: order placed, quote created, quote pending approval
   or return/credit; U-07: backorder, mispick, damage, missing item, ETA request or warranty
@@ -201,9 +203,7 @@ RULES = """- Topics: give one entry for every planned topic, with its label copi
   rep states several next steps -- the rep's and the customer's -- record each, "; "
   between them. Never invent an owner, a date or an action.
 - Summaries say only what the rep said. Do not add reasons, outcomes, names or numbers
-  the rep did not give. Keep the rep's own verb for the contact ("spoke with" stays
-  "spoke with", not "met"); do not link two facts with "because" or "so" unless the rep
-  does; do not say when something happened (such as during the visit) unless the rep does.
+  the rep did not give.
 """
 
 

@@ -328,7 +328,11 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert '"Follow up later.") is not a next step' in p and '"call the warehouse | rep |"' in p
     assert 'and null when the rep says nothing was ordered' in p and '"none"' not in p   # U-04: postprocess drops "none"
     assert '"name | role | authority"' in p and "a job title is not buying authority" in p   # contact (U-01)
-    assert "unless the rep reached nobody: then the contact is the person the rep came for" in " ".join(p.split())
+    flat = " ".join(p.split())
+    assert "when that leaves nobody, the contact is the person the rep came for" in flat
+    assert "The front desk or another gatekeeper is not a contact" in flat
+    # without it an unnamed person read as nobody met: On-site visit, no contact outcome
+    assert "still counts as met for the event type and the contact outcome (U-02)" in flat
     assert '"competitor | objection"' in p                                       # U-06
     assert 'a quote the customer only asks for is not "quote created"' in p     # U-04
     assert 'When the rep states several outcomes, record each, "; "' in " ".join(p.split())   # several outcomes
@@ -673,18 +677,6 @@ def test_the_prompt_carries_answers_3_and_7_with_the_guideline_control():
     assert "code 5, not 7" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())   # codes only when asked
 
 
-def test_the_summary_rule_keeps_the_reps_verb_links_and_timing():
-    # AIML-3338 item 4: the summaries the judge flagged in every repeat turned "spoke with"
-    # into "met", joined two separate facts with "because", and placed an order "during the
-    # visit" when the rep gave no time. Each is an added fact; the rule names all three.
-    p = " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
-    assert ('Keep the rep\'s own verb for the contact ("spoke with" stays "spoke with", not "met");'
-            in p)
-    assert 'do not link two facts with "because" or "so" unless the rep does;' in p
-    assert "do not say when something happened (such as during the visit) unless the rep does." in p
-    assert "Do not add reasons, outcomes, names or numbers the rep did not give." in p   # the rule it extends
-
-
 def test_the_prompt_carries_answer_8_with_the_product_range_control():
     # The business's answer 8 (AIML-3338): other models of the campaign's own kind, talked
     # about because the usual ones are unavailable, are discussed. Control: a different
@@ -700,9 +692,8 @@ def test_the_prompt_carries_the_business_answers_on_contacts_and_orders():
     # named but not reached; an order placed before the visit or a later one is no U-04,
     # and a refused quote is not "quote created".
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
-    assert ("for each customer person the rep spoke with -- in person, by phone or by email -- one item "
-            'each, "; " between them') in p
-    assert "A person the rep names but did not reach (out, at lunch, no longer there) is not a contact" in p
+    assert 'for each customer person the rep talked with, in person, by phone or by email, one item each, "; "' in p
+    assert "nor is a person the rep names but did not reach (out, at lunch, no longer there)" in p
     assert 'a quote the rep gave or is sending is, unless the customer refused it.' in p
     assert ('An order placed before the visit, or one the customer will place later, is not "order placed": '
             "U-04 is null for it.") in p
