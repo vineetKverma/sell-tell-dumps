@@ -1,6 +1,6 @@
 """Golden v1.6 -> v1.7: only the listed topics, event types and field values
-change, only from the values they were reviewed with, and not while an answer
-is pending. The stand-in cases are built from the script's own lists."""
+change, and only from the values they were reviewed with. The stand-in cases
+are built from the script's own lists."""
 
 from __future__ import annotations
 
@@ -65,14 +65,9 @@ def _set(cases, set_id="sellntell_golden_v1.6"):
     return {"eval_set_id": set_id, "name": "n", "description": "d", "eval_cases": cases}
 
 
-def test_it_refuses_while_an_answer_is_pending():
-    with pytest.raises(SystemExit, match="waiting on the product manager"):
-        fx.apply(_set(_cases()))
-
-
 def test_the_listed_values_change_and_nothing_else():
     before = _set(_cases())
-    after = fx.apply(copy.deepcopy(before), pending=[])
+    after = fx.apply(copy.deepcopy(before))
     assert after["eval_set_id"] == "sellntell_golden_v1.7"
     was = {c["eval_id"]: stage_args(c) for c in before["eval_cases"]}
     out = {c["eval_id"]: stage_args(c) for c in after["eval_cases"]}
@@ -110,7 +105,7 @@ def test_a_moved_value_is_refused_and_the_set_left_as_it_was():
         move({c["eval_id"]: stage_args(c) for c in data["eval_cases"]})
         frozen = copy.deepcopy(data)
         with pytest.raises(SystemExit, match="not applied"):
-            fx.apply(data, pending=[])
+            fx.apply(data)
         assert data == frozen                                                   # checked first, changed after
 
 
@@ -119,7 +114,7 @@ def test_a_changed_note_is_refused():
     note = next(c for c in data["eval_cases"] if c["eval_id"] == "AD-001")["conversation"][0]
     note["user_content"]["parts"][0]["text"] = "Met with Uma and Jo today."
     with pytest.raises(SystemExit, match="AD-001: the note is not the reviewed one"):
-        fx.apply(data, pending=[])
+        fx.apply(data)
 
 
 def test_names_joined_by_and_or_commas_become_one_item_each():
@@ -130,6 +125,6 @@ def test_names_joined_by_and_or_commas_become_one_item_each():
 
 def test_only_from_v16_and_every_listed_case_present():
     with pytest.raises(SystemExit, match=r"v1\.6 only"):
-        fx.apply(_set(_cases(), "sellntell_golden_v1.7"), pending=[])           # a second run is refused
+        fx.apply(_set(_cases(), "sellntell_golden_v1.7"))           # a second run is refused
     with pytest.raises(SystemExit, match="TR-001: not in the set"):
-        fx.apply(_set([c for c in _cases() if c["eval_id"] != "TR-001"]), pending=[])
+        fx.apply(_set([c for c in _cases() if c["eval_id"] != "TR-001"]))

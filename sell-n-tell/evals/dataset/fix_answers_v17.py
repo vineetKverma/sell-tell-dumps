@@ -40,9 +40,9 @@ The product manager's later answers (D-144, D-148, D-154):
 - A quote plus a contract elsewhere (code 4) or a refusal: no key note has
   one, so no key change.
 
-Waiting on the product manager: U-01 when the rep reached nobody (empty, or
-the person the visit was for). PENDING lists it; the script refuses to run
-while it is not empty.
+- When the rep reached nobody, the contact is the person the visit was for:
+  HL-007, HS-006, HS-010, HS-013, IS-004, IS-007, TR-003 and TR-015 already
+  say so, so no key change.
 
 Only the listed values change, and only from the values they were reviewed
 with: a key that differs is refused before anything is written.
@@ -113,16 +113,12 @@ ADD = [
      "called the rep about the program"),
     ("MH-011", "813a49dbe5dd", (180, 186), "b1f6d1241c57", "", "orders", "gave the rep the PO"),
 ]
-# The product manager's open answers; each adds its edits above and leaves.
-PENDING = [
-    "U-01 when the rep reached nobody: empty, or the person the visit was for "
-    "(HL-007, HS-006, HS-010, HS-013, IS-004, IS-007, TR-003, TR-015)",
-]
 RULE = ("Answers 3 and 7: another brand or vendor preferred, by the customer or its owners, is code 5; code 7 only "
         "for a stated brand or property guideline. Answer 8: other products of the campaign's own kind, talked "
         "about because the usual ones are unavailable, are discussed. Event type: Meeting if the rep mentions "
         "interacting with anyone, named or not. An order placed before the visit: no U-04, code 10. U-01: every "
-        "customer person the rep spoke with, one item each. Field values in the shape the prompt and scorer use.")
+        "customer person the rep spoke with, one item each; the person the visit was for when the rep reached nobody. "
+        "Field values in the shape the prompt and scorer use.")
 
 
 def _norm_sha(raw: bytes) -> str:
@@ -229,20 +225,19 @@ def _contact_problems(by_id: dict) -> list[str]:
     return out
 
 
-def check(data: dict, pending: list[str] = PENDING) -> list[str]:
+def check(data: dict) -> list[str]:
     """Every reason not to apply, before anything is changed."""
     if data.get("eval_set_id") != SOURCE_SET_ID:
         return [f"expected {SOURCE_SET_ID}, got {data.get('eval_set_id')!r}: reviewed against v1.6 only"]
     by_id = {c["eval_id"]: c for c in data["eval_cases"]}
     ids = {row[0] for rows in (TOPICS, EVENTS, FIELDS, SPLIT, ADD) for row in rows}
-    return ([f"waiting on the product manager: {p}" for p in pending]
-            + [f"{cid}: not in the set" for cid in sorted(ids - set(by_id))]
+    return ([f"{cid}: not in the set" for cid in sorted(ids - set(by_id))]
             + _topic_problems(by_id) + _event_problems(by_id) + _field_problems(by_id)
             + _contact_problems(by_id))
 
 
-def apply(data: dict, pending: list[str] = PENDING) -> dict:
-    problems = check(data, pending)
+def apply(data: dict) -> dict:
+    problems = check(data)
     if problems:
         raise SystemExit("not applied:\n  " + "\n  ".join(problems))
     by_id = {c["eval_id"]: c for c in data["eval_cases"]}
