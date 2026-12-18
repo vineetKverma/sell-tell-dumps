@@ -14,33 +14,43 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: second and last round on the contact rule
+## Now -- AIML-3338: the final prompt, the agent baseline on v1.7, the golden run
 
-Done: round 1. The contact rule and the summary lines each cost event type
-about 3 points. A reworded contact rule got the contact outcome back (102 ->
-115 right of 120) but wrote unnamed people down and lost a contact reached by
-email. This round fixes both and tries it with the summary lines kept, removed,
-and limited to the summaries, this time with the faithfulness judge. Nothing in
-the repo changes. 1,160 extraction calls (about $5) plus 1,080 judge calls.
+Done: round 2. One version passes the rule set before the run: the reworded
+contact rule without the summary lines (event type 94.2, P1 recall 94.3, all
+made-up notes right). It is now in the prompt.
+
+All output goes to the shared folder. Paste the whole block:
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/be629de9a0da544f47d1eef5b33dbc8296acc887/tools/contact_rule_probe.py" -OutFile C:/tmp/contact_rule_probe.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/contact_rule_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])" | Out-File "$out\probe2_fp.txt" -Encoding utf8
-cmd /c "uv run python C:/tmp/contact_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\probe2.txt 2>&1"
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/5e9c26d7317e47ebe44b4d86007b87e31e0dd9e3"
+$files = "app/extraction/extract.py", "evals/README.md", "tests/test_extraction.py"
+foreach ($f in $files) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @files | Out-File "$out\final_fp.txt" -Encoding utf8
+cmd /c "uv run pytest tests -q > $out\final_tests.txt 2>&1"
+cmd /c "uv run python -m evals.golden_wording --require-data > $out\final_wording.txt 2>&1"
+$runs = (Get-Content evals/baselines/golden_v1.json -Raw | ConvertFrom-Json).source_run -split ", " | ForEach-Object { ($_ -split "/")[0] }
+foreach ($r in $runs) { cmd /c "uv run python -m evals.agent_eval.run full --rescore evals/runs/$r >> $out\final_agent.txt 2>&1" }
+$dirs = ($runs | ForEach-Object { "evals/runs/$_/rescore-full" }) -join " "
+cmd /c "uv run python -m evals.agent_eval.baseline export $dirs --allow-noisy quick:disposition > $out\final_baseline.txt 2>&1"
+cmd /c "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev > $out\final_run.txt 2>&1"
+$new = (Get-ChildItem evals/runs -Directory -Filter "extract-2*" | Where-Object Name -notlike "*-v1*" | Sort-Object Name | Select-Object -Last 1).Name
+$a = "extract-20261127-163227-v17"; $b = "extract-20261127-174245-v17"
+cmd /c "uv run python -m evals.extract_eval.compare evals/runs/$a evals/runs/$b evals/runs/$new > $out\final_compare.txt 2>&1"
+cmd /c "uv run python C:/tmp/miss_table.py --new $new --old $a $b > $out\final_misses.txt 2>&1"
+cmd /c "git status --short > $out\final_status.txt 2>&1"
 ```
 
-It prints nothing while it runs; round 1 took 11 minutes, this one also waits
-for the judge, so longer. When the prompt comes back, say "done". Do not
-upload v1.7 or commit yet.
+It prints nothing while it runs; expect 10 to 20 minutes. When the prompt
+comes back, say "done". Do not upload v1.7 or commit yet.
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338 after the golden run: read the misses, upload v1.7, re-score the
-  agent baseline on it (no model calls), paired numbers against the agent,
-  commit, PR to master.
+- AIML-3338 after the final run: a cause for every miss, upload v1.7, paired
+  numbers against the agent, README numbers, commit, PR to master.
 - AIML-3403 after AIML-3338 (it is measured on key v1.7): waits on
   Suresh's call above for U-04's shape.
 - Optional, any time: sellntell-dev revision 00004's logs, search
