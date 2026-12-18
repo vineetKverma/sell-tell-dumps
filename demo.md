@@ -143,8 +143,8 @@ Send a screenshot of the open PR.
 ### Waiting and next
 
 - AIML-3338 after the PR is open: Jira update, then the review.
-- AIML-3403 after AIML-3338 (it is measured on key v1.7): waits on
-  Suresh's call above for U-04's shape.
+- AIML-3403 after AIML-3338 (it is measured on key v1.7): on hold until the
+  Salesforce team answers the five field questions.
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
 - Sainitheesh's ask (after AIML-3338): the app must ignore manifest kinds it does
