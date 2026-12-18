@@ -14,27 +14,25 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: find which prompt line lowered event type
+## Now -- AIML-3338: second and last round on the contact rule
 
-Done: golden run read beside the two earlier runs, all on key v1.7. Better:
-disposition 94.2 (was 87.4 and 89.7), faithfulness, invented values. Worse:
-event type 89.9 (was 95.3 and 96.9) and P1 field recall 88.9 (was 93.5 and
-92.7). The new misses are mostly notes where a talk is implied or nobody is
-named, so the new contact rule is the suspect. This run takes each prompt
-change out in turn and tries a reworded contact rule. Nothing in the repo
-changes. 1,176 model calls, about 10 minutes and about $5.
+Done: round 1. The contact rule and the summary lines each cost event type
+about 3 points. A reworded contact rule got the contact outcome back (102 ->
+115 right of 120) but wrote unnamed people down and lost a contact reached by
+email. This round fixes both and tries it with the summary lines kept, removed,
+and limited to the summaries, this time with the faithfulness judge. Nothing in
+the repo changes. 1,160 extraction calls (about $5) plus 1,080 judge calls.
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/582c90e79633d143111ecde3d8be29c765fc7c2a/tools/contact_rule_probe.py" -OutFile C:/tmp/contact_rule_probe.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/contact_rule_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])" | Out-File "$out\probe_fp.txt" -Encoding utf8
-cmd /c "uv run python C:/tmp/contact_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\probe.txt 2>&1"
-Get-ChildItem $out
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/be629de9a0da544f47d1eef5b33dbc8296acc887/tools/contact_rule_probe.py" -OutFile C:/tmp/contact_rule_probe.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/contact_rule_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])" | Out-File "$out\probe2_fp.txt" -Encoding utf8
+cmd /c "uv run python C:/tmp/contact_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\probe2.txt 2>&1"
 ```
 
-The fourth line prints nothing while it runs; all of it goes to `probe.txt`.
-When the prompt comes back, say "done": the output is read from the folder,
-no screenshot. Do not upload v1.7 or commit yet.
+It prints nothing while it runs; round 1 took 11 minutes, this one also waits
+for the judge, so longer. When the prompt comes back, say "done". Do not
+upload v1.7 or commit yet.
 
 ## Later (not now)
 
