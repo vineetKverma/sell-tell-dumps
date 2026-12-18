@@ -60,6 +60,9 @@ _SHORT = 3          # a part shorter than this, or with no letter, is not compar
 _NAMED = {"U-01": 0, "U-06": 0, "U-09": 1}     # the part of each item that is a name
 # An owner that is the rep, or no one, is no name.
 _NOT_NAMES = frozenset({"rep", "the rep", "sales rep", "me", "we", "us", "unknown", "customer"})
+# The app's own commands: a code comment or prompt may start with one, so a
+# name that is also one of these is not read as a name.
+_COMMANDS = frozenset({"save", "skip", "cancel", "discard"})
 
 
 def _words(text: str) -> list[str]:
@@ -84,7 +87,8 @@ def hits(files: list[Path], cases) -> list[tuple[str, int, list[str]]]:
               if len(_flat(p).split()) >= _IN_VALUE - 1]
     names = {(i, n) for i, f, v in raw if f in _NAMED and "|" in v
              for item in v.split(";") for parts in [item.split("|")] if len(parts) > _NAMED[f]
-             for n in [parts[_NAMED[f]].strip()] if len(n) >= _SHORT and n.lower() not in _NOT_NAMES}
+             for n in [parts[_NAMED[f]].strip()] if len(n) >= _SHORT
+             and n.lower() not in _NOT_NAMES | _COMMANDS}
     titles = {_flat(t) for c in cases for t in c.planned_topics}
     out = []
     for path in files:

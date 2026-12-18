@@ -60,6 +60,14 @@ def test_name_forms(name, line, found):
     assert gw._named(name, line) is found
 
 
+def test_a_name_that_is_an_app_command_is_not_read(tmp_path, monkeypatch):
+    case = _case("A made-up note.", {"U-01": "Cancel | | unknown; Quinn | | unknown"})
+    src = tmp_path / "x.py"
+    src.write_text("# Cancel asks for confirmation\n# met Quinn\n", encoding="utf-8")
+    monkeypatch.setattr(gw, "ROOT", tmp_path)
+    assert [line for _, line, _ in gw.hits([src], [case])] == [2]      # the other name still is
+
+
 def test_require_data_fails_without_the_golden_set(tmp_path, monkeypatch):
     monkeypatch.setattr(gw, "EVALSET", tmp_path / "missing.json")
     assert gw.main([]) == 0                    # a local check passes, saying nothing was checked
