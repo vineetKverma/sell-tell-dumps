@@ -14,44 +14,35 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: last check, commit, PR to master
+## Now -- AIML-3338: one test file, then open the PR
 
-Done: key v1.7 is in the bucket (4 files, fingerprint checked).
+Done: commit `7d4ee7e` pushed. The review before the PR asked for a fuller PR
+text and a guard on the code list. One test file changes; the prompt does not,
+so nothing is measured again.
 
-### Part 1 -- last check (about 6 minutes, no model calls)
-
-One README line changed, and the tests last ran before the new agent baseline
-was written.
+### Part 1 -- the test file, commit, push
 
 ```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ed2abfee50298def8875fca760069e3800dd9b62"
-Invoke-WebRequest "$base/sell-n-tell/evals/README.md" -OutFile evals/README.md
-uv run python -c "import hashlib; print(hashlib.sha256(open('evals/README.md','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/80b8475922b79b7752e7c4819f2e21c91ecfdab8"
+Invoke-WebRequest "$base/sell-n-tell/tests/test_extraction.py" -OutFile tests/test_extraction.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('tests/test_extraction.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
 uv run python -m evals.golden_wording --require-data
-uv run pytest tests -q | Select-Object -Last 2
-git fetch origin
-git log --oneline HEAD..origin/master
+uv run pytest tests -q | Select-Object -Last 1
 git diff --stat
 ```
 
-Expect: `457e53fc742b`; `0 lines hold golden wording`; `947 passed, 1 xfailed`;
-nothing from `git log` (master has not moved); six files in the diff. If any
-differs, stop and send a screenshot.
-
-### Part 2 -- commit and push (only if part 1 is clean)
-
-Only the six files; `evals/dataset/` and its tests stay out, as before.
+Expect: `74d82db6345a`; `0 lines hold golden wording`; `948 passed, 1 xfailed`;
+one file in the diff. If any differs, stop and send a screenshot. Then:
 
 ```powershell
-git add app/extraction/extract.py evals/README.md evals/baselines/golden_v1.json evals/golden_wording.py tests/test_extraction.py tests/test_golden_wording.py
-git status --short
-git commit -m "AIML-3338: extract() follows the business's answers; agent baseline on key v1.7"
-git push -u origin feature/AIML-3338-key-v17
+git add tests/test_extraction.py
+git commit -m "AIML-3338: a test holds the code rule to the code list"
+git push
 ```
 
-Expect: six lines starting with `M` in the first column, the rest `??`.
+### Part 2 -- open the PR (base: master)
 
-### Part 3 -- open the PR (base: master)
+Use this text, not the earlier one.
 
 Title:
 
@@ -95,8 +86,8 @@ The agent's prompt does not change.
 | P1 field recall | 0 | 93.1 | | |
 | P1 value accuracy | no fields saved | 89.8 | | |
 
-Invented fields: 0.9%. Cost: $4.41 per 1,000 notes. The paired columns compare
-the majority answer per item; p is a sign test.
+Invented fields: 0.9%. Cost: $4.41 per 1,000 notes, $8.82 from 2027. The paired
+columns compare the majority answer per item; p is a sign test.
 
 ## How to read the numbers
 
@@ -107,11 +98,19 @@ the majority answer per item; p is a sign test.
   its scores may be flattering.
 - No golden note has a contract or a refused quote. Those rules were checked
   on made-up notes only.
+- The p values are not corrected for four tests; corrected, only event type
+  stays below 0.05.
 - Against `extract()`'s two runs before this change, on the same key, the
-  scores are level: event type 95.3 and 96.9, disposition 87.4 and 89.7,
-  faithfulness 88.5 and 88.9, P1 recall 92.5 and 91.7. The gain is that the
-  answers are now stated rules: IN-008 and MH-002 went from always wrong to
-  always right.
+  totals are level: event type 95.3 and 96.9, disposition 87.4 and 89.7,
+  faithfulness 88.5 and 88.9, P1 recall 92.5 and 91.7. Underneath, topics
+  keyed with a real code rose (82.1 and 84.6 to 97.4) and topics keyed 99 fell
+  (91.7 and 93.8 to 83.3).
+- Of the new rules' golden cases, the codes of IN-008 and MH-002 went from
+  always wrong to always right. IN-013's code is still wrong, and TR-001's
+  later order, right before, is now read as an order placed in 2 of 3 repeats.
+- The prompt wording was chosen on these 90 notes, which flatters it a little.
+  Summary wording worth about 5 points of faithfulness was left out because it
+  lowered event type.
 
 ## Known limits
 
@@ -124,9 +123,17 @@ the majority answer per item; p is a sign test.
   prompt does not explain the rise. The median is 4.6 s, against 3.2 to 3.5 s
   before; the longer prompt may be part of that.
 
+- The prompt gives nine code numbers a meaning, while the code list is versioned
+  in the bucket. A test holds the repo's list to the prompt. For the bucket's,
+  `reference upload` and `reference check` report a list that differs from the
+  repo's but do not refuse it.
+- The prompt does not say two things about codes: that a later order is code 1
+  (the one golden note keyed this way, HS-003, is right in every repeat), and
+  what a quote gets when the note records no reaction to it.
+
 ## Checks
 
-947 tests pass (1 expected failure), and the golden-wording check finds
+948 tests pass (1 expected failure), and the golden-wording check finds
 nothing.
 ```
 
