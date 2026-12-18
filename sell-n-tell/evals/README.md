@@ -97,7 +97,7 @@ given.
 For event type the agent's prompt keeps its earlier rule -- "a person they met or spoke
 with, by name or by role" is a Meeting -- because every wording of the
 business rule tried in the prompt cost topic status and faithfulness. So
-about 8 golden cases count against the agent by design: 7 where the rep
+about 11 golden cases count against the agent by design: 10 where the rep
 interacted with someone not named (the key says Meeting), and one where the
 rep spoke only to the front desk (the key says On-site visit). `extract()`
 (`app/extraction`) follows the business rule.
@@ -129,18 +129,20 @@ rep spoke only to the front desk (the key says On-site visit). `extract()`
   the baseline is refused. Every limit is also at least one item's worth, so
   a single flipped item is never a regression on its own.
 - **The committed baseline** is five full runs of the AIML-3152 branch on key
-  v1.5, after the review fixes, re-scored on key v1.6 (which changes only
-  must-capture field values, so every number held). The agent saves no field
-  values (field recall and invented fields are 0 in every run), so that
-  re-score shows nothing else moved; it is no evidence for the field-value
-  scorer, which only its unit tests and the `extract()` golden runs exercise,
-  and `value_accuracy` is not gated. A baseline from runs with fields filled,
-  with `value_accuracy` gated, is AIML-3338. Quick-mode disposition is left out of the
+  v1.5, after the review fixes, re-scored on key v1.7 (the business's
+  answers: 3 topics, 4 event types, 20 field values). The agent was not given
+  those answers, so some of its scores are lower than on key v1.6: event type
+  82.8% (was 85.1), disposition 79.3% (was 83.6). The agent saves no field
+  values (field recall and invented fields are 0 in every run), so the
+  baseline is no evidence for the field-value scorer, which only its unit
+  tests and the `extract()` golden runs exercise, and `value_accuracy` is not
+  gated. A baseline from runs with fields filled, with `value_accuracy`
+  gated, is AIML-3403. Quick-mode disposition is left out of the
   quick verdict: 9 topics, so one topic moves it 11 points, and it ranged
-  44.4-77.8 over the five runs. Full disposition is 83.6% (21 to 24 of 28
-  topics; stdev 4.8), so its limit is 14.4 points: a run at 19 of 28 or
-  below is a REGRESSION, 20 is not. Four runs got 24 and one got 21: in that
-  run the agent's first save left out all three topics of one case, the
+  44.4-77.8 over the five runs. Full disposition is 79.3% (20 to 24 of 29
+  topics; stdev 6.0), so its limit is 17.9 points: a run at 17 of 29 or
+  below is a REGRESSION, 18 is not. Three runs got 24, one 23 and one 20: in
+  that last run the agent's first save left out all three topics of one case, the
   scripted rep's coverage reply ("I didn't get to that") then saved them as
   not discussed. Three runs alone had shown no spread and a 5-point limit,
   under which that run read as a REGRESSION.
@@ -233,9 +235,9 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   99 is the fallback, so the scorecard also gives disposition where the key
   says 99 and where it says a real code, what answering 99 every time would
   score, and how many kept codes rest on the same sentences as the topic's
-  evidence (one sentence can state both). The golden set scores 28 topics
-  (key v1.6); three repeats at temperature 0 are near-identical, so read
-  disposition as about 28 results, not 84.
+  evidence (one sentence can state both). The golden set scores 29 topics
+  (key v1.7); three repeats at temperature 0 are near-identical, so read
+  disposition as about 29 results, not 84.
 - Field values are compared by what each field holds, not as one string
   (`field_value_agrees` in `evals/agent_eval/score.py`). U-01 "name | role |
   authority", U-06 "competitor | objection" and U-09 "action | owner | date"
@@ -363,10 +365,10 @@ point `SELLNTELL_EVAL_DATA` at it:
 
 ```powershell
 New-Item -ItemType Directory -Force evals/v1 | Out-Null   # gcloud needs the folder to exist
-gcloud storage cp "gs://sellntell-eval-np/golden_v1.6/*" evals/v1/
+gcloud storage cp "gs://sellntell-eval-np/golden_v1.7/*" evals/v1/
 ```
 
-`golden_v1.6` is the answer key the committed baseline is scored on; with any
+`golden_v1.7` is the answer key the committed baseline is scored on; with any
 other version a run ends INVALID ("the golden set differs from the one the
 baseline was made on").
 
