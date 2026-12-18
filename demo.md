@@ -14,47 +14,31 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: make key v1.7 and do the golden run
+## Now -- AIML-3338: the golden run beside the earlier ones (no model calls)
 
-Jeremy's last answer (nobody reached: name the person the visit was for) is
-what the prompt and the key already say, so the prompt does not change. The
-key script no longer waits on anything.
+Done: key v1.7 made and in `evals/v1`; 947 passed; the golden run
+`extract-20261218-205927`, 0 errors.
 
-Done: files in, key v1.7 made and in `evals/v1` (`595529946be5`).
-
-### 2b -- fix the wording check
-
-The flagged line is a false alarm: a comment that starts with an app command
-(a verb), which is also how one contact's name is spelled. The check now
-does not read an app command (save, skip, cancel, discard) as a name.
+The last runs were scored on key v1.6, so their numbers cannot be put beside
+this one yet. Copy two of them (the final AIML-3346 run, and one with almost
+the same prompt, to see the normal spread), score the copies on v1.7, and
+list every miss side by side:
 
 ```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/515164ab53aa033c552f9c1318b7422999dd5b56"
-foreach ($f in "evals/README.md", "evals/golden_wording.py", "tests/test_golden_wording.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-function fp { uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @args }
-fp evals/README.md evals/golden_wording.py tests/test_golden_wording.py
-uv run pytest tests -q
-uv run python -m evals.golden_wording --require-data
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/25d07c9a0206359b59de9f253fb233242a8cae68"
+Invoke-WebRequest "$base/tools/miss_table.py" -OutFile C:/tmp/miss_table.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/miss_table.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+$new = "extract-20261218-205927"; $a = "extract-20261127-163227"; $b = "extract-20261127-174245"
+foreach ($r in $a, $b) { Copy-Item -Recurse "evals/runs/$r" "evals/runs/$r-v17"; uv run python -m evals.extract_eval.run --rescore "evals/runs/$r-v17" | Select-String -Pattern "re-scoring|INVALID|written" }
+uv run python -m evals.extract_eval.compare "evals/runs/$a-v17" "evals/runs/$b-v17" "evals/runs/$new"
+uv run python C:/tmp/miss_table.py --new $new --old "$a-v17" "$b-v17"
 ```
 
-Expect: `cd2064f59fe9` README.md, `e228bf00fce8` golden_wording.py,
-`e1ee05911b3a` test_golden_wording.py; 947 passed, 1 xfailed; 0 lines hold
-golden wording (49 files). All three right: go straight on to step 3.
-Anything else: stop and send the screenshot.
-
-### 3 -- the golden run (270 calls plus the judge; the last ones took about an hour)
-
-```powershell
-uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev
-$new = (Get-ChildItem evals/runs -Directory -Filter "extract-*" | Sort-Object LastWriteTime | Select-Object -Last 1).Name; $new
-uv run python -m evals.extract_eval.compare "evals/runs/$new"
-Get-ChildItem evals/runs -Directory | Sort-Object Name | Select-Object -Last 25 Name
-```
-
-The scorecard will say the golden set differs from the baseline's: expected,
-the agent baseline is re-scored on v1.7 next. Send a screenshot
-of the end of step 3 (the `compare` table and the folder list). Do
-not commit yet.
+Expect: fingerprint `25767c8c81cc`; each re-score prints `re-scoring run 1/3` to
+`3/3`, no INVALID; `compare` prints three rows with the same key `59552994`;
+then the list of misses (ids, labels and counts only, no note text). Send
+screenshots of all of it. Run the copy line once only. Do not upload v1.7 or
+commit yet.
 
 ## Later (not now)
 
