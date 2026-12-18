@@ -326,7 +326,7 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   it is the person the visit was for. The field sheet's
   U-04 description still ends "or none" while the prompt says null;
   postprocess turns "none" into null, and a test shows the conflict until the
-  sheet changes (AIML-3338).
+  sheet changes (AIML-3403).
 - A run saves each settled record, not the model's raw reply; next to it,
   `rejected` keeps the sentence numbers and code the model gave for each
   check that failed, so a miss can be traced. `--rescore`
