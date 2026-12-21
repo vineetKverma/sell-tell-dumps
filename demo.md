@@ -14,11 +14,44 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- nothing to run on dev
+## Now -- Sainitheesh's ask: the app ignores manifest kinds it does not know
 
-Done (AIML-3403, AC 4 and 5): the move on dev's own code, 958 passed, the last
-golden run re-scored with 0 of 5598 items changed. Kept on dev, not committed.
-Next here: the scorer's same-meaning misses, then the value-accuracy gate.
+AIML-3403 is on hold (Suresh: wait for Andy). Its work stays on dev, set
+aside below. This fix is its own small PR to master: an image no longer stops
+when the manifest names a kind it does not read; upload and set-version keep
+that kind; the startup log names it.
+
+### Part 1 -- set AIML-3403 aside, new branch from master, check, take the files
+
+```powershell
+git stash push -u -m "aiml3403-move" -- app/extraction/extract.py app/extraction/__init__.py evals/agent_eval/score.py tests/test_agent_eval_score.py evals/agent_eval/field_values.py
+git stash list
+git switch master
+git pull
+git switch -c feature/reference-manifest-kinds
+foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
+```
+
+Expect: the stash list has `aiml3403-move` on top and still `aiml3559-hold`;
+branch created; `2a4a0d67df1f` reference.py, `dbe7a5dd10ec` test_reference_data.py. If
+either differs, stop and send a screenshot. Only if both match:
+
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/257088a9226a0d63ce02ab68380dedcf3dadd938"
+foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+Invoke-WebRequest "$base/tools/readme_manifest_kinds.py" -OutFile C:/tmp/readme_manifest_kinds.py
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/reference.py tests/test_reference_data.py C:/tmp/readme_manifest_kinds.py
+uv run python C:/tmp/readme_manifest_kinds.py
+uv run pytest tests -q | Select-Object -Last 1
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
+git status --short
+```
+
+Expect: `20a014ccaa19` reference.py, `2f5f57403ba7` test_reference_data.py,
+`51c19cddf53c` readme_manifest_kinds.py; `README: one paragraph added`;
+tests 6 more than master's count, none failed; `All checks passed!`; git
+status: three `M` (reference.py, its test, evals/README.md) and the usual
+dataset files. Send a screenshot. Do not commit yet.
 
 ## Later (not now)
 
