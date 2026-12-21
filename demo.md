@@ -16,22 +16,21 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-3 done: the eight files on `feature/AIML-3338-key-v17` (949 passed),
-the probe read, golden run extract-20261221-220328 written (0 errors).
+Parts 1-4 done: the eight files on `feature/AIML-3338-key-v17` (949 passed),
+the probe and the golden run read; event type changed in 12 cases.
 
-### Part 4 -- which cases' event type changed (no model calls, seconds)
+### Part 5 -- is the new contact clause behind it (model calls, a few minutes)
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/89a48b96d65594a63974298cb042c44578d90e87"
-Invoke-WebRequest "$base/tools/run_diff.py" -OutFile C:/tmp/run_diff.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/run_diff.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
-cmd /c "uv run python C:/tmp/run_diff.py evals/runs/extract-20261218-222832 evals/runs/extract-20261221-220328 > $out\review_diff.txt 2>&1"
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/4a6992526104e9fb0548906152b7b157b2349ecf/tools/event_cases_probe.py" -OutFile C:/tmp/event_cases_probe.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/event_cases_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+cmd /c "uv run python C:/tmp/event_cases_probe.py --reference gs://hds-sellntell-reference-dev > $out\event_probe.txt 2>&1"
 ```
 
-Expect: `91e4ff310a5f`; `review_diff.txt` written (case ids, field ids and
-event-type labels only; do not add --show). Tell me when written. Do not
-commit.
+Expect: `d5d3503d2ae2`; `event_probe.txt` with three "errors" lines, then a line
+per case and three totals (ids, labels, counts only). Tell me when written.
+Do not commit.
 
 ## Later (not now)
 
