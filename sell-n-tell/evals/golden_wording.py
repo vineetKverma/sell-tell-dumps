@@ -60,11 +60,21 @@ _SHORT = 3          # a part shorter than this, or with no letter, is not compar
 _NAMED = {"U-01": 0, "U-06": 0, "U-09": 1}     # the part of each item that is a name
 # An owner that is the rep, or no one, is no name.
 _NOT_NAMES = frozenset({"rep", "the rep", "sales rep", "me", "we", "us", "unknown", "customer"})
-# The voice agent's "skip" intent: a code comment may start with it ("# Skip in
-# save_visit_notes ..."), so a contact of that name is not read in a comment line.
-# It still is in every other line, and anywhere in extract()'s prompt module.
+# The voice agent's "skip" intent: a Python comment may start with it ("# 1. Skip in
+# save_visit_notes ..."), so a contact of that name is not read as that first
+# word. It still is anywhere else on the line, in every other line and file
+# (README headings, YAML), and anywhere in extract()'s prompt module.
 _COMMANDS = frozenset({"skip"})
 _PROMPT_MODULE = "app/extraction/"
+_COMMENT_START = re.compile(r"\s*#+\s*(?:\d+[.)]\s*)?([A-Za-z']+)")      # "# Skip", "# 1. Skip"
+
+
+def _without_command(line: str) -> str:
+    """The line without its comment's first word when that word is a command."""
+    m = _COMMENT_START.match(line)
+    if m and m.group(1).lower() in _COMMANDS:
+        return line[:m.start(1)] + line[m.end(1):]
+    return line
 
 
 def _words(text: str) -> list[str]:
@@ -94,13 +104,13 @@ def hits(files: list[Path], cases) -> list[tuple[str, int, list[str]]]:
     titles = {_flat(t) for c in cases for t in c.planned_topics}
     out = []
     for path in files:
-        prompt = path.relative_to(ROOT).as_posix().startswith(_PROMPT_MODULE)
+        rel = path.relative_to(ROOT).as_posix()
+        commands_ok = path.suffix == ".py" and not rel.startswith(_PROMPT_MODULE)
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             ids = {i for a, b in _QUOTED.findall(line) for i in _found(a or b, values, titles)}
             ids |= _runs(line, notes, titles)
-            command_ok = not prompt and line.lstrip().startswith("#")
-            ids |= {i for i, name in names
-                    if _named(name, line) and not (command_ok and name.lower() in _COMMANDS)}
+            named_in = _without_command(line) if commands_ok else line
+            ids |= {i for i, name in names if _named(name, named_in)}
             if ids:
                 out.append((path.relative_to(ROOT).as_posix(), n, sorted(ids)))
     return out

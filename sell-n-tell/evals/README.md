@@ -497,8 +497,8 @@ quoted string (either quote) against the key values, and every line
 next-step owner name (as written, in Title Case or capitals, with "'s"; a
 name of two words or more in any case -- a one-word name in lower case is
 not read, as several are also words, nor the voice agent's skip intent's
-word in a code comment outside `app/extraction/`) and five words in a row
-from a note.
+word as the first word of a Python comment outside `app/extraction/`) and
+five words in a row from a note.
 It prints file, line and case ids, never the line, the note or the value.
 The eval runners (`evals.extract_eval.run`, `evals.agent_eval.run`), which
 need the golden set anyway, run it before any model call and stop INVALID

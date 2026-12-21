@@ -60,22 +60,29 @@ def test_name_forms(name, line, found):
     assert gw._named(name, line) is found
 
 
-def test_a_command_word_is_not_read_as_a_name_only_in_a_comment_outside_the_prompt_module(tmp_path, monkeypatch):
+def test_a_command_word_is_not_read_as_a_name_only_as_a_python_comments_first_word(tmp_path, monkeypatch):
     # A made-up command word: the real one is also a contact's name in the key.
     monkeypatch.setattr(gw, "_COMMANDS", frozenset({"halt"}))
     case = _case("A made-up note.", {"U-01": "Halt | | unknown; Quinn | | unknown"})
-    lines = '# Halt in save_visit_notes asks for confirmation\n# met Quinn\nEXAMPLE = "Halt | buyer |"\n'
+    lines = ('# Halt in save_visit_notes asks for confirmation\n# met Quinn\nEXAMPLE = "Halt | buyer |"\n'
+             "# met Halt at the store\n    # Halt, then Halt said the order was late\n"
+             "        # 1. Halt in a numbered comment\n")
     tool = tmp_path / "app" / "voice_notes_agent" / "tools.py"
     prompt = tmp_path / "app" / "extraction" / "extract.py"
     for path in (tool, prompt):
         path.parent.mkdir(parents=True)
         path.write_text(lines, encoding="utf-8")
+    readme, rules = tmp_path / "README.md", tmp_path / "rules.yaml"
+    readme.write_text("## Halt and the buyer\n", encoding="utf-8")
+    rules.write_text("# Halt in a YAML comment\n", encoding="utf-8")
     monkeypatch.setattr(gw, "ROOT", tmp_path)
-    found = {(p, line) for p, line, _ in gw.hits([tool, prompt], [case])}
+    found = {(p, line) for p, line, _ in gw.hits([tool, prompt, readme, rules], [case])}
     assert found == {("app/voice_notes_agent/tools.py", 2),       # the other name still is
                      ("app/voice_notes_agent/tools.py", 3),       # the name in code, not a comment
-                     ("app/extraction/extract.py", 1), ("app/extraction/extract.py", 2),
-                     ("app/extraction/extract.py", 3)}            # the prompt module: every line
+                     ("app/voice_notes_agent/tools.py", 4),       # the name later in a comment
+                     ("app/voice_notes_agent/tools.py", 5),       # the first word only: the second is read
+                     ("README.md", 1), ("rules.yaml", 1),         # not a Python file
+                     *{("app/extraction/extract.py", n) for n in range(1, 7)}}   # the prompt module: every line
 
 
 def test_require_data_fails_without_the_golden_set(tmp_path, monkeypatch):
