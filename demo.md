@@ -16,26 +16,18 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3581 review (Suresh's 3 comments, Sainitheesh's README reply)
 
-Fix in one commit: `upload` adds a kind the stored manifest lacks when that
-kind's file is given (Sainitheesh's option 1, dev only); the manifest type is
-`dict[str, Any]`; a test runs `check` itself. Then the PR text and 4 replies.
+Already checked on dev: branch `feature/AIML-3581-manifest-kinds` at
+`3336a13`. Run the blocks below in order, in one terminal, each only after the
+one before matches.
 
-### Part 1 -- on the AIML-3581 branch, check, take the 3 files, commit, push
+### Part 1 -- take the 2 files and the README patch, test
+
+Press Ctrl+C first if a command is still waiting. Paste this whole block at
+once (it is safe to run again):
 
 ```powershell
-git switch feature/AIML-3581-manifest-kinds
-git pull
-git log --oneline -1
-git status --short
 $three = "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md"
-foreach ($f in $three) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-```
-
-Done: log `3336a13`, status clean, reference.py and test match; README is
-`36d4edb53bcf` (master's README differs from mine), so the README change comes
-as a patch onto dev's own file. In the same terminal (`$three` still set):
-
-```powershell
+git checkout HEAD -- evals/README.md
 $base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/350f3d1ccd9a2559c1246084cb6e3ba4f464bca0"
 foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
 Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/3ef39cb0e10e2164018058ac48b4a38dfb774097/tools/aiml3581_readme.patch" -OutFile C:/tmp/aiml3581_readme.patch
@@ -48,12 +40,13 @@ uv run pytest tests -q -p no:warnings | Select-Object -Last 1
 uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
 ```
 
-Expect: `git apply --check` prints nothing; the stat shows `evals/README.md |
-6 +++++-` (1 file); `2f7af5fd5125` reference.py, `13bfb58de52c`
+Expect: no error from `git apply`; the stat shows `evals/README.md | 6
++++++-` (1 file); `2f7af5fd5125` reference.py, `13bfb58de52c`
 test_reference_data.py (README: any value, send it); 949 passed, 1 failed
 (the same golden-wording test as on master), 1 xfailed; `All checks passed!`.
-If `git apply` prints an error or anything else differs, stop and send a
-screenshot. Only then:
+Send a screenshot. Do not commit yet.
+
+### Part 1b -- commit and push (only after Part 1 matches)
 
 ```powershell
 git add @three
