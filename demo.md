@@ -32,7 +32,7 @@ Expect: `20a014ccaa19` reference.py, `2f5f57403ba7` test_reference_data.py,
 all three match:
 
 ```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/SHA_HERE"
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/d6a7a2c04a5d6dcbcb1060c5a8e83ed5ccfa6282"
 foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
 Invoke-WebRequest "$base/tools/aiml3559_hold_check.py" -OutFile C:/tmp/aiml3559_hold_check.py
 uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/reference.py tests/test_reference_data.py evals/README.md C:/tmp/aiml3559_hold_check.py
