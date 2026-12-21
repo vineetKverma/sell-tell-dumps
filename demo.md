@@ -22,16 +22,8 @@ one before matches.
 
 ### Part 1 -- commit and push
 
-Files are in place on dev (README `cb75bce405f7`; 949 passed, 1 failed, 1
-xfailed; ruff clean). Same terminal:
-
-```powershell
-uv run pytest tests -q -p no:warnings | Select-String FAILED
-```
-
-Expect one line only, naming
-`test_no_golden_wording_in_the_prompts_scorer_or_tests`. If it names another
-test, stop and send a screenshot. Only then:
+Checked on dev: files in place, 949 passed, the only failure is the golden-wording
+test (as on master), ruff clean. Same terminal:
 
 ```powershell
 git add @three
