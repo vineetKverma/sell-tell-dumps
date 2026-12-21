@@ -16,39 +16,8 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-10 done: final run extract-20261221-223542; pushed as `c1eb8a3`.
-The internal review found the skip exemption too wide: one more small change.
-
-### Part 10b -- the narrower exemption (3 files), commit, push
-
-```powershell
-$three = "evals/golden_wording.py", "tests/test_golden_wording.py", "evals/README.md"
-git status --short
-foreach ($f in $three) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-```
-
-Expect: status shows only the usual `??` dataset files; `b9b0adb653ad`
-golden_wording.py, `ad917fe7b023` test_golden_wording.py, `4fb00d9d875b`
-README.md. If any differs, stop and send a screenshot. Only if all match:
-
-```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/f0cfc4676ee3103082e61a8f6ef918cbd25332ea"
-foreach ($f in $three) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
-uv run pytest tests -q -p no:warnings | Select-Object -Last 1
-uvx ruff@0.14.0 check evals/golden_wording.py tests/test_golden_wording.py
-uv run python -m evals.golden_wording
-git add @three
-git commit -m "AIML-3338: the skip exemption only as a Python comment's first word"
-git push
-git log --oneline -2
-```
-
-Expect: `6d0450224794` golden_wording.py, `37dc84fb79e8`
-test_golden_wording.py, `ea32e61d5b42` README.md; 949 passed, 1 xfailed;
-`All checks passed!`; `0 lines hold golden wording`; the new commit over
-`c1eb8a3`. If tests or the check fail, stop before the commit lines and send a
-screenshot.
+Parts 1-10b done: final run extract-20261221-223542; pushed as `c1eb8a3`
+and `ad5cce2` (the narrower skip exemption; 949 passed, wording check 0).
 
 ### Part 11 -- replace the PR description (Bitbucket, the AIML-3338 PR)
 
