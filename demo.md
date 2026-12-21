@@ -14,85 +14,70 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: replace the PR description
+## Now -- Jira updates, then AIML-3403's first dev step
 
-The PR is open. On the PR: the three dots (top right) -> Edit, clear the
-description, paste this, save. One line per bullet, so do not re-wrap it.
+### Part 1 -- Jira (two lines each)
 
-```markdown
-## What changes
+AIML-3338 (stays In review):
 
-- **Prompt:** `extract()` now states the business's answers (listed below). The agent's prompt does not change.
-- **Answer key v1.7:** carries the same answers: 3 topics, 4 event types, 20 field values. It is in the eval bucket; v1.6 is unchanged.
-- **Agent baseline:** the same five runs, re-scored on v1.7.
-- **Golden-wording check:** no longer reads the app's own commands ("skip", "cancel") as contact names.
-
-## The business's answers
-
-| Subject | Rule |
-|---|---|
-| Contacts | Every customer person the rep spoke with, one item each. Not the front desk, and not someone named but not reached. If nobody was reached, the person the visit was for. |
-| Orders | Placed before the visit: code 10, no commercial outcome. Placed during the visit: code 2, which wins over code 1. |
-| Refusals | The reason's code wins over a quote. No fitting reason: code 3. |
-| Other brands and vendors | Another brand or vendor preferred: code 5. Under contract elsewhere: code 4. Code 7 only for a stated brand or property guideline. |
-| Substitutes | Other models of the campaign's own kind, talked about because the usual ones are unavailable, count as discussed. |
-
-## extract() against the agent (90 golden notes, key v1.7)
-
-| | Agent (5 runs) | extract() (3 repeats) | Only extract() right / only the agent right | p |
-|---|---|---|---|---|
-| Event type | 82.8 | 96.1 | 14 / 1 | 0.001 |
-| Topic status | 92.5 | 99.0 | 9 / 1 | 0.02 |
-| Over-claimed topics (lower is better) | 7.1 | 0.3 | | |
-| Disposition | 79.3 | 89.7 | 5 / 2 | 0.45 |
-| Faithfulness | 77.3 | 87.0 | 15 / 5 | 0.04 |
-| P1 field recall | 0 | 93.1 | | |
-| P1 value accuracy | no fields saved | 89.8 | | |
-
-The paired columns compare the majority answer per item; p is a sign test. Invented fields: 0.9%. Cost: $4.41 per 1,000 notes, $8.82 from 2027.
-
-## How to read the numbers
-
-- **Disposition:** the gain is not proven; 29 topics are too few.
-- **p values:** not corrected for four tests. Corrected, only event type stays below 0.05.
-- **Not the same start:** `extract()` was given the answers the key now holds; the agent was not. On key v1.6 the agent had 85.1 for event type and 83.6 for disposition.
-- **Same model:** the model under test also helped label the key and judges faithfulness, so its scores may be flattering.
-- **Wording chosen on these notes:** this flatters the prompt a little. Summary wording worth about 5 points of faithfulness was left out because it lowered event type.
-- **Not in the golden set:** no note has a contract or a refused quote. Those rules were checked on made-up notes only.
-
-## extract() before and after this change (same key)
-
-| | Two runs before | This change |
-|---|---|---|
-| Event type | 95.3, 96.9 | 96.1 |
-| Disposition | 87.4, 89.7 | 89.7 |
-| Disposition, key has a real code | 82.1, 84.6 | 97.4 |
-| Disposition, key says 99 | 91.7, 93.8 | 83.3 |
-| Faithfulness | 88.5, 88.9 | 87.0 |
-| P1 field recall | 92.5, 91.7 | 93.1 |
-
-- **Better:** the codes of IN-008 and MH-002 went from always wrong to always right.
-- **Not better:** IN-013's code is still wrong. TR-001's later order, right before, is now read as an order placed in 2 of 3 repeats.
-
-## Known limits
-
-- **Misses:** 54 are wrong in most repeats. 34 are the model's, 12 are the same meaning scored as wrong, 4 are event type, topic or code, and 4 are open to question in the key. The largest group is who orders or approves (7). Field prompt and scorer work is AIML-3403.
-- **Slow calls:** 1, 10 and 18 of 90 calls took over 10 s in the three repeats, 84 s at most. The same notes and prompt go out each time, so the prompt does not explain the rise. The median is 4.6 s, against 3.2 to 3.5 s before; the longer prompt may be part of that.
-- **Code list:** the prompt gives nine code numbers a meaning, while the list is versioned in the bucket. A test holds the repo's list to the prompt. If the bucket's list differs from the repo's, `reference upload` and `reference check` report it but do not refuse it.
-- **Not stated in the prompt:** that a later order is code 1 (the one golden note keyed this way, HS-003, is right in every repeat), and what a quote gets when the note records no reaction to it.
-
-## Checks
-
-948 tests pass (1 expected failure), and the golden-wording check finds nothing.
+```text
+Done: PR to master is open with extract() measured against the agent on key v1.7; v1.7 is in the eval bucket.
+Next: Suresh's review, then merge.
 ```
+
+AIML-3403 (move from Blocked to In Progress; the U-04 part still waits):
+
+```text
+Done: the field-value rules moved to their own module and extract()'s blank rule is public (AC 4 and 5), no score changed. U-01 is every person the rep spoke with, not everyone the note names.
+Next: the scorer's same-meaning misses and the value-accuracy gate; U-04's shape waits on the Salesforce team's answers.
+```
+
+AIML-3116 (stays in Backlog):
+
+```text
+Not started: it runs extract() in the live flow, so it waits for AIML-3338 to merge.
+Next: starts after AIML-3403.
+```
+
+### Part 2 -- dev: the AIML-3403 branch, and proof the move changes no score
+
+No model calls. Short: stays in the terminal, send a screenshot.
+
+```powershell
+git switch feature/AIML-3338-key-v17
+git switch -c feature/AIML-3403-field-values
+git branch --show-current
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/f29eddd79f86e45c4cb181ac5028f7e909fedd28"
+foreach ($f in "app/extraction/extract.py", "app/extraction/__init__.py", "evals/agent_eval/score.py", "evals/agent_eval/field_values.py", "tests/test_agent_eval_score.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+Invoke-WebRequest "$base/tools/same_scores.py" -OutFile C:/tmp/same_scores.py
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/extract.py app/extraction/__init__.py evals/agent_eval/score.py evals/agent_eval/field_values.py tests/test_agent_eval_score.py C:/tmp/same_scores.py
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording --require-data
+Copy-Item -Recurse evals/runs/extract-20261218-222832 evals/runs/extract-20261218-222832-fv
+uv run python -m evals.extract_eval.run --rescore evals/runs/extract-20261218-222832-fv | Select-Object -Last 1
+uv run python C:/tmp/same_scores.py evals/runs/extract-20261218-222832 evals/runs/extract-20261218-222832-fv
+git status --short
+```
+
+Expect: branch `feature/AIML-3403-field-values`; fingerprints
+`f7b40cb7af95` extract.py, `b0b146f4cad2` __init__.py, `90095096c0d4` score.py,
+`4dc76588081d` field_values.py, `8f99297cf06d` test_agent_eval_score.py,
+`01d6aa5c76c5` same_scores.py; tests `959 passed, 1 xfailed` (12 new);
+`0 lines hold golden wording`; then `... items, 0 differ`. Git status: four
+`M` and one new `??` (field_values.py), besides the usual untracked ones.
+Do not commit.
 
 ## Later (not now)
 
 ### Waiting and next
 
 - AIML-3338 after the PR is open: Jira update, then the review.
-- AIML-3403 after AIML-3338 (it is measured on key v1.7): on hold until the
-  Salesforce team answers the five field questions.
+- AIML-3403, still to do: the scorer's same-meaning misses (12), the
+  value-accuracy gate, then the prompt lines (IS-009, who orders or approves,
+  a later order and a quote with no reaction are code 1) and one golden run.
+  U-04's shape waits on the Salesforce team's answers.
+- AIML-3116 after AIML-3403 (it needs AIML-3338 merged: it runs that
+  extract() in the live flow).
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
 - Sainitheesh's ask (after AIML-3338): the app must ignore manifest kinds it does
