@@ -16,23 +16,7 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3581 (manifest kinds fix): commit, push, PR to sell-n-tell master
 
-Dev is on `feature/reference-manifest-kinds` with the three changed files.
-
-### Part 1 -- commit and push
-
-```powershell
-$t = "AIML-3581"
-git branch -m "feature/$t-manifest-kinds"
-git add app/extraction/reference.py tests/test_reference_data.py evals/README.md
-git status --short
-git commit -m "${t}: a manifest kind this version does not read is kept, not refused"
-git push -u origin "feature/$t-manifest-kinds"
-git log --oneline -2
-```
-
-Expect: status shows the three files as `M ` (staged) and the dataset files
-as `??` (not added); the commit names the ticket; push makes the branch on
-origin; the log's second line is master's last commit. Send a screenshot.
+Part 1 done: commit 3336a13 on `feature/AIML-3581-manifest-kinds`, pushed; its parent is master's 2374edd.
 
 ### Part 2 -- the PR (Bitbucket, sell-n-tell)
 
