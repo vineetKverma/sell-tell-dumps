@@ -147,6 +147,47 @@ def test_a_bad_manifest_stops_the_load_naming_it(store, manifest):
         load_reference(store)
 
 
+def _with_a_newer_kind(store, version="v3"):
+    """The manifest as a newer image would leave it: one more kind, which this code
+    does not read."""
+    manifest = json.loads(store.read("manifest.json"))
+    store.replace("manifest.json", json.dumps({**manifest, "newer_kind": version}).encode())
+
+
+@pytest.mark.parametrize("version", ["v3", "3", ["not", "text"]])
+def test_a_kind_this_code_does_not_know_is_not_read_and_does_not_stop_it(store, version):
+    # A newer image may add a kind. An older image still starts: it reads its four kinds,
+    # neither reads nor checks the other one, and says it was not read.
+    _with_a_newer_kind(store, version)
+    r = load_at_startup(store=store)
+    assert r.versions == {"campaigns": "v1", "catalog": "v1", "event_types": "v1", "dispositions": "v1"}
+    assert r.ignored == ("newer_kind",)
+    assert ref.loaded_line(r).endswith("; not read by this version: newer_kind")
+
+
+def test_the_loaded_line_says_nothing_more_when_every_kind_is_read(store):
+    assert "not read" not in ref.loaded_line(load_reference(store))
+
+
+def test_upload_and_set_version_keep_a_kind_this_code_does_not_know(store, tmp_path):
+    # Rewriting the manifest must not drop a newer image's kind: that image would then
+    # stop at its next start.
+    _with_a_newer_kind(store)
+    upload(store, {"campaigns": sources(tmp_path / "src2")["campaigns"]})
+    assert json.loads(store.read("manifest.json"))["newer_kind"] == "v3"
+    ref.set_version(store, "campaigns", "v1")
+    after = json.loads(store.read("manifest.json"))
+    assert after["newer_kind"] == "v3" and after["campaigns"] == "v1"
+
+
+def test_a_manifest_without_one_of_the_four_kinds_still_stops_the_load(store):
+    manifest = json.loads(store.read("manifest.json"))
+    del manifest["catalog"]
+    store.replace("manifest.json", json.dumps({**manifest, "newer_kind": "v1"}).encode())
+    with pytest.raises(ReferenceDataError, match=r"manifest\.json: expected a version of each of"):
+        load_reference(store)
+
+
 def test_an_unreadable_file_is_named(store):
     class Denied(DirStore):
         def read(self, path):

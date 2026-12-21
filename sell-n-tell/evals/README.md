@@ -422,6 +422,11 @@ all four (`--campaigns`, `--catalog <folder>`, `--event-types
 reference_seed/event_types.yaml`, `--dispositions
 app/voice_notes_agent/resources/dispositions.yaml`).
 
+A kind in `manifest.json` that this version does not read (one a newer
+image added) does not stop it: the startup log and `check` name it, and
+`upload` and `set-version` keep it in the manifest. So a new kind goes
+out data first, the image that reads it second.
+
 Going back (or forward again) is `set-version`, never a hand edit of
 `manifest.json`; it has the same checks as an upload:
 

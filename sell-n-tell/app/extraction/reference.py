@@ -104,6 +104,8 @@ class Reference:
     versions: dict[str, str] = field(default_factory=dict)   # kind -> "v1"; goes on every record
     # kind -> sha256 of the bytes read: a local folder's "v1" can hold anything
     digests: dict[str, str] = field(default_factory=dict)
+    # kinds the manifest names that this code does not read (added by a newer image)
+    ignored: tuple[str, ...] = ()
 
 
 # --- where the files live -------------------------------------------------
@@ -371,10 +373,15 @@ def read_manifest(store: Store) -> dict[str, str]:
 
 
 def _check_manifest(manifest: object, where: str) -> dict[str, str]:
-    if not isinstance(manifest, dict) or set(manifest) != set(KINDS):
+    """The manifest as stored. It must name a version of each kind this code
+    reads. A kind it does not know (one a newer image added) is neither read
+    nor checked, so it cannot stop this image from starting, and it is kept
+    when upload or set-version rewrite the manifest, so this image does not
+    drop it."""
+    if not isinstance(manifest, dict) or not set(KINDS) <= set(manifest):
         got = sorted(manifest) if isinstance(manifest, dict) else type(manifest).__name__
-        raise ReferenceDataError(f"{where}: expected exactly {sorted(KINDS)}, got {got}")
-    bad = {k: v for k, v in manifest.items() if not (isinstance(v, str) and _VERSION.fullmatch(v))}
+        raise ReferenceDataError(f"{where}: expected a version of each of {sorted(KINDS)}, got {got}")
+    bad = {k: manifest[k] for k in KINDS if not (isinstance(manifest[k], str) and _VERSION.fullmatch(manifest[k]))}
     if bad:
         raise ReferenceDataError(f"{where}: not a version like v1: {bad}")
     return manifest
@@ -412,7 +419,7 @@ def load_reference(store: Store, manifest: dict[str, str] | None = None) -> Refe
         data[kind] = parse_kind(kind, files, f"{store.name}/{folder}")
         digests[kind] = _digest(files)
     return Reference(data["campaigns"], data["catalog"], data["event_types"], data["dispositions"],
-                     dict(versions), digests)
+                     dict(versions), digests, tuple(sorted(set(manifest) - set(KINDS))))
 
 
 def notes(ref: Reference) -> list[str]:
@@ -454,7 +461,8 @@ def loaded_line(ref: Reference) -> str:
     inside a version folder still says v1, but not the same sha256."""
     versions = ", ".join(f"{k} {v}" for k, v in ref.versions.items())
     shas = ", ".join(f"{k} {d[:8]}" for k, d in ref.digests.items())
-    return f"{versions}; sha256 {shas}" if shas else versions
+    line = f"{versions}; sha256 {shas}" if shas else versions
+    return f"{line}; not read by this version: {', '.join(ref.ignored)}" if ref.ignored else line
 
 
 def current() -> Reference:
