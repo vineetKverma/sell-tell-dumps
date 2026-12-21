@@ -7,9 +7,7 @@ Validates:
 - Comment 4: GET /api/sessions/{session_id} is removed (returns 404/405).
 - Comment 5: session_id is not normalized/altered with replace('_', '-').lower() in websocket_endpoint.
 - Comment 6: POST /api/sessions mints session_ids on the server; WebSocket attach uses get_session.
-- Comments 7 & 9: Staged notes commit idempotency is authoritative in notes_workflow; stage_visit_notes
-  clears commit_result/committed so consecutive visits in one session commit fresh notes.
-- Comment 8: turn_guard.has_new_reply() defaults to fail-safe False when session_id not in _BASELINES.
+- Comments 7 & 9: Commit idempotency in DONE(committed) and terminal DONE refusal on new dictation.
 """
 
 from __future__ import annotations
@@ -37,8 +35,12 @@ from main import (
     app,
     websocket_endpoint,
 )
-from voice_notes_agent import notes_workflow, turn_guard
-from voice_notes_agent.tools import commit_visit_notes, stage_visit_notes
+from voice_notes_agent.dialogue_state import STATE_DIALOGUE_STEP, DialogueStep
+from voice_notes_agent.tools import (
+    record_server_reply,
+    save_visit_notes,
+    submit_visit_notes,
+)
 
 
 def test_comment_1_no_private_adk_imports() -> None:
@@ -197,8 +199,7 @@ async def test_comment_5_session_id_normalization_removed() -> None:
 
 @pytest.mark.asyncio
 async def test_comment_7_and_9_consecutive_visits_and_idempotency() -> None:
-    """Comments 7 & 9: Staged notes commit idempotency is authoritative in notes_workflow;
-    fresh stage_visit_notes clears commit_result and committed so subsequent visits commit cleanly."""
+    """Comments 7 & 9: Commit idempotency in DONE(committed) and terminal DONE refusal on new dictation."""
     session_id = "test-consecutive-visits-1"
 
     mock_session = MagicMock()
@@ -215,8 +216,7 @@ async def test_comment_7_and_9_consecutive_visits_and_idempotency() -> None:
         mock_interpret.return_value = ConfirmationResult(intent="confirm", reasoning="Confirmed in test")
 
         # --- VISIT 1 ---
-        # 1. Stage Visit 1
-        await stage_visit_notes(
+        await submit_visit_notes(
             event_type="Meeting",
             executive_summary="Visit 1 Summary",
             raw_transcript_backup="Visit 1 Transcript",
@@ -230,23 +230,23 @@ async def test_comment_7_and_9_consecutive_visits_and_idempotency() -> None:
             ],
             tool_context=tool_context,
         )
-        turn_guard.record_agent_speech(session_id, "Summary 1")
-        turn_guard.record_user_turn(session_id, "yes, save it")
 
         # 2. Commit Visit 1
-        commit1 = await commit_visit_notes(tool_context=tool_context)
+        record_server_reply(session_id, "yes, save it")
+        commit1 = await save_visit_notes(tool_context=tool_context, user_reply="yes, save it")
         assert commit1["status"] == "success"
         assert commit1["executive_summary"] == "Visit 1 Summary"
         assert tool_context.state.get("committed") is True
+        assert tool_context.state.get(STATE_DIALOGUE_STEP) == DialogueStep.DONE.value
 
-        # 3. Idempotent Retry of Visit 1 (without fresh staging) returns the same result
-        commit1_retry = await commit_visit_notes(tool_context=tool_context)
+        # 3. Idempotent Retry of Visit 1 returns the same result
+        commit1_retry = await save_visit_notes(tool_context=tool_context, user_reply="yes, save it")
         assert commit1_retry["status"] == "success"
         assert commit1_retry["executive_summary"] == "Visit 1 Summary"
 
         # --- VISIT 2 IN SAME SESSION ---
-        # 4. Stage Visit 2 (fresh note in same session)
-        await stage_visit_notes(
+        # 4. Attempt Visit 2 in terminal DONE -> must be refused, not report Visit 1 as saved
+        visit2 = await submit_visit_notes(
             event_type="Phone Call",
             executive_summary="Visit 2 Summary (Fresh Note)",
             raw_transcript_backup="Visit 2 Transcript",
@@ -260,49 +260,10 @@ async def test_comment_7_and_9_consecutive_visits_and_idempotency() -> None:
             ],
             tool_context=tool_context,
         )
+        assert visit2["status"] == "error"
+        assert visit2["error"] == "session_already_done"
 
-        # Verify stage_visit_notes cleared commit_result and committed:
-        assert tool_context.state.get("commit_result") is None, "commit_result was not cleared!"
-        assert tool_context.state.get("committed") in (None, False), "committed was not cleared!"
-
-        turn_guard.record_agent_speech(session_id, "Summary 2")
-        turn_guard.record_user_turn(session_id, "yes, save it")
-
-        # 5. Commit Visit 2 -> MUST commit fresh note and NOT replay Visit 1!
-        commit2 = await commit_visit_notes(tool_context=tool_context)
-        assert commit2["status"] == "success"
-        assert commit2["executive_summary"] == "Visit 2 Summary (Fresh Note)", f"Got stale result: {commit2}"
-
-    # Clean up
-    notes_workflow.cleanup_session(session_id)
-    turn_guard.cleanup_session(session_id)
     print("PASS: test_comment_7_and_9_consecutive_visits_and_idempotency")
-
-
-def test_comment_8_turn_guard_fail_safe_on_restart() -> None:
-    """Comment 8: turn_guard.has_new_reply() returns False if session_id not in _BASELINES."""
-    session_id = "test-fail-safe-session"
-
-    mock_session = MagicMock()
-    mock_session.id = session_id
-    tool_context = MagicMock()
-    tool_context.session = mock_session
-
-    # Ensure session is not in _BASELINES (like after a container restart)
-    turn_guard.cleanup_session(session_id)
-    assert session_id not in turn_guard._BASELINES
-
-    # Even if current turn count is 0 (or anything), without a baseline recorded in this process it must return False!
-    assert turn_guard.has_new_reply(tool_context) is False, "turn_guard should return False when no baseline exists"
-
-    # Once snapshotted and rep turn recorded, it passes:
-    turn_guard.snapshot(tool_context)
-    assert turn_guard.has_new_reply(tool_context) is False  # current = 0, baseline = 0 -> False
-    turn_guard.record_user_turn(session_id, "rep reply")
-    assert turn_guard.has_new_reply(tool_context) is True   # current = 1, baseline = 0 -> True
-
-    turn_guard.cleanup_session(session_id)
-    print("PASS: test_comment_8_turn_guard_fail_safe_on_restart")
 
 
 @pytest.mark.asyncio
@@ -362,65 +323,6 @@ async def test_comment_10_live_ready_and_burst_prevention() -> None:
     app_main._CURRENT_SESSION_ID.reset(token)
     assert session_id not in app_main._LIVE_READY_EVENTS
     print("PASS: test_comment_10_live_ready_and_burst_prevention")
-
-
-async def test_comment_11_commit_nudge_owed_arms_on_real_commit() -> None:
-    """Comment 1: commit_nudge_owed arms against the real commit_visit_notes return payload."""
-    session_id = "test-nudge-armed-session"
-
-    mock_session = MagicMock()
-    mock_session.id = session_id
-    tool_context = MagicMock()
-    tool_context.session = mock_session
-    tool_context.state = {}
-
-    await stage_visit_notes(
-        event_type="Meeting",
-        executive_summary="Executive summary for nudge test",
-        raw_transcript_backup="Transcript",
-        topics=[
-            {
-                "topic": "Cardiology",
-                "discussed": True,
-                "disposition_code": 1,
-                "executive_summary": "Discussed cardiology clinical data",
-            }
-        ],
-        tool_context=tool_context,
-    )
-
-    turn_guard.record_agent_speech(session_id, "Summary readback")
-    turn_guard.record_user_turn(session_id, "yes, save it")
-
-    from app.voice_notes_agent.confirmation import ConfirmationResult
-
-    with patch("voice_notes_agent.confirmation.interpret_async", new_callable=AsyncMock) as mock_interpret:
-        mock_interpret.return_value = ConfirmationResult(intent="confirm", reasoning="Confirmed in test")
-
-        # Call the real commit_visit_notes function
-        real_commit_resp = await commit_visit_notes(tool_context=tool_context)
-
-    # Verify that the real commit_visit_notes returned status: "success"
-    assert real_commit_resp["status"] == "success"
-    assert "instruction_for_model" in real_commit_resp
-
-    # Exercise the downstream event parser logic from main.py:
-    fr_mock = MagicMock()
-    fr_mock.name = "commit_visit_notes"
-    fr_mock.response = real_commit_resp
-
-    commit_nudge_owed = False
-    if fr_mock.name == "commit_visit_notes":
-        resp_dict = getattr(fr_mock, "response", {})
-        if isinstance(resp_dict, dict) and resp_dict.get("status") in ("success", "committed"):
-            commit_nudge_owed = True
-
-    assert commit_nudge_owed is True, "commit_nudge_owed failed to arm on real commit response payload!"
-
-    # Clean up
-    notes_workflow.cleanup_session(session_id)
-    turn_guard.cleanup_session(session_id)
-    print("PASS: test_comment_11_commit_nudge_owed_arms_on_real_commit")
 
 
 async def test_comment_12_gemini_connect_timeout_and_slot_release() -> None:
@@ -497,9 +399,7 @@ async def main() -> None:
     test_comment_6_post_sessions_minting()
     await test_comment_5_session_id_normalization_removed()
     await test_comment_7_and_9_consecutive_visits_and_idempotency()
-    test_comment_8_turn_guard_fail_safe_on_restart()
     await test_comment_10_live_ready_and_burst_prevention()
-    await test_comment_11_commit_nudge_owed_arms_on_real_commit()
     await test_comment_12_gemini_connect_timeout_and_slot_release()
     print("\nALL 12 REVIEW COMMENT FIX TESTS PASSED!")
 
