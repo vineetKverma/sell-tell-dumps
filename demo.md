@@ -19,13 +19,16 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 Pushed on dev as `73550e3` over `3336a13` (3 files, +51/-20, same as local).
 Do the parts below in order.
 
-### Part 2 -- PR description: two lines to change
+### Part 2 -- PR description: three edits (Edit description)
 
-In the description, replace the README bullet with:
+1. Under **What**, replace the bullet starting "README (Reference data): a new kind goes out data first" with:
 
 > - `upload` takes a stored manifest without one of the kinds this version reads only when that kind's file is given in the same call, so a new kind goes out data first. README: dev `upload --<newkind> <path>`; qa/stg/prod: pin it in the agent-infra release file (AIML-3569).
 
-and the first Tests bullet's start "6 new tests" with "8 new tests", adding at its end: "; `upload` adds a missing kind only when given; `check` prints the ignored kind." Then the Full suite bullet: "949 passed, 1 xfailed, 1 failed".
+2. Under **Tests**, first bullet: change "6 new tests" to "8 new tests", and before its final full stop add: "; `upload` adds a missing kind only when that kind's file is given; `check` prints the ignored kind"
+3. Under **Tests**, "Full suite: 947 passed" becomes "Full suite: 949 passed" (the rest of that bullet stays).
+
+Save.
 
 ### Part 3 -- replies (paste under each; resolve after verified)
 
