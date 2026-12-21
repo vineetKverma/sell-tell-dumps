@@ -27,16 +27,20 @@ xfailed; ruff clean). Same terminal:
 
 ```powershell
 uv run pytest tests -q -p no:warnings | Select-String FAILED
+```
+
+Expect one line only, naming
+`test_no_golden_wording_in_the_prompts_scorer_or_tests`. If it names another
+test, stop and send a screenshot. Only then:
+
+```powershell
 git add @three
 git commit -m "AIML-3581: upload adds a kind the stored manifest lacks when its file is given"
 git push
 git log --oneline -2
 ```
 
-Expect: the only FAILED line is
-`test_no_golden_wording_in_the_prompts_scorer_or_tests` (if it names another
-test, stop before `git add`: press Ctrl+C on the rest and send a screenshot);
-then the new commit over `3336a13`. Send a screenshot.
+Expect: the new commit over `3336a13`. Send a screenshot.
 
 ### Part 2 -- PR description: two lines to change
 
