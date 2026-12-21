@@ -104,7 +104,7 @@ The paired columns compare the majority answer per item; p is a sign test. Inven
 | Faithfulness | 87.0 | 87.8 |
 | P1 field recall | 93.1 | 93.6 |
 
-- **Key says 99:** IN-013 is wrong in every run, before this PR too (code 1 now, not discussed before). The other misses are single repeats (HS-004, HS-009, IS-001) and MH-001's third topic marked not discussed. Five prompt versions, each without one of the new code sentences, all scored 44/48: neither the refusal sentence nor the sign-up sentence moves topics off 99.
+- **Key says 99:** IN-013 is wrong in every run, before this PR too (code 1 now, not discussed before). The other misses are single repeats (HS-004, HS-009, IS-001) and MH-001's third topic marked not discussed. The PR's prompt as is, without the refusal sentence, and without the sign-up sentence scored 44/48 each time (3 repeats each): neither sentence moves topics off 99.
 - **Event type:** 95.0 is inside the spread of the earlier runs on this key (95.3, 96.1, 96.9).
 - **TR-001:** its later order is wrong in 1 of 3 repeats with the new line, against 2 of 3 before; "a later order is code 1" is left to AIML-3403.
 
