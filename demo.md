@@ -14,48 +14,41 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3581 (manifest kinds fix): commit, push, PR to sell-n-tell master
+## Now -- AIML-3559: the hold on every uploaded version file (rebuilt)
 
-Part 1 done: commit 3336a13 on `feature/AIML-3581-manifest-kinds`, pushed; its parent is master's 2374edd.
+AIML-3581's PR is raised. This rebuilds AIML-3559's hold on top of it (both
+change reference.py). Do not touch the stashes.
 
-### Part 2 -- the PR (Bitbucket, sell-n-tell)
+### Part 1 -- new branch, check dev's copies, take the files
 
-Source `feature/AIML-3581-manifest-kinds`, target `master`. Reviewers: Suresh
-(architect, approves sell-n-tell code) and Sainitheesh (raised the ask).
-
-Title:
-
-```text
-AIML-3581: Reference data: a manifest kind this version does not read is kept, not refused
+```powershell
+git switch feature/AIML-3581-manifest-kinds
+git switch -c feature/AIML-3559-holds
+foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md") { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
 ```
 
-Description (paste as is):
+Expect: `20a014ccaa19` reference.py, `2f5f57403ba7` test_reference_data.py,
+`d92860ebce71` README.md. If any differs, stop and send a screenshot. Only if
+all three match:
 
-```text
-**What**
-- A manifest kind this version does not read no longer stops the app. The four kinds it reads are still required and checked; any other kind is ignored.
-- `upload` and `set-version` keep that kind when they rewrite the manifest.
-- The startup log and `check` name it: `; not read by this version: <kind>`.
-- README (Reference data): a new kind goes out data first, the image that reads it second.
-
-**Why**
-- Raised by Sainitheesh on the reference rollout: the manifest had to hold exactly the four kinds, so adding a fifth would stop running images at their next restart.
-
-**Tests**
-- 6 new tests in `tests/test_reference_data.py`: an extra kind (a version, a bare number, a list) loads the four; the log line names it, and says nothing when there is none; `upload` and `set-version` keep it; a manifest missing one of the four is still refused.
-- Full suite: 947 passed, 1 xfailed, 1 failed. The failure is `test_no_golden_wording_in_the_prompts_scorer_or_tests`, which fails on master too (941 passed without this change). It reads the local golden set (it skips without it) and clears when the AIML-3338 PR merges.
-- ruff: all checks passed on both files.
-
-**Not in this PR**
-- Refusing an uploaded code list whose labels differ from the codes the prompt names: a separate change.
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/SHA_HERE"
+foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+Invoke-WebRequest "$base/tools/aiml3559_hold_check.py" -OutFile C:/tmp/aiml3559_hold_check.py
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/reference.py tests/test_reference_data.py evals/README.md C:/tmp/aiml3559_hold_check.py
+uv run pytest tests -q -p no:warnings | Select-Object -Last 1
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
+uv run python C:/tmp/aiml3559_hold_check.py hds-sellntell-reference-dev
+git status --short
 ```
 
-### Part 3 -- Jira (AIML-3581; also add a linked item: AIML-3559)
-
-```text
-Done: ignore-unknown-manifest-kinds fix on its own branch; tests pass on dev; PR to sell-n-tell master raised.
-Next: review by Suresh and Sainitheesh, then AIML-3559's rebuild on top of it.
-```
+Expect: `aeff34a3b27a` reference.py, `ba7202cdd392` test_reference_data.py,
+`64a20892de0f` README.md, `63e1399d234c` aiml3559_hold_check.py; tests
+950 passed, 1 failed (the same golden-wording test as on master), 1 xfailed;
+`All checks passed!`; the hold check prints `temporary hold: True`,
+`overwrite: refused (403)`, `cleaned up` and `HOLD CHECK OK` (it writes one
+scratch object outside every version folder and deletes it); git status: three
+`M` and the usual dataset files. Send a screenshot. Do not commit yet.
 
 ## Later (not now)
 
@@ -71,7 +64,4 @@ Next: review by Suresh and Sainitheesh, then AIML-3559's rebuild on top of it.
   extract() in the live flow).
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
-- After the manifest PR: rebuild AIML-3559's sell-n-tell branch on top of it (new files will
-  come from poc; the stash `aiml3559-hold` also holds the untracked dataset
-  files, so restore those from it, do not drop it). The rebuilt create must
-  also set the hold when a retried write turns out to be ours (D-147).
+- AIML-3581: PR to master raised; waiting for Suresh and Sainitheesh.
