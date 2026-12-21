@@ -16,37 +16,11 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-8 done: the settled prompt on dev (not committed); final golden run
-extract-20261221-223542 (0 errors).
+Parts 1-10 done: final run extract-20261221-223542; paired numbers read;
+committed and pushed as `c1eb8a3` on `feature/AIML-3338-key-v17` (8 files,
++99/-36, as built here).
 
-### Part 9 -- extract() against the agent on the final run (no model calls)
-
-```powershell
-$out = "\\tsclient\C\tmp\dev_out"
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/1fdcb3dae355733859a3e72649b88b6d4e14bcb4/tools/paired_agent.py" -OutFile C:/tmp/paired_agent.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/paired_agent.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
-$runs = "full-20261119-234138", "full-20261120-113919", "full-20261120-141514", "full-20261122-211005", "full-20261122-233919"
-$dirs = ($runs | ForEach-Object { "evals/runs/$_/rescore-full" }) -join " "
-cmd /c "uv run python C:/tmp/paired_agent.py --agent $dirs --extract extract-20261221-223542 > $out\final_paired.txt 2>&1"
-```
-
-Expect: `131e64fcdded`; `final_paired.txt` written (ids and counts only).
-
-### Part 10 -- commit and push (same branch, adds to the open PR)
-
-```powershell
-git status --short
-git add app/extraction/extract.py evals/golden_wording.py evals/extract_eval/run.py evals/README.md tests/test_extraction.py tests/test_golden_wording.py tests/test_prompt_rules.py tests/test_reference_data.py
-git commit -m "AIML-3338: a later order is not code 2, eval codes held to the repo's file, narrower name exemption"
-git push
-git log --oneline -3
-```
-
-Expect: status shows the eight files `M` and the usual `??` dataset files;
-only the eight are added; push to `feature/AIML-3338-key-v17`; the log's top
-line is the new commit over `0d0645f`. Send a screenshot.
-
-### Part 11 -- after Part 10: replace the PR description (Bitbucket, the AIML-3338 PR)
+### Part 11 -- replace the PR description (Bitbucket, the AIML-3338 PR)
 
 Edit the description, select all, paste this (title unchanged):
 
