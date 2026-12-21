@@ -62,7 +62,7 @@ git status --short
 Expect: branch `feature/AIML-3403-field-values`; fingerprints
 `f7b40cb7af95` extract.py, `b0b146f4cad2` __init__.py, `90095096c0d4` score.py,
 `4dc76588081d` field_values.py, `8f99297cf06d` test_agent_eval_score.py,
-`01d6aa5c76c5` same_scores.py; tests `959 passed, 1 xfailed` (12 new);
+`01d6aa5c76c5` same_scores.py; tests `958 passed, 1 xfailed` (10 new);
 `0 lines hold golden wording`; then `... items, 0 differ`. Git status: four
 `M` and one new `??` (field_values.py), besides the usual untracked ones.
 Do not commit.
