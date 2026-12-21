@@ -61,52 +61,83 @@ All fixes are in `c1eb8a3` and `ad5cce2`.
 
 > Stale ticket fixed (AIML-3403). Answers are now named by subject in the README and test names, so no numbers to map. Latency: a client time limit for extract() goes in AIML-3116, before it is on the live path.
 
-## Now (2) -- AIML-3559: the hold on every uploaded version file (rebuilt)
+## Now (2) -- AIML-3581 review (Suresh's 3 comments, Sainitheesh's README reply)
 
-This rebuilds AIML-3559's hold on top of
-AIML-3581's branch (both change reference.py). Do not touch the stashes.
+Fix in one commit: `upload` adds a kind the stored manifest lacks when that
+kind's file is given (Sainitheesh's option 1, dev only); the manifest type is
+`dict[str, Any]`; a test runs `check` itself. Then the PR text and 4 replies.
 
-### Part 1 -- new branch from AIML-3581, check dev's copies
+### Part 1 -- on the AIML-3581 branch, check, take the 3 files, commit, push
 
 ```powershell
 git switch feature/AIML-3581-manifest-kinds
 git pull
 git log --oneline -1
-git switch -c feature/AIML-3559-holds
 git status --short
 $three = "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md"
 foreach ($f in $three) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-uv run pytest tests -q -p no:warnings | Select-Object -Last 1
 ```
 
-Expect: the log line starts `3336a13`; status shows only the usual `??`
-dataset files; `20a014ccaa19` reference.py, `2f5f57403ba7`
-test_reference_data.py, `d92860ebce71` README.md; the test line (note its
-passed and failed counts: Part 2 expects 3 more passed, the same failed).
-Send a screenshot. If the log line or a fingerprint differs, stop there.
-
-### Part 2 -- take the files, test, check the hold on the dev bucket
-
-Only after Part 1 matches, in the same terminal (`$three` still set):
+Expect: the log line starts `3336a13`; status only the usual `??` dataset
+files; `20a014ccaa19` reference.py, `2f5f57403ba7` test_reference_data.py,
+`d92860ebce71` README.md. If any differs, stop and send a screenshot. Only if
+all match:
 
 ```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/121d8216efd365009e286d51226a40e107b96aa2"
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/350f3d1ccd9a2559c1246084cb6e3ba4f464bca0"
 foreach ($f in $three) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-Invoke-WebRequest "$base/tools/aiml3559_hold_check.py" -OutFile C:/tmp/aiml3559_hold_check.py
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three C:/tmp/aiml3559_hold_check.py
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
 uv run pytest tests -q -p no:warnings | Select-Object -Last 1
 uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-uv run python C:/tmp/aiml3559_hold_check.py hds-sellntell-reference-dev
-git status --short
 ```
 
-Expect: `aeff34a3b27a` reference.py, `ba7202cdd392` test_reference_data.py,
-`64a20892de0f` README.md, `38b0440dcf21` aiml3559_hold_check.py; tests: 3 more
-passed than Part 1, the same failed; `All checks passed!`; the hold check
-prints `temporary hold: True`, `overwrite: refused (403)`, `cleaned up` and
-`HOLD CHECK OK` (it writes one scratch object outside every version folder
-and deletes it); status: three `M` and the usual dataset files. Send a
-screenshot. Do not commit yet.
+Expect: `2f7af5fd5125` reference.py, `13bfb58de52c` test_reference_data.py,
+`be88209a0a20` README.md; 949 passed, 1 failed (the same golden-wording test
+as on master), 1 xfailed; `All checks passed!`. If anything else, stop and send
+a screenshot. Only then:
+
+```powershell
+git add @three
+git commit -m "AIML-3581: upload adds a kind the stored manifest lacks when its file is given"
+git push
+git log --oneline -2
+```
+
+Expect: the new commit over `3336a13`. Send a screenshot.
+
+### Part 2 -- PR description: two lines to change
+
+In the description, replace the README bullet with:
+
+> - `upload` takes a stored manifest without one of the kinds this version reads only when that kind's file is given in the same call, so a new kind goes out data first. README: dev `upload --<newkind> <path>`; qa/stg/prod: pin it in the agent-infra release file (AIML-3569).
+
+and the first Tests bullet's start "6 new tests" with "8 new tests", adding at its end: "; `upload` adds a missing kind only when given; `check` prints the ignored kind." Then the Full suite bullet: "949 passed, 1 xfailed, 1 failed".
+
+### Part 3 -- replies (paste under each; resolve after verified)
+
+**1. Comment:** "nit: _check_manifest still returns dict[str, str], but extra-kind values are no longer validated ..."
+**File:** `app/extraction/reference.py` (lines 383-384)
+**Reply:**
+
+> Fixed: the manifest functions now return dict[str, Any], and the docstring says only the values of the kinds this version reads are checked to be versions.
+
+**2. Comment:** "nit: The description says the startup log and check both name the ignored kind ... nothing exercises main(["check", ...])"
+**File:** `tests/test_reference_data.py` (lines 162-165)
+**Reply:**
+
+> Added: a test runs main(["check", "--store", ...]) on a manifest with an extra kind and checks the "not read by this version" line and exit 0.
+
+**3. Comment:** "Reviewed the diff and checked it out ... upload cannot add it to an existing four-kind manifest ..."
+**File:** none (PR overall comment)
+**Reply:**
+
+> Thanks. Fixed as discussed on the README thread: upload now gives the data-first path on dev.
+
+**4. Comment (README thread, reply under Sainitheesh):** "Agree with option 1, scoped to dev ..."
+**File:** `evals/README.md` (lines 411-414)
+**Reply:**
+
+> Done as agreed: upload takes a stored manifest without a kind only when that kind's file is given in the same call, and still refuses one missing any other kind (test added). The README keeps the sentence and adds the dev / qa-stg-prod line with AIML-3569.
 
 ## Later (not now)
 
@@ -123,4 +154,6 @@ screenshot. Do not commit yet.
   extract() in the live flow).
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
-- AIML-3581: PR to master raised; waiting for Suresh and Sainitheesh.
+- AIML-3581: review fixes in Now (2).
+- AIML-3559 rebuild: after AIML-3581's round; its commit is rebuilt on top of
+  the AIML-3581 fix first (both change reference.py), then new dev steps.
