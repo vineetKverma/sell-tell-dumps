@@ -16,44 +16,8 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments), then two runs
 
-Dev is on `feature/AIML-3581-manifest-kinds`, nothing changed (checked).
-
-### Part 1 -- to the AIML-3338 branch, check dev's copies, take the files
-
-```powershell
-git switch feature/AIML-3338-key-v17
-git pull
-git log --oneline -1
-$files = "app/extraction/extract.py", "evals/golden_wording.py", "evals/extract_eval/run.py", "evals/README.md", "tests/test_extraction.py", "tests/test_golden_wording.py", "tests/test_prompt_rules.py", "tests/test_reference_data.py"
-foreach ($f in $files) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-```
-
-Expect: the log line is `0d0645f AIML-3338: a test holds the code rule to the
-code list`; then `2badbaf072a2` extract.py, `e228bf00fce8` golden_wording.py,
-`f6fd711235f2` run.py, `457e53fc742b` README.md, `74d82db6345a`
-test_extraction.py, `e1ee05911b3a` test_golden_wording.py, `e7b3ce7741d4`
-test_prompt_rules.py, `dbe7a5dd10ec` test_reference_data.py. If any differs,
-stop and send a screenshot. Only if all match:
-
-```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ad87f7362d0a0867f03f12a34ff7606d9ab003d8"
-foreach ($f in $files) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-foreach ($t in "codes_moved.py", "codes_rule_probe.py") { Invoke-WebRequest "$base/tools/$t" -OutFile C:/tmp/$t }
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @files C:/tmp/codes_moved.py C:/tmp/codes_rule_probe.py
-uv run pytest tests -q -p no:warnings | Select-Object -Last 1
-uvx ruff@0.14.0 check evals/golden_wording.py tests/test_golden_wording.py tests/test_reference_data.py
-uv run python -m evals.golden_wording
-git status --short
-```
-
-Expect: `21d08d1e6e78` extract.py, `b9b0adb653ad` golden_wording.py,
-`e5fdcb1af320` run.py, `7184e058348f` README.md, `ab09ecae93df`
-test_extraction.py, `ad917fe7b023` test_golden_wording.py, `a12950c539f3`
-test_prompt_rules.py, `31fc9352f63c` test_reference_data.py, `b179ee9fa6fc`
-codes_moved.py, `fd4a7c23350a` codes_rule_probe.py; tests 948 passed, 1
-xfailed (one more than before); `All checks passed!`; `0 lines hold golden
-wording`; git status: the eight files `M` and the usual dataset files. Send a
-screenshot. Do not commit.
+Part 1 done: dev on `feature/AIML-3338-key-v17` with the eight files (all
+fingerprints right); 949 passed, 1 xfailed; ruff clean; golden wording 0.
 
 ### Part 2 -- which topics left 99, and the probe (model calls, about an hour)
 
