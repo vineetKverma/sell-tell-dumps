@@ -60,12 +60,22 @@ def test_name_forms(name, line, found):
     assert gw._named(name, line) is found
 
 
-def test_a_name_that_is_an_app_command_is_not_read(tmp_path, monkeypatch):
-    case = _case("A made-up note.", {"U-01": "Cancel | | unknown; Quinn | | unknown"})
-    src = tmp_path / "x.py"
-    src.write_text("# Cancel asks for confirmation\n# met Quinn\n", encoding="utf-8")
+def test_a_command_word_is_not_read_as_a_name_only_in_a_comment_outside_the_prompt_module(tmp_path, monkeypatch):
+    # A made-up command word: the real one is also a contact's name in the key.
+    monkeypatch.setattr(gw, "_COMMANDS", frozenset({"halt"}))
+    case = _case("A made-up note.", {"U-01": "Halt | | unknown; Quinn | | unknown"})
+    lines = '# Halt in save_visit_notes asks for confirmation\n# met Quinn\nEXAMPLE = "Halt | buyer |"\n'
+    tool = tmp_path / "app" / "voice_notes_agent" / "tools.py"
+    prompt = tmp_path / "app" / "extraction" / "extract.py"
+    for path in (tool, prompt):
+        path.parent.mkdir(parents=True)
+        path.write_text(lines, encoding="utf-8")
     monkeypatch.setattr(gw, "ROOT", tmp_path)
-    assert [line for _, line, _ in gw.hits([src], [case])] == [2]      # the other name still is
+    found = {(p, line) for p, line, _ in gw.hits([tool, prompt], [case])}
+    assert found == {("app/voice_notes_agent/tools.py", 2),       # the other name still is
+                     ("app/voice_notes_agent/tools.py", 3),       # the name in code, not a comment
+                     ("app/extraction/extract.py", 1), ("app/extraction/extract.py", 2),
+                     ("app/extraction/extract.py", 3)}            # the prompt module: every line
 
 
 def test_require_data_fails_without_the_golden_set(tmp_path, monkeypatch):

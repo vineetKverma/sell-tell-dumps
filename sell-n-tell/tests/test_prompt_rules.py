@@ -139,7 +139,7 @@ def test_code_1_cues_do_not_contradict_99_guidance():
     # "The customer was quoted $4/ft by their current vendor": the bare word is not the rep's quote.
     assert "quoted" not in cues
     # The worked example in the prompt maps interest alone (no quote, no order) to 99. A
-    # quote request is code 1 by the business's answer 5, so it is not the example.
+    # quote request is code 1 by the business's quote answers, so it is not the example.
     text = " ".join(_RULES.split())
     assert "the customer is interested and will think it over, with no quote and no order" in text
     assert "interested and asked for a" not in text
@@ -149,7 +149,7 @@ def test_code_1_cues_do_not_contradict_99_guidance():
 def test_the_quote_rule_is_limited_to_that_topics_products():
     # With the cue alone the agent gave code 1 to quotes for other products in some runs
     # and not others. A quote for the topic's products
-    # is code 1, given, asked for or to be sent (the business's answers 2, 5 and 6).
+    # is code 1, given, asked for or to be sent (the business's quote answers).
     text = " ".join(_RULES.split())
     assert "a quote for THAT topic's products is code 1" in text
     assert '("gave them a quote for the appliances")' in text

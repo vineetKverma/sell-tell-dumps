@@ -240,7 +240,7 @@ def test_the_real_u04_description_still_says_or_none():
     # "or none" (the schema description the model reads), the prompt says null
     # when nothing was ordered or quoted. postprocess turns "none" into null
     # (above), so the record is right either way; the sheet's wording is for
-    # AIML-3338. When the sheet changes, this test fails: drop it then.
+    # AIML-3403. When the sheet changes, this test fails: drop it then.
     schema = json.dumps(record_model(fields_for(load_catalog(GOLDEN_DIR), "HS"), event_types=EVENT_TYPES).model_json_schema())
     u04 = schema.split("U-04 Commercial outcome:", 1)[1].split("Null when", 1)[0]
     assert "or none." in u04
@@ -332,7 +332,9 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert 'and null when the rep says nothing was ordered' in p and '"none"' not in p   # U-04: postprocess drops "none"
     assert '"name | role | authority"' in p and "a job title is not buying authority" in p   # contact (U-01)
     flat = " ".join(p.split())
-    assert "when that leaves nobody, the contact is the person the rep came for" in flat
+    # the person the rep came for only when nobody at all was reached: not beside an unnamed person met
+    assert ("when the rep reached nobody at all, not even someone left unnamed, the contact is the "
+            "person the rep came for") in flat
     assert "The front desk or another gatekeeper is not a contact" in flat
     # without it an unnamed person read as nobody met: On-site visit, no contact outcome
     assert "still counts as met for the event type and the contact outcome (U-02)" in flat
@@ -667,11 +669,11 @@ def test_the_prompt_limits_code_1_to_a_quote_for_that_topic():
     assert ("A quote is code 1 only when it is for that topic's products: one the rep has given, "
             "one the customer asked for, or one the rep will send.") in p
     assert "A quote for other products, or the rep asking the customer to order, is not code 1." in p
-    assert "sent later" not in p                     # the rule before the business's answers 5 and 6
+    assert "sent later" not in p                     # the rule before the business's quote answers
 
 
-def test_the_prompt_carries_answers_3_and_7_with_the_guideline_control():
-    # The business's answers 3 and 7 (AIML-3338): another brand or vendor preferred, by the
+def test_the_prompt_carries_the_preferred_vendor_answer_with_the_guideline_control():
+    # The business's answer on a preferred brand or vendor (AIML-3338): another brand or vendor preferred, by the
     # customer or its owners, is code 5, not 7. Control: a stated guideline stays 7.
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES, event_rule=EVENT_TYPES.rule).split())
     assert ("Another brand or vendor that the customer, or its owners, prefer or have chosen "
@@ -680,8 +682,8 @@ def test_the_prompt_carries_answers_3_and_7_with_the_guideline_control():
     assert "code 5, not 7" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())   # codes only when asked
 
 
-def test_the_prompt_carries_answer_8_with_the_product_range_control():
-    # The business's answer 8 (AIML-3338): other models of the campaign's own kind, talked
+def test_the_prompt_carries_the_unavailable_models_answer_with_the_product_range_control():
+    # The business's answer on substitute models (AIML-3338): other models of the campaign's own kind, talked
     # about because the usual ones are unavailable, are discussed. Control: a different
     # product range is still not.
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
@@ -703,15 +705,18 @@ def test_the_prompt_carries_the_business_answers_on_contacts_and_orders():
 
 
 def test_the_codes_rule_carries_the_quote_and_order_answers():
-    # The business's answers (AIML-3338): a contract elsewhere is 4, an order before the visit 10,
-    # a refusal's reason wins over a quote, no fitting reason or a program sign-up is 3,
-    # and an order wins over code 1. Codes only when the run asks for them.
+    # The business's answers (AIML-3338): a contract elsewhere is 4, an order before the visit 10
+    # and a later one not 2, a program sign-up 3, a refusal's reason wins over a quote and no
+    # fitting reason is 3, and an order wins over code 1. Codes only when the run asks for them.
     p = " ".join(build_prompt(NOTE, PLANNED, "HS", dispositions=CODES, event_rule=EVENT_TYPES.rule).split())
     assert "a customer under contract with another supplier is code 4, not 5." in p
-    assert "An order placed during the visit is code 2; one placed before it is code 10." in p
+    assert ("An order placed during the visit is code 2; one placed before it is code 10; one the customer "
+            "will place later is not code 2.") in p
     assert ("Codes 1 and 2 need the customer's positive response: when the customer refuses or objects, the "
             "reason's code wins over a quote or anything the rep did (too expensive is code 8)") in p
-    assert "a refusal with no reason that fits a code is code 3. A program or rebate sign-up is code 3." in p
+    assert "a refusal with no reason that fits a code is code 3." in p
+    # a sign-up on its own, before the refusal sentence: it is no kind of refusal
+    assert p.index("A program or rebate sign-up is code 3.") < p.index("Codes 1 and 2 need")
     assert "When the rep states several positive outcomes, code 2 wins over code 1." in p
     assert "is code 10" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
 
@@ -723,7 +728,8 @@ def test_the_codes_the_rule_names_mean_what_it_says():
               4: "Contracted to buy from competitor", 5: "Buying from preferred vendor already",
               7: "Does not meet brand/property guidelines", 8: "Pricing concerns",
               10: "Customer recently purchased related item(s)", 99: "Outcome not covered - needs manual review"}
-    named = {int(n) for pair in re.findall(r"code (?:is )?(\d+)|codes (\d+)|and (\d+) need", CODES_RULE, re.I)
+    text = " ".join(CODES_RULE.split())                     # a wrap between "code" and its number
+    named = {int(n) for pair in re.findall(r"code (?:is )?(\d+)|codes (\d+)|and (\d+) need", text, re.I)
              for n in pair if n}
     assert named == set(labels)                              # a code added to the rule is added here
     codes = {c: text.split(" (e.g. ")[0] for c, text in bundled_codes().items()}

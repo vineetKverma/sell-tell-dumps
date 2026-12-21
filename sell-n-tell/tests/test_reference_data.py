@@ -491,6 +491,21 @@ def test_the_eval_stops_when_the_catalog_and_the_golden_priorities_differ(store,
         run._reference_and_priorities("")
 
 
+def test_the_eval_stops_when_the_reference_codes_differ_from_the_repos(store, monkeypatch, capsys):
+    # imported here: the runner imports the model client
+    from evals.extract_eval import run  # noqa: PLC0415
+    loaded = load_reference(store)
+    same = store.root / "same.yaml"
+    same.write_text(store.read("dispositions/v1/dispositions.yaml").decode("utf-8"), encoding="utf-8")
+    monkeypatch.setattr(run, "DISPOSITIONS", same)
+    run._stop_on_other_codes(loaded)                                  # the same codes: the run goes on
+    same.write_text(store.read("dispositions/v1/dispositions.yaml").decode("utf-8")
+                    .replace("Create Opportunity", "Create Lead"), encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"^2$"):                     # exit 2: INVALID
+        run._stop_on_other_codes(loaded)
+    assert "INVALID: reference dispositions v1 differ from same.yaml for codes [1]" in capsys.readouterr().out
+
+
 # --- review round 1 ---------------------------------------------------------
 
 @pytest.mark.parametrize("text", [

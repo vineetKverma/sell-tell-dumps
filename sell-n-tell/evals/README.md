@@ -57,11 +57,12 @@ discussed, code 5); material or a voicemail left with no one spoken to is not
 discussed. A quote for that topic's products is code 1, whether the rep gave
 it, the customer asked for it or the rep will send it; a quote for other
 products, or asking for an order, is not. `extract()` states the topic rule
-and the quote rule. From AIML-3338 it also states the business's answers 3
-and 7 (another brand or vendor the customer or its owners prefer or chose
-is code 5; code 7 only for a stated brand or property guideline) and 8
-(other models of the campaign's own kind, talked about because the usual
-ones are unavailable, are discussed; a different product range is not).
+and the quote rule. From AIML-3338 it also states the business's answers on
+a preferred vendor (another brand or vendor the customer or its owners prefer
+or chose is code 5; code 7 only for a stated brand or property guideline) and
+on substitute models (other models of the campaign's own kind, talked about
+because the usual ones are unavailable, are discussed; a different product
+range is not).
 The agent's prompt states none of the three (code 5's cues are about
 vendors): on the golden set it gives HL-010 code 5 in 2 of 5 runs,
 `extract()` (before these answers) in every repeat.
@@ -417,7 +418,10 @@ only when the whole set it would name loads. Two uploads at once cannot undo
 each other: the second to finish is refused and says to run again. `check` and
 `upload` also print `NOTE:` lines for what they accept but you may want to fix
 (campaign rows tagged with no known vertical, a title listed twice for one
-vertical, codes that differ from the agent's own file). The first upload needs
+vertical, codes that differ from the agent's own file). An `extract_eval` run
+with `--dispositions` does not go on with such codes: it stops INVALID (exit 2)
+before any call, as the outcome-code rule in the prompt names codes by meaning
+and a test holds that rule to the repo's file. The first upload needs
 all four (`--campaigns`, `--catalog <folder>`, `--event-types
 reference_seed/event_types.yaml`, `--dispositions
 app/voice_notes_agent/resources/dispositions.yaml`).
@@ -486,8 +490,9 @@ quoted string (either quote) against the key values, and every line
 (comments, multi-line strings, YAML) for a key's contact, competitor or
 next-step owner name (as written, in Title Case or capitals, with "'s"; a
 name of two words or more in any case -- a one-word name in lower case is
-not read, as several are also words, nor one that is an app command such as
-"cancel") and five words in a row from a note.
+not read, as several are also words, nor the voice agent's skip intent's
+word in a code comment outside `app/extraction/`) and five words in a row
+from a note.
 It prints file, line and case ids, never the line, the note or the value.
 The eval runners (`evals.extract_eval.run`, `evals.agent_eval.run`), which
 need the golden set anyway, run it before any model call and stop INVALID

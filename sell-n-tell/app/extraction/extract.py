@@ -174,9 +174,10 @@ RULES = """- Topics: give one entry for every planned topic, with its label copi
   with, in person, by phone or by email, one item each, "; " between them ("Alex | |
   unknown; | store manager | orders"). The front desk or another gatekeeper is not a
   contact, nor is a person the rep names but did not reach (out, at lunch, no longer
-  there) -- but when that leaves nobody, the contact is the person the rep came for ("Dana
-  was out today"). Someone the rep gives neither a name nor a role for is not written
-  here, but still counts as met for the event type and the contact outcome (U-02). Leave
+  there) -- but when the rep reached nobody at all, not even someone left unnamed, the
+  contact is the person the rep came for ("Dana was out today"). Someone the rep gives
+  neither a name nor a role for is not written here, but still counts as met for the
+  event type and the contact outcome (U-02). Leave
   name or role empty when the rep does not say it ("Alex | | unknown", "| store manager |
   unknown"). Authority is "orders" or "approves" only when the rep says that person orders
   or approves ("the filters she orders", "sent to Pat for approval"), "neither" when the
@@ -225,11 +226,11 @@ CODES_RULE = """- Outcome codes: for each discussed topic, choose the code below
   vendor that the customer, or its owners, prefer or have chosen is code 5, not 7; code 7
   is only for a product that fails a stated brand or property guideline; a customer under
   contract with another supplier is code 4, not 5. An order placed during the visit is
-  code 2; one placed before it is code 10. Codes 1 and 2 need the customer's positive
+  code 2; one placed before it is code 10; one the customer will place later is not code
+  2. A program or rebate sign-up is code 3. Codes 1 and 2 need the customer's positive
   response: when the customer refuses or objects, the reason's code wins over a quote or
   anything the rep did (too expensive is code 8), and a refusal with no reason that fits a
-  code is code 3. A program or rebate sign-up is code 3. When the rep states several
-  positive outcomes, code 2 wins over code 1."""
+  code is code 3. When the rep states several positive outcomes, code 2 wins over code 1."""
 
 
 def build_prompt(note: str, planned: list[str], vertical: str,

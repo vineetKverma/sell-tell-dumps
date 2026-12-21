@@ -44,6 +44,7 @@ if str(ROOT) not in sys.path:
 
 from app.extraction import DISCUSSED, EventTypes, extract, fields_for  # noqa: E402
 from app.extraction.catalog import VERTICALS  # noqa: E402
+from app.extraction.dispositions import DISPOSITIONS, parse_dispositions  # noqa: E402
 from app.extraction.reference import BUCKET_ENV, ReferenceDataError, load_reference, open_store  # noqa: E402
 from evals import golden_wording  # noqa: E402
 from evals.agent_eval.baseline import compare as compare_to_baseline  # noqa: E402
@@ -301,6 +302,21 @@ def _stop_on_golden_wording(sets: list[str]) -> None:
         raise SystemExit(2)
 
 
+def _stop_on_other_codes(reference) -> None:
+    """The outcome-code rule in extract()'s prompt gives code numbers a meaning,
+    and a test holds it to the repo's dispositions.yaml. Codes in the reference
+    data that differ from that file would have the rule contradict the list
+    printed under it: the run is INVALID (exit 2) before any call."""
+    bundled = parse_dispositions(DISPOSITIONS.read_text(encoding="utf-8"))
+    ours = reference.dispositions
+    differ = sorted(c for c in bundled.keys() | ours.keys() if bundled.get(c) != ours.get(c))
+    if differ:
+        print(f"INVALID: reference dispositions {reference.versions['dispositions']} differ from "
+              f"{DISPOSITIONS.name} for codes {differ}: the outcome-code rule names codes by meaning",
+              flush=True)
+        raise SystemExit(2)
+
+
 def _reference_and_priorities(spec: str):
     """The reference data, and the golden set's priorities that score it. A
     missing or malformed file stops the run here, naming it, before any call;
@@ -374,6 +390,8 @@ def main() -> None:
         from evals.agent_eval.judge import Judge
         catalog = reference.catalog
         registry = None if args.no_descriptions else reference.registry
+        if args.dispositions:
+            _stop_on_other_codes(reference)
         dispositions = reference.dispositions if args.dispositions else None
         client, judge = _client(args.location), Judge(model=args.judge_model)
         out = RUNS / f"extract-{datetime.now().strftime('%Y%m%d-%H%M%S')}"

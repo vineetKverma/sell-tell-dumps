@@ -60,9 +60,11 @@ _SHORT = 3          # a part shorter than this, or with no letter, is not compar
 _NAMED = {"U-01": 0, "U-06": 0, "U-09": 1}     # the part of each item that is a name
 # An owner that is the rep, or no one, is no name.
 _NOT_NAMES = frozenset({"rep", "the rep", "sales rep", "me", "we", "us", "unknown", "customer"})
-# The app's own commands: a code comment or prompt may start with one, so a
-# name that is also one of these is not read as a name.
-_COMMANDS = frozenset({"save", "skip", "cancel", "discard"})
+# The voice agent's "skip" intent: a code comment may start with it ("# Skip in
+# save_visit_notes ..."), so a contact of that name is not read in a comment line.
+# It still is in every other line, and anywhere in extract()'s prompt module.
+_COMMANDS = frozenset({"skip"})
+_PROMPT_MODULE = "app/extraction/"
 
 
 def _words(text: str) -> list[str]:
@@ -88,14 +90,17 @@ def hits(files: list[Path], cases) -> list[tuple[str, int, list[str]]]:
     names = {(i, n) for i, f, v in raw if f in _NAMED and "|" in v
              for item in v.split(";") for parts in [item.split("|")] if len(parts) > _NAMED[f]
              for n in [parts[_NAMED[f]].strip()] if len(n) >= _SHORT
-             and n.lower() not in _NOT_NAMES | _COMMANDS}
+             and n.lower() not in _NOT_NAMES}
     titles = {_flat(t) for c in cases for t in c.planned_topics}
     out = []
     for path in files:
+        prompt = path.relative_to(ROOT).as_posix().startswith(_PROMPT_MODULE)
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             ids = {i for a, b in _QUOTED.findall(line) for i in _found(a or b, values, titles)}
             ids |= _runs(line, notes, titles)
-            ids |= {i for i, name in names if _named(name, line)}
+            command_ok = not prompt and line.lstrip().startswith("#")
+            ids |= {i for i, name in names
+                    if _named(name, line) and not (command_ok and name.lower() in _COMMANDS)}
             if ids:
                 out.append((path.relative_to(ROOT).as_posix(), n, sorted(ids)))
     return out
