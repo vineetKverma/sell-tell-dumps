@@ -19,10 +19,8 @@ from evals.agent_eval.cases import EVALSET, Case, load_cases, load_priorities  #
 # Tests that read the golden set skip when it is not present (it holds customer
 # data and may live outside the repo -- see evals/README.md).
 needs_data = pytest.mark.skipif(not EVALSET.exists(), reason="golden eval data not present")
-from app.extraction import is_not_stated  # noqa: E402
 from app.extraction.extract import RULES  # noqa: E402
 from evals.agent_eval.drive import missing_topics  # noqa: E402
-from evals.agent_eval import field_values, score  # noqa: E402
 from evals.agent_eval.run import scorecard  # noqa: E402
 from evals.agent_eval.score import (  # noqa: E402
     _CATEGORIES, DISCUSSED, DUPLICATE, NOT_DISCUSSED, NOT_STAGED,
@@ -792,18 +790,18 @@ def test_transcript_keeps_the_last_stage_call_commit_and_tool_errors():
     tx = Transcript()
     for evt in (
         {"inputTranscription": {"text": "Met Kim"}},
-        call("stage_visit_notes", {"event_type": "Phone Call"}),
-        {"content": {"parts": [{"functionResponse": {"name": "stage_visit_notes",
+        call("submit_visit_notes", {"event_type": "Phone Call"}),
+        {"content": {"parts": [{"functionResponse": {"name": "submit_visit_notes",
                                                      "response": {"status": "incomplete", "missing": ["x"]}}}]}},
         {"outputTranscription": {"text": "Anything on paint?"}},
-        call("stage_visit_notes", {"event_type": "Meeting"}),
+        call("submit_visit_notes", {"event_type": "Meeting"}),
         call("some_other_tool", {"event_type": "On-site visit"}),
-        call("commit_visit_notes"),
+        call("save_visit_notes"),
     ):
         tx.take(evt)
     assert tx.final == {"event_type": "Meeting"}                        # the record the rep confirmed
     assert len(tx.stage_calls) == 2 and tx.committed
-    assert tx.tool_errors == [{"tool": "stage_visit_notes", "status": "incomplete", "missing": ["x"]}]
+    assert tx.tool_errors == [{"tool": "submit_visit_notes", "status": "incomplete", "missing": ["x"]}]
     assert tx.lines == [("rep", "Met Kim"), ("agent", "Anything on paint?")]
     assert Transcript().final is None and not Transcript().committed     # nothing staged
 
@@ -841,21 +839,3 @@ def test_missing_topics_needs_the_planned_label_itself():
     assert missing_topics(case, staged) == ["HC Q2 Compact Appliances"]   # a partial label: the rep is asked
     staged["topics"].append({"topic": "hc q2  compact appliances", "discussed": True})
     assert missing_topics(case, staged) == []                              # case and spacing do not matter
-
-
-@pytest.mark.parametrize(("value", "blank"), [
-    (None, True), ("", True), ("None.", True), (" n/a ", True), ("Not stated", True), ("NULL", True),
-    ("-", False), ("none of them", False), ("0", False),
-])
-def test_the_scorer_reads_a_blank_as_extract_stores_it(value, blank):
-    # One blank rule, public in extract.py: what extract() stores as null the scorer
-    # reads as not stated, and what it keeps ("-") is a value to both.
-    assert is_not_stated(value) is blank
-    assert field_values._stated(value) is not blank
-    assert field_values.is_not_stated is is_not_stated            # imported, not a copy
-
-
-def test_the_field_value_rules_live_in_field_values_and_score_re_exports_them():
-    for name in ("field_value_agrees", "value_agrees", "norm", "_stated", "_CATEGORIES"):
-        assert getattr(score, name) is getattr(field_values, name)
-

@@ -80,7 +80,7 @@ def scorecard(name: str, runs: list[dict], per_case: list[list[dict]], meta: dic
     allr = last["all"]
     lines += ["", "## Must-capture fields by priority", ""]
     if not allr["fields_captured"]:
-        lines += ["**Not captured.** The agent's `stage_visit_notes` call has no "
+        lines += ["**Not captured.** The agent's `submit_visit_notes` call has no "
                   "`must_capture` argument yet, so every stated field counts as missed. "
                   "Recall below is the gap the vertical build has to close.", ""]
     lines += ["| priority | stated in notes | captured | recall | precision | fabrication | value accuracy |",

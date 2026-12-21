@@ -6,11 +6,11 @@ pauses to trigger Server VAD, and validates the entire 10-gate audio/ADK pipelin
   1. WebSocket handshake & live_ready signal
   2. Upstream PCM audio delivery (16kHz 16-bit mono chunks)
   3. Real-time Gemini Live input transcription (inputTranscription)
-  4. Tool call generation (stage_visit_notes)
+  4. Tool call generation (submit_visit_notes)
   5. Backend tool execution & staging validation
   6. Conversational summary readback via 24kHz native audio (inlineData)
   7. Turn completion and user confirmation
-  8. Commit tool invocation (commit_visit_notes)
+  8. Save tool invocation (save_visit_notes)
   9. In-process dictation workflow commit gate
  10. Post-commit closing statement delivery
 
@@ -497,7 +497,7 @@ class AudioStreamTester:
                 if self.pending_function_calls > 0:
                     self.pending_function_calls -= 1
                 print(f"    [TOOL_RESP] {name} -> status: {resp.get('status')}")
-                if name == "commit_visit_notes" and resp.get("status") in ("committed", "success"):
+                if name == "save_visit_notes" and resp.get("status") in ("committed", "success"):
                     self.commit_succeeded = True
 
             if part.get("inlineData"):
@@ -532,36 +532,36 @@ class AudioStreamTester:
 
     def _verify_assertions(self) -> bool:
         """Check all required test invariants and print checklist."""
-        staging_calls = [c for c in self.tool_calls if c["name"] == "stage_visit_notes"]
+        staging_calls = [c for c in self.tool_calls if c["name"] == "submit_visit_notes"]
         has_staging_call = len(staging_calls) > 0
         has_staging_resp = any(
-            r["name"] == "stage_visit_notes" and r.get("response", {}).get("status") == "staged"
+            r["name"] == "submit_visit_notes" and r.get("response", {}).get("status") == "staged"
             for r in self.tool_responses
         )
-        has_commit_call = any(c["name"] == "commit_visit_notes" for c in self.tool_calls)
+        has_commit_call = any(c["name"] == "save_visit_notes" for c in self.tool_calls)
 
         assertions = [
             ("WebSocket connected to /ws endpoint", self.connected_ok),
             ("Received 'live_ready' signal from server", self.live_ready_received),
             (f"Streamed upstream audio chunks ({self.upstream_chunks_sent} chunks, {self.upstream_bytes_sent}B)", self.upstream_chunks_sent > 50),
             ("Gemini transcribed spoken input (inputTranscription)", len(self.input_transcriptions) > 0),
-            ("Gemini invoked stage_visit_notes tool", has_staging_call),
-            ("Backend validated & returned stage_visit_notes with status: staged", has_staging_resp),
+            ("Gemini invoked submit_visit_notes tool", has_staging_call),
+            ("Backend validated & returned submit_visit_notes with status: staged", has_staging_resp),
             (f"Received native 24kHz audio chunks ({self.downstream_audio_chunks} chunks, {self.downstream_audio_bytes}B)", self.downstream_audio_chunks > 0),
-            ("Gemini invoked commit_visit_notes tool", has_commit_call),
+            ("Gemini invoked save_visit_notes tool", has_commit_call),
             ("Commit passed all workflow gates (status: committed)", self.commit_succeeded),
             ("Closing spoken audio was delivered post-commit", len(self.post_commit_output_transcriptions) > 0 or self.post_commit_audio_chunks > 0),
         ]
 
         if self.scenario_name == "correction":
-            staging_responses = [r for r in self.tool_responses if r["name"] == "stage_visit_notes"]
+            staging_responses = [r for r in self.tool_responses if r["name"] == "submit_visit_notes"]
             last_staging_resp = staging_responses[-1] if staging_responses else None
             last_staging_status_ok = (
                 last_staging_resp is not None
                 and last_staging_resp.get("response", {}).get("status") == "staged"
             )
-            stage_indices = [i for i, r in enumerate(self.tool_responses) if r["name"] == "stage_visit_notes"]
-            commit_resp_indices = [i for i, r in enumerate(self.tool_responses) if r["name"] == "commit_visit_notes"]
+            stage_indices = [i for i, r in enumerate(self.tool_responses) if r["name"] == "submit_visit_notes"]
+            commit_resp_indices = [i for i, r in enumerate(self.tool_responses) if r["name"] == "save_visit_notes"]
             ordering_ok = (
                 bool(stage_indices and commit_resp_indices)
                 and stage_indices[-1] < commit_resp_indices[0]

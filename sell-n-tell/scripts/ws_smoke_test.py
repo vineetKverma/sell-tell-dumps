@@ -98,7 +98,7 @@ SCENARIOS: dict[str, list[str]] = {
         "Save.",
     ],
     # AIML-2703 AC#3. The correction shapes the ticket names, one per scenario,
-    # because they exercise different paths through stage_notes: `correction`
+    # because they exercise different paths through prepare_draft: `correction`
     # above changes a top-level field (event_type), and the three below change a
     # topic's disposition, restate the summary, and add a topic that was never
     # staged.
@@ -205,7 +205,7 @@ def _summarize_event(evt: dict) -> str | None:
 # that it has finished and send the next scripted turn.
 QUIET_PERIOD_S = 3.0
 # After the LAST scripted turn the agent often still owes trailing work --
-# e.g. speaking the closing_statement after commit_visit_notes returns, which
+# e.g. speaking the closing_statement after save_visit_notes returns, which
 # needs another beat (and may need main.py's auto-continue nudge to land).
 # Closing the socket at the normal quiet period cuts that off and the
 # scenario ends with no commit for reasons that have nothing to do with the
@@ -437,10 +437,10 @@ async def run_scenario(
             elif part.get("functionResponse"):
                 tool_responses.append(part["functionResponse"])
 
-    staging_calls = [c for c in tool_calls if c.get("name") == "stage_visit_notes"]
-    staging_resps = [r for r in tool_responses if r.get("name") == "stage_visit_notes"]
-    commit_calls = [c for c in tool_calls if c.get("name") == "commit_visit_notes"]
-    commit_resps = [r for r in tool_responses if r.get("name") == "commit_visit_notes"]
+    staging_calls = [c for c in tool_calls if c.get("name") == "submit_visit_notes"]
+    staging_resps = [r for r in tool_responses if r.get("name") == "submit_visit_notes"]
+    commit_calls = [c for c in tool_calls if c.get("name") == "save_visit_notes"]
+    commit_resps = [r for r in tool_responses if r.get("name") == "save_visit_notes"]
 
     has_staging_call = bool(staging_calls)
     has_staging_resp = any(
@@ -451,21 +451,21 @@ async def run_scenario(
         for r in commit_resps
     )
 
-    stage_indices = [i for i, r in enumerate(tool_responses) if r.get("name") == "stage_visit_notes"]
-    commit_indices = [i for i, r in enumerate(tool_responses) if r.get("name") == "commit_visit_notes"]
+    stage_indices = [i for i, r in enumerate(tool_responses) if r.get("name") == "submit_visit_notes"]
+    commit_indices = [i for i, r in enumerate(tool_responses) if r.get("name") == "save_visit_notes"]
 
     scenario_passed = True
     assertions: list[tuple[str, bool]] = [
-        ("Gemini invoked stage_visit_notes", has_staging_call),
-        ("stage_visit_notes returned status: staged", has_staging_resp),
+        ("Gemini invoked submit_visit_notes", has_staging_call),
+        ("submit_visit_notes returned status: staged", has_staging_resp),
     ]
 
     expect_commit = EXPECT_COMMIT.get(scenario, False)
     if expect_commit:
-        assertions.append(("Gemini invoked commit_visit_notes", bool(commit_calls)))
-        assertions.append(("commit_visit_notes returned status: success", has_commit_success))
+        assertions.append(("Gemini invoked save_visit_notes", bool(commit_calls)))
+        assertions.append(("save_visit_notes returned status: success", has_commit_success))
 
-    # All correction scenarios must re-stage (at least 2 stage_visit_notes calls with status: staged)
+    # All correction scenarios must re-stage (at least 2 submit_visit_notes calls with status: staged)
     # and the re-stage must strictly precede the commit call.
     is_correction = scenario.startswith("correction")
     if is_correction:
@@ -475,14 +475,14 @@ async def run_scenario(
         two_stages_ok = len(staging_calls) >= 2 and staged_ok_count >= 2
         assertions.append(
             (
-                f"Correction scenario re-staged notes (>= 2 stage_visit_notes with status: staged; got {len(staging_calls)} calls, {staged_ok_count} staged)",
+                f"Correction scenario re-staged notes (>= 2 submit_visit_notes with status: staged; got {len(staging_calls)} calls, {staged_ok_count} staged)",
                 two_stages_ok,
             )
         )
         if expect_commit and commit_indices and stage_indices:
             ordering_ok = stage_indices[-1] < commit_indices[0]
             assertions.append(
-                ("Final stage_visit_notes strictly preceded commit_visit_notes", ordering_ok)
+                ("Final submit_visit_notes strictly preceded save_visit_notes", ordering_ok)
             )
 
     # Specific assertions per correction variant:
@@ -513,7 +513,7 @@ async def run_scenario(
             and resp_body.get("missing_topics") == []
         )
         assertions.append(
-            ("Final stage_visit_notes satisfied coverage gate (all_topics_covered=True, missing_topics=[])", topics_covered)
+            ("Final submit_visit_notes satisfied coverage gate (all_topics_covered=True, missing_topics=[])", topics_covered)
         )
 
     print("\nOutcome Assertions:")

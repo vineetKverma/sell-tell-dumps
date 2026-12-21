@@ -35,7 +35,7 @@ KEY = {"event_type": "Meeting", "topics": TOPICS, "contested": [],
 
 
 def inv(args: dict | None, text: str = "Met Quinn, quoted ranges.") -> Invocation:
-    calls = [types.FunctionCall(name="stage_visit_notes", args=args)] if args is not None else []
+    calls = [types.FunctionCall(name="submit_visit_notes", args=args)] if args is not None else []
     return Invocation(user_content=types.Content(role="user", parts=[types.Part(text=text)]),
                       intermediate_data=IntermediateData(tool_uses=calls))
 
@@ -81,8 +81,8 @@ def test_no_stage_call_fails_and_nothing_to_score_is_not_evaluated():
 
 
 def test_the_last_stage_call_is_the_one_scored():
-    first = types.FunctionCall(name="stage_visit_notes", args={"event_type": "Phone Call", "topics": []})
-    last = types.FunctionCall(name="stage_visit_notes", args={"event_type": "Meeting", "topics": TOPICS[:1]})
+    first = types.FunctionCall(name="submit_visit_notes", args={"event_type": "Phone Call", "topics": []})
+    last = types.FunctionCall(name="submit_visit_notes", args={"event_type": "Meeting", "topics": TOPICS[:1]})
     actual = [Invocation(user_content=types.Content(role="user", parts=[types.Part(text="n")]),
                          intermediate_data=IntermediateData(tool_uses=[first, last]))]
     assert m.event_type_accuracy(METRIC, actual, EXPECTED).overall_score == 1.0

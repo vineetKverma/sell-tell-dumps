@@ -15,14 +15,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from google.genai import types
 from starlette.websockets import WebSocketDisconnect
 
-from . import notes_workflow, turn_guard
 from .config import (
     VOICE_NOTES_MAX_SILENCE_PROMPTS,
     VOICE_NOTES_SILENCE_TIMEOUT_SECONDS,
@@ -64,6 +65,8 @@ class SilenceWatchdog:
         max_unverified_grace_s: float = _DEFAULT_MAX_UNVERIFIED_GRACE_S,
         tool_execution_timeout_s: float = _DEFAULT_TOOL_EXECUTION_TIMEOUT_S,
         max_consecutive_errors: int = _DEFAULT_MAX_CONSECUTIVE_ERRORS,
+        is_staged_fn: Callable[[], bool] | None = None,
+        on_abandon: Callable[[], Awaitable[None] | None] | None = None,
     ) -> None:
         self.session_id = session_id
         self.silence_timeout_s = (
@@ -88,7 +91,10 @@ class SilenceWatchdog:
         self.is_tool_executing = False
         self._tool_start_time = 0.0
         self.is_committed = False
+        self.is_staged = False
         self.is_closed = False
+        self._is_staged_fn = is_staged_fn
+        self._on_abandon = on_abandon
         self._last_activity_time = time.monotonic()
         self._voice_grace_until = 0.0
         self._cumulative_grace_budget_remaining_s = max_unverified_grace_s
@@ -199,6 +205,15 @@ class SilenceWatchdog:
         self.user_spoke_event.set()
         self.wake_event.set()
 
+    def on_notes_staged(self) -> None:
+        """Called when draft notes are staged and awaiting confirmation."""
+        self.is_staged = True
+
+    def _has_staged_notes(self) -> bool:
+        if self._is_staged_fn is not None:
+            return bool(self._is_staged_fn())
+        return self.is_staged
+
     def get_effective_max_prompts(self) -> int:
         """Return maximum silence prompts for the current session state.
 
@@ -206,15 +221,13 @@ class SilenceWatchdog:
         exactly one reminder before closing (2 cycles total: reminder + closing).
         Otherwise, falls back to self.max_silence_prompts.
         """
-        staged = notes_workflow.get_staged(self.session_id)
-        if staged is not None:
+        if self._has_staged_notes():
             return min(2, self.max_silence_prompts)
         return self.max_silence_prompts
 
     def build_nudge_prompt(self, count: int, is_final: bool) -> str:
         """Construct context-aware prompt text for Gemini Live."""
-        staged = notes_workflow.get_staged(self.session_id)
-        if staged is None:
+        if not self._has_staged_notes():
             return self._build_unstaged_prompt(count, is_final)
         return self._build_staged_prompt(count, is_final)
 
@@ -251,7 +264,7 @@ class SilenceWatchdog:
                 "Say EXACTLY out loud: 'I haven't heard back from you, so I've "
                 "left your notes unsaved. You can review or complete them anytime.' "
                 "Say goodbye, and do not say anything further. "
-                "Do NOT call commit_visit_notes or any other tools."
+                "Do NOT call save_visit_notes or any other tools."
             )
         if count == 1:
             return (
@@ -259,13 +272,13 @@ class SilenceWatchdog:
                 "Politely remind the user out loud that you are waiting for their "
                 "confirmation to save the staged notes or make any changes. "
                 "Keep it concise (1-2 sentences). "
-                "Do NOT call commit_visit_notes or any other tools."
+                "Do NOT call save_visit_notes or any other tools."
             )
         return (
             "(automated check-in) The user is still silent. Prompt the user "
             "again out loud, asking if they would like you to save the staged "
             "notes or if they need any adjustments. Keep it concise "
-            "(1-2 sentences). Do NOT call commit_visit_notes or any other tools."
+            "(1-2 sentences). Do NOT call save_visit_notes or any other tools."
         )
 
     async def _wait_for_agent_turn(self) -> None:
@@ -384,6 +397,16 @@ class SilenceWatchdog:
                     self.session_id,
                 )
                 self.is_closed = True
+                if self._on_abandon is not None:
+                    try:
+                        res = self._on_abandon()
+                        if inspect.isawaitable(res):
+                            await res
+                    except Exception:
+                        logger.exception(
+                            "SilenceWatchdog(session_id=%s): on_abandon callback failed",
+                            self.session_id,
+                        )
                 try:
                     await websocket.close(
                         code=1000, reason="inactivity_timeout"
@@ -418,11 +441,6 @@ class SilenceWatchdog:
             self._last_activity_time = max(
                 self._last_activity_time, time.monotonic()
             )
-            return False
-
-        if turn_guard.needs_readback_nudge(self.session_id):
-            self._last_activity_time = time.monotonic()
-            await asyncio.sleep(_READBACK_CHECK_INTERVAL_S)
             return False
 
         now = time.monotonic()

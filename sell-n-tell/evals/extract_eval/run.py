@@ -121,7 +121,7 @@ def score_row(case, record: dict | None, codes: bool = False) -> dict:
 
 
 def to_scorer_args(record: dict | None) -> dict | None:
-    """extract()'s record in the shape the scorer reads (the stage_visit_notes
+    """extract()'s record in the shape the scorer reads (the submit_visit_notes
     arguments). Only a confirmed ``discussed`` topic counts as discussed."""
     if record is None:
         return None

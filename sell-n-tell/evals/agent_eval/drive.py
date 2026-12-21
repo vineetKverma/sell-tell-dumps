@@ -14,7 +14,7 @@ The rep's side of the conversation is scripted and deterministic:
      Repeated at most MAX_COVERAGE_ROUNDS times.
   3. "Yes, that's right. Save it." -- so the record is committed.
 
-What is scored is the arguments of the LAST ``stage_visit_notes`` call: the
+What is scored is the arguments of the LAST ``submit_visit_notes`` call: the
 record the rep was asked to confirm.
 """
 
@@ -59,9 +59,9 @@ class Transcript:
                 self.lines.append((who, text))
         for part in ((evt.get("content") or {}).get("parts") or []):
             fc = part.get("functionCall")
-            if fc and fc.get("name") == "stage_visit_notes":
+            if fc and fc.get("name") == "submit_visit_notes":
                 self.stage_calls.append(fc.get("args") or {})
-            elif fc and fc.get("name") == "commit_visit_notes":
+            elif fc and fc.get("name") == "save_visit_notes":
                 self.committed = True
             fr = part.get("functionResponse")
             if fr:

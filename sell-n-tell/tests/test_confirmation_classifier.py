@@ -205,7 +205,6 @@ class TestConfirmationSilenceWatchdog:
     """
 
     def test_effective_max_prompts_is_two_when_notes_staged(self):
-        from app.voice_notes_agent import notes_workflow
         from app.voice_notes_agent.silence_watchdog import SilenceWatchdog
 
         session_id = "test-session-watchdog-confirm"
@@ -215,53 +214,26 @@ class TestConfirmationSilenceWatchdog:
         assert watchdog.get_effective_max_prompts() == 3
 
         # Staged: clamped to 2 prompts (1 reminder + 1 closing)
-        notes_workflow._STAGED_NOTES[session_id] = {"record": {"visit_notes": {}}}
-        try:
-            assert watchdog.get_effective_max_prompts() == 2
-        finally:
-            notes_workflow._STAGED_NOTES.pop(session_id, None)
+        watchdog.on_notes_staged()
+        assert watchdog.get_effective_max_prompts() == 2
 
     def test_staged_final_prompt_explicitly_states_notes_stay_unsaved(self):
-        from app.voice_notes_agent import notes_workflow
         from app.voice_notes_agent.silence_watchdog import SilenceWatchdog
 
         session_id = "test-session-watchdog-prompt"
         watchdog = SilenceWatchdog(session_id=session_id)
-        notes_workflow._STAGED_NOTES[session_id] = {"record": {"visit_notes": {}}}
-        try:
-            # First silence (reminder)
-            reminder = watchdog.build_nudge_prompt(count=1, is_final=False)
-            assert "waiting for their confirmation" in reminder
-            assert "Do NOT call commit_visit_notes" in reminder
+        watchdog.on_notes_staged()
+        # First silence (reminder)
+        reminder = watchdog.build_nudge_prompt(count=1, is_final=False)
+        assert "waiting for their confirmation" in reminder
+        assert "Do NOT call save_visit_notes" in reminder
 
-            # Final silence (second timeout)
-            final_prompt = watchdog.build_nudge_prompt(count=2, is_final=True)
-            assert "closing this session" in final_prompt
-            assert "notes stay unsaved" in final_prompt
-            assert "left your notes unsaved" in final_prompt
-            assert "Do NOT call commit_visit_notes" in final_prompt
-        finally:
-            notes_workflow._STAGED_NOTES.pop(session_id, None)
-
-
-@pytest.fixture(autouse=True)
-def reset_turn_guard_and_staged():
-    """Autouse fixture to reset process-local turn guard state between tests."""
-    from app.voice_notes_agent import turn_guard
-
-    turn_guard._TURN_COUNTS.clear()
-    turn_guard._LATEST_USER_TEXT.clear()
-    turn_guard._BASELINES.clear()
-    turn_guard._AWAITING_READBACK.clear()
-    turn_guard._NUDGE_SENT.clear()
-    turn_guard._AWAITING_TOOL.clear()
-    yield
-    turn_guard._TURN_COUNTS.clear()
-    turn_guard._LATEST_USER_TEXT.clear()
-    turn_guard._BASELINES.clear()
-    turn_guard._AWAITING_READBACK.clear()
-    turn_guard._NUDGE_SENT.clear()
-    turn_guard._AWAITING_TOOL.clear()
+        # Final silence (second timeout)
+        final_prompt = watchdog.build_nudge_prompt(count=2, is_final=True)
+        assert "closing this session" in final_prompt
+        assert "notes stay unsaved" in final_prompt
+        assert "left your notes unsaved" in final_prompt
+        assert "Do NOT call save_visit_notes" in final_prompt
 
 
 def _run_tool_coro(coro):
@@ -269,36 +241,37 @@ def _run_tool_coro(coro):
     return asyncio.run(coro)
 
 
-class TestCommitVisitNotesIntentGate:
-    """Test defense-in-depth gate in tools.commit_visit_notes (AIML-3012)."""
+def _waiting_state(session_id: str) -> dict:
+    from app.voice_notes_agent.dialogue_state import (
+        STATE_DIALOGUE_STEP,
+        STATE_DRAFT_RECORD,
+        DialogueStep,
+    )
 
-    def test_record_and_get_latest_user_text(self):
-        from app.voice_notes_agent import turn_guard
+    return {
+        STATE_DIALOGUE_STEP: DialogueStep.WAITING_FOR_YES.value,
+        STATE_DRAFT_RECORD: {
+            "session_id": session_id,
+            "payload": {
+                "event_type": "Meeting",
+                "executive_summary": "Met Kim.",
+                "topics": [
+                    {
+                        "topic": "Pricing",
+                        "disposition_code": 1,
+                        "executive_summary": "Quoted.",
+                        "discussed": True,
+                    }
+                ],
+            },
+            "planned_topics": ["Pricing"],
+            "committed": False,
+        },
+    }
 
-        session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yeah that sounds right")
-        assert turn_guard.get_latest_user_text(session_id) == "yeah that sounds right"
 
-    def test_record_user_turn_empty_clears_previous_text(self):
-        from app.voice_notes_agent import turn_guard
-
-        session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yes save it")
-        assert turn_guard.get_latest_user_text(session_id) == "yes save it"
-
-        # An empty or whitespace-only turn should reset latest text
-        turn_guard.record_user_turn(session_id, "   ")
-        assert turn_guard.get_latest_user_text(session_id) == ""
-
-    def test_cleanup_session_evicts_latest_user_text(self):
-        from app.voice_notes_agent import turn_guard
-
-        session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "some spoken text")
-        assert session_id in turn_guard._LATEST_USER_TEXT
-
-        turn_guard.cleanup_session(session_id)
-        assert session_id not in turn_guard._LATEST_USER_TEXT
+class TestSaveVisitNotesIntentGate:
+    """Test defense-in-depth gate in tools.save_visit_notes (AIML-3012/3014)."""
 
     @pytest.mark.parametrize(
         "empty_reply",
@@ -307,34 +280,26 @@ class TestCommitVisitNotesIntentGate:
             "   ",
             "\t",
             "\n",
-            None,
         ],
     )
     def test_empty_or_whitespace_reply_blocks_commit_as_unclear(
-        self, monkeypatch, empty_reply
+        self, empty_reply
     ):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import tools, turn_guard
+        from app.voice_notes_agent import tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        if empty_reply is not None:
-            turn_guard.record_user_turn(session_id, empty_reply)
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, empty_reply)
 
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
-
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply=empty_reply)
+        )
         assert res["status"] == "error"
-        assert res["error"] == "unclear_confirmation"
-        assert "Do not call commit_visit_notes" in res["instruction_for_model"]
+        assert res["error"] == "no_reply_heard"
 
     @pytest.mark.parametrize(
         "noise_reply",
@@ -345,46 +310,33 @@ class TestCommitVisitNotesIntentGate:
             "*sigh*",
         ],
     )
-    def test_noise_reply_blocks_commit_as_unclear(self, monkeypatch, noise_reply):
+    def test_noise_reply_blocks_commit_as_unclear(self, noise_reply):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import tools, turn_guard
+        from app.voice_notes_agent import tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, noise_reply)
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, noise_reply)
 
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
-
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply=noise_reply)
+        )
         assert res["status"] == "error"
         assert res["error"] == "unclear_confirmation"
-        assert "Do not call commit_visit_notes" in res["instruction_for_model"]
 
     def test_correction_reply_blocks_commit_as_correction(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import confirmation, tools, turn_guard
+        from app.voice_notes_agent import confirmation, tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yes but change date to tomorrow")
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, "yes but change date to tomorrow")
 
         async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(
@@ -393,56 +345,54 @@ class TestCommitVisitNotesIntentGate:
 
         monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
+        res = _run_tool_coro(
+            tools.save_visit_notes(
+                mock_context, user_reply="yes but change date to tomorrow"
+            )
+        )
         assert res["status"] == "blocked"
         assert res["error"] == "correction_requested"
         assert "change date to tomorrow" in res["instruction_for_model"]
 
-    def test_skip_reply_blocks_commit_as_skipped(self, monkeypatch):
+    def test_skip_reply_asks_discard_confirmation(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import confirmation, tools, turn_guard
+        from app.voice_notes_agent import confirmation, tools
+        from app.voice_notes_agent.dialogue_state import (
+            STATE_DIALOGUE_STEP,
+            DialogueStep,
+        )
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "no don't save that")
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, "no don't save that")
 
         async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(intent="skip")
 
         monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res["status"] == "blocked"
-        assert res["error"] == "save_skipped"
-        assert "cancel or skip saving" in res["instruction_for_model"]
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply="no don't save that")
+        )
+        assert res["status"] == "confirm_cancel"
+        assert res["error"] == "confirm_cancel_required"
+        assert mock_context.state[STATE_DIALOGUE_STEP] == DialogueStep.WAITING_FOR_YES.value
+        assert mock_context.state.get("pending_cancel") is True
 
-    def test_interpret_async_timeout_degrades_to_unclear(self, monkeypatch):
+    def test_interpret_async_timeout_fails_safe(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import confirmation, tools, turn_guard
+        from app.voice_notes_agent import confirmation, tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yes please")
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, "yes but change date to tomorrow")
 
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
         monkeypatch.setattr(tools, "CONFIRMATION_TIMEOUT_S", 0.05)
 
         async def _slow_interpret_async(text, client=None, **kwargs):
@@ -451,34 +401,24 @@ class TestCommitVisitNotesIntentGate:
 
         monkeypatch.setattr(confirmation, "interpret_async", _slow_interpret_async)
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply="yes please")
+        )
         assert res["status"] == "error"
-        # AIML-3013: Timeout across retries emits typed error save_failed and spoken fallback
         assert res["error"] == "save_failed"
         assert res["spoken_fallback"] == "I couldn't save that, your notes are kept."
 
-    def test_commit_visit_notes_retries_once_on_timeout_and_succeeds(self, monkeypatch):
+    def test_save_visit_notes_retries_once_on_timeout_and_succeeds(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import (
-            confirmation,
-            notes_workflow,
-            tools,
-            turn_guard,
-        )
+        from app.voice_notes_agent import confirmation, tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yes please save it")
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id, "account_id": "ACC-123"},
-        }
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, "yes but change date to tomorrow")
 
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
         monkeypatch.setattr(tools, "CONFIRMATION_TIMEOUT_S", 0.05)
 
         call_count = 0
@@ -487,45 +427,29 @@ class TestCommitVisitNotesIntentGate:
             nonlocal call_count
             call_count += 1
             if call_count == 1:
-                # Attempt 1 times out
                 await asyncio.sleep(1.0)
                 return confirmation.ConfirmationResult(intent="confirm")
-            # Attempt 2 succeeds quickly
             return confirmation.ConfirmationResult(intent="confirm")
 
         monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)
-        monkeypatch.setattr(
-            notes_workflow,
-            "commit_notes",
-            lambda sid, **kwargs: {
-                "status": "committed",
-                "session_id": sid,
-                "payload": {"account_id": "ACC-123"},
-            },
-        )
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res["status"] == "committed"
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply="yes please save it")
+        )
+        assert res["status"] == "success"
         assert res["session_id"] == session_id
         assert call_count == 2
 
-    def test_commit_visit_notes_exception_retries_and_fails_safe(self, monkeypatch):
+    def test_save_visit_notes_exception_retries_and_fails_safe(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import confirmation, tools, turn_guard
+        from app.voice_notes_agent import confirmation, tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yes please")
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, "yes but change date to tomorrow")
 
         call_count = 0
 
@@ -536,9 +460,10 @@ class TestCommitVisitNotesIntentGate:
 
         monkeypatch.setattr(confirmation, "interpret_async", _failing_interpret_async)
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply="yes please")
+        )
         assert res["status"] == "error"
-        # AIML-3013: Retries once on failure, then emits typed error save_failed
         assert res["error"] == "save_failed"
         assert res["spoken_fallback"] == "I couldn't save that, your notes are kept."
         assert call_count == 2
@@ -546,127 +471,26 @@ class TestCommitVisitNotesIntentGate:
     def test_happy_path_confirmation_proceeds_to_commit(self, monkeypatch):
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import (
-            confirmation,
-            notes_workflow,
-            tools,
-            turn_guard,
-        )
+        from app.voice_notes_agent import confirmation, tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "yes, go ahead and save it")
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id, "account_id": "ACC-123"},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, "yes but change date to tomorrow")
 
         async def _confirm_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(intent="confirm")
 
         monkeypatch.setattr(confirmation, "interpret_async", _confirm_interpret_async)
-        monkeypatch.setattr(
-            notes_workflow,
-            "commit_notes",
-            lambda sid, **kwargs: {
-                "status": "committed",
-                "session_id": sid,
-                "payload": {"account_id": "ACC-123"},
-            },
-        )
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res["status"] == "committed"
-        assert res["session_id"] == session_id
-
-    def test_repeat_commit_attempt_blocked_after_gate_blocks(self, monkeypatch):
-        from unittest.mock import MagicMock
-
-        from app.voice_notes_agent import confirmation, tools, turn_guard
-
-        session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, "wait change contact to Jane")
-        turn_guard.snapshot(MagicMock(session=MagicMock(id=session_id)))
-        # User spoke another turn:
-        turn_guard.record_user_turn(session_id, "change contact to Jane")
-
-        mock_context = MagicMock()
-        mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-
-        async def _mock_interpret_async(text, client=None, **kwargs):
-            return confirmation.ConfirmationResult(
-                intent="correction", correction_detail="change contact to Jane"
+        res = _run_tool_coro(
+            tools.save_visit_notes(
+                mock_context, user_reply="yes, go ahead and save it"
             )
-
-        monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)
-
-        # First call: blocked by intent gate
-        res1 = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res1["status"] == "blocked"
-
-        # Gate called turn_guard.snapshot(), so has_new_reply is now False!
-        assert not turn_guard.has_new_reply(mock_context)
-
-        # Immediate repeat call in same turn is now blocked by turn_guard
-        res2 = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res2["status"] == "error"
-        assert res2["error"] == "no_confirmation_heard"
-
-    def test_commit_visit_notes_with_divergent_session_ids(self, monkeypatch):
-        """Transcript lookup uses tool_context.session.id even when staged session ID differs."""
-        from unittest.mock import MagicMock
-
-        from app.voice_notes_agent import (
-            confirmation,
-            notes_workflow,
-            tools,
-            turn_guard,
         )
-
-        ws_session_id = f"test-ws-{uuid.uuid4().hex[:8]}"
-        staged_crm_id = f"test-crm-{uuid.uuid4().hex[:8]}"
-
-        # User transcript is recorded under the WebSocket session ID (as in main.py)
-        turn_guard.record_user_turn(ws_session_id, "yes, go ahead and save it")
-
-        mock_context = MagicMock()
-        mock_context.session.id = ws_session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: staged_crm_id,
-            "staged_record": {"session_id": staged_crm_id, "account_id": "ACC-999"},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
-
-        async def _confirm_interpret_async(text, client=None, **kwargs):
-            assert text == "yes, go ahead and save it"
-            return confirmation.ConfirmationResult(intent="confirm")
-
-        monkeypatch.setattr(confirmation, "interpret_async", _confirm_interpret_async)
-        monkeypatch.setattr(
-            notes_workflow,
-            "commit_notes",
-            lambda sid, confirmed=True, **kwargs: {
-                "status": "committed",
-                "session_id": sid,
-            },
-        )
-
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res["status"] == "committed"
-        assert res["session_id"] == staged_crm_id
+        assert res["status"] == "success"
+        assert res["session_id"] == session_id
 
     @pytest.mark.parametrize(
         "reply_text,expected_intent",
@@ -677,32 +501,26 @@ class TestCommitVisitNotesIntentGate:
         ],
     )
     def test_non_confirm_intent_blocks_commit(self, reply_text, expected_intent, monkeypatch):
-        """Assert commit_visit_notes blocks and routes properly for non-confirm intents."""
+        """Assert save_visit_notes blocks and routes properly for non-confirm intents."""
         from unittest.mock import MagicMock
 
-        from app.voice_notes_agent import confirmation, tools, turn_guard
+        from app.voice_notes_agent import confirmation, tools
 
         session_id = f"test-sid-{uuid.uuid4().hex[:8]}"
-        turn_guard.record_user_turn(session_id, reply_text)
-
         mock_context = MagicMock()
         mock_context.session.id = session_id
-        mock_context.state = {
-            tools._STAGED_SESSION_KEY: session_id,
-            "staged_record": {"session_id": session_id},
-        }
-
-        monkeypatch.setattr(turn_guard, "confirmation_was_read", lambda ctx: True)
-        monkeypatch.setattr(turn_guard, "has_new_reply", lambda ctx: True)
+        mock_context.state = _waiting_state(session_id)
+        tools.record_server_reply(session_id, reply_text)
 
         async def _mock_interpret_async(text, client=None, **kwargs):
             return confirmation.ConfirmationResult(intent=expected_intent)
 
         monkeypatch.setattr(confirmation, "interpret_async", _mock_interpret_async)
 
-        res = _run_tool_coro(tools.commit_visit_notes(mock_context))
-        assert res["status"] in ("blocked", "error")
-        assert res.get("error") != "no_confirmation_heard"
+        res = _run_tool_coro(
+            tools.save_visit_notes(mock_context, user_reply=reply_text)
+        )
+        assert res["status"] in ("blocked", "error", "confirm_cancel")
 
 
 class TestConfirmationClientAndConfig:

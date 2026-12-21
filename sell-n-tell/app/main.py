@@ -38,7 +38,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig, StreamingMode
-from google.adk.events import Event
+from google.adk.events import Event, EventActions
 from google.adk.models.google_llm import Gemini
 from google.adk.runners import Runner
 from google.adk.sessions import (
@@ -107,12 +107,25 @@ if os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("true", "1"):
 # are gone. main.py no longer needs a CRM/workflow import at all -- every
 # REST route that used to call into it (config, stage, commit, debug list)
 # is deleted; the workflow is called directly and only from tools.py now.
-from voice_notes_agent import notes_workflow, turn_guard  # noqa: E402
 from voice_notes_agent.agent import STATE_PLANNED_TOPICS, agent, live_client  # noqa: E402
 from voice_notes_agent.audio_detector import AudioEnergyDetector  # noqa: E402
+from voice_notes_agent.dialogue_state import (  # noqa: E402
+    STATE_DIALOGUE_OUTCOME,
+    STATE_DIALOGUE_REV,
+    STATE_DIALOGUE_STEP,
+    DialogueOutcome,
+    DialogueStateError,
+    DialogueStateMachine,
+    DialogueStep,
+)
 from voice_notes_agent.live_credentials import start_background_refresh  # noqa: E402
 from voice_notes_agent.rate_limit import once_more_on_429  # noqa: E402
 from voice_notes_agent.silence_watchdog import SilenceWatchdog  # noqa: E402
+from voice_notes_agent.tools import (  # noqa: E402
+    clear_server_reply,
+    reconcile_resumed_saving,
+    record_server_reply,
+)
 
 from app.analytics import (
     build_bigquery_analytics_plugin,
@@ -148,18 +161,6 @@ SERVER_VAD_SILENCE_MS = min(VAD_SILENCE_MS, 2000)
 from contextlib import asynccontextmanager
 
 
-async def _periodic_staged_notes_prune():
-    """Periodically evict stale staged records from _STAGED_NOTES to prevent memory leaks."""
-    while True:
-        try:
-            await asyncio.sleep(300)
-            notes_workflow.prune_stale_staged_notes()
-        except asyncio.CancelledError:
-            break
-        except Exception as e:
-            logger.warning("Error in background staged notes prune: %s", e)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # extract()'s reference data (AIML-3195), first: a missing bucket setting
@@ -180,7 +181,6 @@ async def lifespan(app: FastAPI):
     logger.info("Reference data loaded: %s", loaded_line(reference))
 
     asyncio.ensure_future(start_background_refresh(live_client))
-    prune_task = asyncio.ensure_future(_periodic_staged_notes_prune())
 
     # Pre-warm BigQuery audit plugin off the request path at server startup (AIML-2823)
     if "_analytics_plugins" in globals() and _analytics_plugins:
@@ -204,8 +204,6 @@ async def lifespan(app: FastAPI):
         )
 
     yield
-
-    prune_task.cancel()
 
     # Flush pending cloud session persistence tasks first before draining audit queue
     if "session_service" in globals() and hasattr(session_service, "flush"):
@@ -794,11 +792,9 @@ class _SessionSlot:
 
 
 # session_id -> slot. Grows by one entry per distinct session_id ever seen
-# while a connection is in flight or queued -- same accumulation shape as
-# notes_workflow._STAGED_NOTES and turn_guard's dicts (see their own module
-# docstrings). _release_session_slot() below is this dict's own cleanup, so
-# it does NOT keep growing once every connection for a given session_id has
-# disconnected.
+# while a connection is in flight or queued. _release_session_slot() below
+# is this dict's own cleanup, so it does NOT keep growing once every
+# connection for a given session_id has disconnected.
 _SESSION_SLOTS: dict[str, _SessionSlot] = {}
 
 
@@ -947,8 +943,7 @@ async def websocket_endpoint(
         # False, this connection was a rejected concurrent attach (code 4409)
         # and must NOT touch the active session's state!
         if acquired:
-            turn_guard.cleanup_session(session_id)
-            notes_workflow.cleanup_session(session_id)
+            clear_server_reply(session_id)
             if hasattr(session_service, "flush"):
                 with contextlib.suppress(Exception):
                     await session_service.flush(timeout=5.0)
@@ -1054,12 +1049,62 @@ async def _run_dictation_session(
         await websocket.close(code=4404, reason="Session not found")
         return
 
+    async def _persist_state_delta(state_delta: dict[str, Any]) -> None:
+        if not state_delta:
+            return
+        evt = Event(
+            invocation_id=f"sys-{uuid.uuid4().hex[:12]}",
+            author="system",
+            actions=EventActions(state_delta=state_delta),
+        )
+        await session_service.append_event(session, evt)
+
+    # Orchestrator idempotent commit-check when resuming at SAVING
+    if session.state.get(STATE_DIALOGUE_STEP) == DialogueStep.SAVING.value:
+        working_state = dict(session.state)
+        reconcile_resumed_saving(working_state, session_id)
+        await _persist_state_delta(
+            {
+                STATE_DIALOGUE_STEP: working_state.get(STATE_DIALOGUE_STEP),
+                STATE_DIALOGUE_OUTCOME: working_state.get(STATE_DIALOGUE_OUTCOME),
+                STATE_DIALOGUE_REV: working_state.get(STATE_DIALOGUE_REV),
+            }
+        )
+
     live_ready_event = asyncio.Event()
     _LIVE_READY_EVENTS[session_id] = live_ready_event
     sid_token = _CURRENT_SESSION_ID.set(session_id)
 
     live_request_queue = LiveRequestQueue()
-    silence_watchdog = SilenceWatchdog(session_id=session_id)
+
+    async def _on_watchdog_abandon() -> None:
+        try:
+            working_state = dict(session.state)
+            machine = DialogueStateMachine.load_from_session_state(working_state)
+            if machine.current_step not in (DialogueStep.DONE, DialogueStep.SAVING):
+                machine.transition_to(
+                    DialogueStep.DONE, outcome=DialogueOutcome.ABANDONED
+                )
+                await _persist_state_delta(
+                    {
+                        STATE_DIALOGUE_STEP: working_state.get(STATE_DIALOGUE_STEP),
+                        STATE_DIALOGUE_OUTCOME: working_state.get(
+                            STATE_DIALOGUE_OUTCOME
+                        ),
+                        STATE_DIALOGUE_REV: working_state.get(STATE_DIALOGUE_REV),
+                    }
+                )
+        except DialogueStateError:
+            logger.debug(
+                "SilenceWatchdog abandon skipped for session_id=%s", session_id
+            )
+
+    silence_watchdog = SilenceWatchdog(
+        session_id=session_id,
+        is_staged_fn=lambda: session.state.get(STATE_DIALOGUE_STEP)
+        in (DialogueStep.READING_BACK.value, DialogueStep.WAITING_FOR_YES.value),
+        on_abandon=_on_watchdog_abandon,
+    )
     audio_detector = AudioEnergyDetector()
 
     async def upstream_task() -> None:
@@ -1115,25 +1160,9 @@ async def _run_dictation_session(
                 if msg_type == "text":
                     text = json_message.get("text") or ""
                     logger.info("Upstream text: %r", text)
-                    # A typed turn is a genuine rep turn and must count towards
-                    # turn_guard, exactly like a spoken one. The audio path
-                    # increments the counter from input_transcription events in
-                    # downstream_task, but text input produces no transcription
-                    # event -- so without this every turn_guard-gated tool
-                    # (commit_visit_notes, etc.) is permanently blocked with
-                    # "no_reply_heard" in text mode, which is what
-                    # scripts/ws_smoke_test.py uses.
-                    #
-                    # The guard and the send have to agree. Previously only the
-                    # counter was gated on strip(), so a blank-but-non-empty
-                    # message was still forwarded to the model as a real turn --
-                    # the model took its turn, but every turn_guard-gated tool
-                    # afterwards reported `no_reply_heard` for a turn that
-                    # genuinely happened, and the agent re-asked a question the
-                    # rep had already been asked.
                     if text.strip():
                         silence_watchdog.on_user_speech()
-                        turn_guard.record_user_turn(session_id, text)
+                        record_server_reply(session_id, text)
                         content = types.Content(parts=[types.Part(text=text)])
                         live_request_queue.send_content(content)
                     else:
@@ -1161,86 +1190,48 @@ async def _run_dictation_session(
         # instead of spamming a dead connection forever.
         total_nudges_sent = 0
         _MAX_NUDGES_PER_SESSION = 4
+        awaiting_spoken_step: str | None = None
+        readback_spoken_since_submit = True
+        spoken_nudge_task: asyncio.Task | None = None
 
-        # Every one of these tools returns an instruction_for_model that MUST
-        # be spoken next (a summary, a scripted question...). Native-audio Live
-        # models sometimes close the turn with zero output right after the tool
-        # call instead of speaking it, leaving dead air the rep has no way to
-        # unstick -- see turn_guard.needs_readback_nudge.
-        _READBACK_OWED_TOOLS = {
-            "stage_visit_notes",
-        }
+        def _cancel_spoken_nudge() -> None:
+            nonlocal spoken_nudge_task
+            if spoken_nudge_task is not None and not spoken_nudge_task.done():
+                spoken_nudge_task.cancel()
+            spoken_nudge_task = None
 
-        readback_nudge_task: asyncio.Task | None = None
-        commit_nudge_task: asyncio.Task | None = None
-        commit_nudge_owed = False
-
-        def _cancel_nudges() -> None:
-            nonlocal readback_nudge_task, commit_nudge_task, commit_nudge_owed
-            if (
-                readback_nudge_task is not None
-                and not readback_nudge_task.done()
-            ):
-                readback_nudge_task.cancel()
-            readback_nudge_task = None
-            if commit_nudge_task is not None and not commit_nudge_task.done():
-                commit_nudge_task.cancel()
-            commit_nudge_task = None
-            commit_nudge_owed = False
-
-        async def _watchdog_readback_nudge(delay: float = 2.5) -> None:
-            """Inject a readback nudge ONLY if the model remains genuinely silent.
-
-            If the model begins streaming audio, emits partial transcriptions,
-            or invokes another tool within `delay` seconds, this task is cancelled
-            so duplicate readbacks are never queued into Gemini Live.
-            """
-            nonlocal total_nudges_sent
+        async def _watchdog_spoken_nudge(step: str, delay: float) -> None:
+            """Inject a nudge if the model stays silent after a state transition."""
+            nonlocal total_nudges_sent, awaiting_spoken_step
             try:
                 await asyncio.sleep(delay)
                 if (
-                    turn_guard.needs_readback_nudge(session_id)
+                    awaiting_spoken_step == step
                     and total_nudges_sent < _MAX_NUDGES_PER_SESSION
                 ):
-                    turn_guard.mark_nudge_sent(session_id)
+                    awaiting_spoken_step = None
                     total_nudges_sent += 1
                     logger.warning(
-                        "session_id=%s stayed silent for %.1fs after tool return -- injecting readback nudge (#%d)",
+                        "session_id=%s stayed silent for %.1fs at step=%s -- injecting spoken nudge (#%d)",
                         session_id,
                         delay,
+                        step,
                         total_nudges_sent,
                     )
-                    nudge_text = (
-                        "[SYSTEM] Your last tool call has already returned "
-                        "an instruction_for_model. You have not yet spoken "
-                        "aloud. Speak that response out loud right now, in "
-                        "full, per your instructions. Do not wait for "
-                        "anything else before doing this."
-                    )
-                    live_request_queue.send_content(
-                        types.Content(parts=[types.Part(text=nudge_text)])
-                    )
-            except asyncio.CancelledError:
-                pass
-
-        async def _watchdog_commit_nudge(delay: float = 2.0) -> None:
-            """Inject a spoken confirmation nudge ONLY if the model remains silent after commit."""
-            nonlocal total_nudges_sent
-            try:
-                await asyncio.sleep(delay)
-                if total_nudges_sent < _MAX_NUDGES_PER_SESSION:
-                    total_nudges_sent += 1
-                    logger.warning(
-                        "session_id=%s stayed silent for %.1fs after commit_visit_notes -- injecting commit spoken confirmation nudge (#%d)",
-                        session_id,
-                        delay,
-                        total_nudges_sent,
-                    )
-                    nudge_text = (
-                        "[SYSTEM] commit_visit_notes has succeeded. Say out loud "
-                        "right now, verbatim: 'Saved successfully. Have a great day!' "
-                        "Do not stay silent."
-                    )
+                    if step == DialogueStep.DONE.value:
+                        nudge_text = (
+                            "[SYSTEM] save_visit_notes has succeeded. Say out loud "
+                            "right now, verbatim: 'Saved successfully. Have a great day!' "
+                            "Do not stay silent."
+                        )
+                    else:
+                        nudge_text = (
+                            "[SYSTEM] Your last tool call has already returned "
+                            "an instruction_for_model. You have not yet spoken "
+                            "aloud. Speak that response out loud right now, in "
+                            "full, per your instructions. Do not wait for "
+                            "anything else before doing this."
+                        )
                     live_request_queue.send_content(
                         types.Content(parts=[types.Part(text=nudge_text)])
                     )
@@ -1266,67 +1257,77 @@ async def _run_dictation_session(
                 run_config=run_config,
             ):
                 _log_event(event)
-                # Bump a real "the rep actually said something new" counter that
-                # tools use as a hard backstop against committing/advancing on a
-                # self-answered question (see voice_notes_agent.turn_guard). Only
-                # a genuine, non-empty, FINISHED transcription of the rep's own
-                # speech counts -- not the model's output, not partial chunks.
+                # Mirror ADK state_delta into our session snapshot so
+                # SilenceWatchdog's is_staged_fn sees live dialogue_step updates.
+                actions = getattr(event, "actions", None)
+                state_delta = getattr(actions, "state_delta", None) if actions else None
+                if isinstance(state_delta, dict) and state_delta:
+                    session.state.update(state_delta)
+
                 it = getattr(event, "input_transcription", None)
                 if it is not None and (it.text or "").strip():
                     silence_watchdog.on_user_speech()
                     if it.finished:
-                        _cancel_nudges()
-                        turn_guard.record_user_turn(session_id, it.text)
-                        responded_since_user_turn = False
-                        tool_called_since_user_turn = False
-                        nudge_sent_this_cycle = False
+                        if readback_spoken_since_submit:
+                            _cancel_spoken_nudge()
+                            awaiting_spoken_step = None
+                            record_server_reply(session_id, it.text)
+                            responded_since_user_turn = False
+                            tool_called_since_user_turn = False
+                            nudge_sent_this_cycle = False
+                        else:
+                            logger.debug(
+                                "Ignoring late pre-readback input_transcription.finished for session_id=%s",
+                                session_id,
+                            )
                 if getattr(event, "interrupted", None):
-                    _cancel_nudges()
+                    _cancel_spoken_nudge()
+                    awaiting_spoken_step = None
                     silence_watchdog.on_user_speech()
-                # Track whether a tool's spoken summary/question actually got
-                # read aloud (see turn_guard.confirmation_was_read docstring) --
-                # a pre-tool-call guess must never count as having delivered it.
                 content = getattr(event, "content", None)
                 if content and getattr(content, "parts", None):
                     for part in content.parts:
                         if getattr(part, "inline_data", None) is not None:
-                            _cancel_nudges()
+                            _cancel_spoken_nudge()
+                            awaiting_spoken_step = None
+                            readback_spoken_since_submit = True
                             silence_watchdog.on_agent_turn_start()
                             raw_audio = (
                                 getattr(part.inline_data, "data", None) or b""
                             )
                             silence_watchdog.on_agent_audio(len(raw_audio))
                         if getattr(part, "function_call", None) is not None:
-                            _cancel_nudges()
+                            _cancel_spoken_nudge()
+                            awaiting_spoken_step = None
                             silence_watchdog.on_agent_turn_start()
                             silence_watchdog.on_tool_execution_start()
                             tool_called_since_user_turn = True
                         fr = getattr(part, "function_response", None)
                         if fr is not None:
                             silence_watchdog.on_tool_execution_complete()
-                            if fr.name in _READBACK_OWED_TOOLS:
-                                turn_guard.mark_awaiting_readback(
-                                    session_id, fr.name
-                                )
-                            elif fr.name == "commit_visit_notes":
-                                resp_dict = getattr(fr, "response", {})
-                                if isinstance(
-                                    resp_dict, dict
-                                ) and resp_dict.get("status") in (
+                            resp_dict = getattr(fr, "response", {})
+                            if isinstance(resp_dict, dict):
+                                step_val = resp_dict.get("dialogue_step")
+                                if step_val:
+                                    session.state[STATE_DIALOGUE_STEP] = step_val
+                                if fr.name == "submit_visit_notes" and resp_dict.get("status") == "staged":
+                                    awaiting_spoken_step = step_val or DialogueStep.READING_BACK.value
+                                    readback_spoken_since_submit = False
+                                elif fr.name == "save_visit_notes" and resp_dict.get("status") in (
                                     "success",
                                     "committed",
                                 ):
-                                    commit_nudge_owed = True
+                                    awaiting_spoken_step = DialogueStep.DONE.value
                                     silence_watchdog.on_notes_committed()
                 ot = getattr(event, "output_transcription", None)
                 if ot is not None:
                     if (ot.text or "").strip():
-                        _cancel_nudges()
+                        _cancel_spoken_nudge()
+                        awaiting_spoken_step = None
+                        readback_spoken_since_submit = True
                         silence_watchdog.on_agent_turn_start()
-                    if ot.finished:
-                        turn_guard.record_agent_speech(session_id, ot.text)
-                        if (ot.text or "").strip():
-                            responded_since_user_turn = True
+                    if ot.finished and (ot.text or "").strip():
+                        responded_since_user_turn = True
                 event_json = event.model_dump_json(
                     exclude_none=True, by_alias=True
                 )
@@ -1354,49 +1355,28 @@ async def _run_dictation_session(
                             "[SYSTEM] The rep just finished speaking and you "
                             "have not yet responded or called any tool. Act "
                             "now, per your instructions: if they just finished "
-                            "dictating their notes, call stage_visit_notes "
+                            "dictating their notes, call submit_visit_notes "
                             "with the full extracted payload immediately. "
                             "Otherwise respond to what they said. Do not stay "
                             "silent."
                         )
                     )
-                # The model sometimes closes its turn right after one of the
-                # tools returns without ever speaking its instruction_for_model out loud --
-                # it treats an earlier pre-tool-call guess as if it already asked the question,
-                # then goes silent until the rep says *something* to unstick it.
-                # Rather than leave dead air, start a watchdog timer. If the model
-                # stays completely silent for 2.0s-2.5s, the watchdog injects the nudge.
-                # If the model begins speaking audio or emitting text, the watchdog
-                # is cancelled to avoid duplicate readbacks.
                 if (
                     getattr(event, "turn_complete", None)
-                    and commit_nudge_owed
+                    and awaiting_spoken_step is not None
                     and total_nudges_sent < _MAX_NUDGES_PER_SESSION
                 ):
-                    commit_nudge_owed = False
-                    if (
-                        commit_nudge_task is not None
-                        and not commit_nudge_task.done()
-                    ):
-                        commit_nudge_task.cancel()
-                    commit_nudge_task = asyncio.create_task(
-                        _watchdog_commit_nudge(2.0)
+                    _cancel_spoken_nudge()
+                    delay_s = (
+                        2.0
+                        if awaiting_spoken_step == DialogueStep.DONE.value
+                        else 2.5
                     )
-                elif (
-                    getattr(event, "turn_complete", None)
-                    and turn_guard.needs_readback_nudge(session_id)
-                    and total_nudges_sent < _MAX_NUDGES_PER_SESSION
-                ):
-                    if (
-                        readback_nudge_task is not None
-                        and not readback_nudge_task.done()
-                    ):
-                        readback_nudge_task.cancel()
-                    readback_nudge_task = asyncio.create_task(
-                        _watchdog_readback_nudge(2.5)
+                    spoken_nudge_task = asyncio.create_task(
+                        _watchdog_spoken_nudge(awaiting_spoken_step, delay_s)
                     )
         finally:
-            _cancel_nudges()
+            _cancel_spoken_nudge()
 
     # Start runner.run_live first. Its async generator is responsible for
     # establishing the Gemini Live connection.

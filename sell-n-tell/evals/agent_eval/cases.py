@@ -5,7 +5,7 @@ fetched to ``evals/v1/`` or pointed to by SELLNTELL_EVAL_DATA -- see
 evals/README.md:
 
   golden_v1.evalset.json   90 ADK EvalCases (the note, the session state, and
-                           the expected stage_visit_notes arguments)
+                           the expected submit_visit_notes arguments)
   universal_fields.csv     the 11 universal fields, with priority 1-3
   vertical_fields.csv      the 9 fields of each of the six verticals
 
@@ -64,7 +64,7 @@ def _case(raw: dict) -> Case:
     turn = raw["conversation"][0]
     note = "".join(p.get("text", "") for p in turn["user_content"]["parts"])
     call = next(t for t in turn["intermediate_data"]["tool_uses"]
-                if t["name"] == "stage_visit_notes")
+                if t["name"] in ("submit_visit_notes", "stage_visit_notes"))
     args = call["args"]
     state = raw["session_input"]["state"]
     return Case(

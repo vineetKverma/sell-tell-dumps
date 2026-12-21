@@ -69,6 +69,7 @@ def test_no_topics_is_a_valid_first_stage():
     # When the rep discussed none of the planned campaigns, the agent sends no
     # topics; that must be accepted so the coverage reminder can ask the rep,
     # instead of pushing the agent to invent a discussed topic.
+    import asyncio
     import importlib
     import sys
     import types
@@ -78,8 +79,21 @@ def test_no_topics_is_a_valid_first_stage():
         pkg.__path__ = [str(_PKG)]
         sys.modules["_vna"] = pkg
     tools = importlib.import_module("_vna.tools")
-    normalized, problems = tools._normalize_topics([], tools._VALID_DISPOSITION_CODES)
-    assert normalized == [] and problems == []
+    ctx = types.SimpleNamespace(
+        state={"planned_topics": ["MF Pools 26"]},
+        session=types.SimpleNamespace(id="s-empty-topics"),
+    )
+    res = asyncio.run(
+        tools.submit_visit_notes(
+            event_type="Meeting",
+            executive_summary="Met Quinn.",
+            raw_transcript_backup="Met Quinn.",
+            topics=[],
+            tool_context=ctx,
+        )
+    )
+    assert res["status"] == "staged"
+    assert res["missing_topics"] == ["MF Pools 26"]
 
 
 def test_an_empty_record_is_refused_when_nothing_was_planned():
@@ -100,7 +114,7 @@ def test_an_empty_record_is_refused_when_nothing_was_planned():
     def stage(planned):
         ctx = types.SimpleNamespace(state={"planned_topics": planned},
                                     session=types.SimpleNamespace(id="s-" + str(len(planned))))
-        return asyncio.run(tools.stage_visit_notes(
+        return asyncio.run(tools.submit_visit_notes(
             event_type="Meeting", executive_summary="Met Quinn.", raw_transcript_backup="Met Quinn.",
             topics=[], tool_context=ctx))
 

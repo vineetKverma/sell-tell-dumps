@@ -26,8 +26,13 @@ import pytest
 
 from app.extraction.catalog import Field
 from app.extraction.extract import EventTypes
-from app.voice_notes_agent import notes_workflow, turn_guard
+from app.voice_notes_agent import notes_workflow
 from app.voice_notes_agent.confirmation import ConfirmationResult
+from app.voice_notes_agent.dialogue_state import (
+    STATE_DRAFT_RECORD,
+    DialogueStep,
+    DialogueStateMachine,
+)
 from app.voice_notes_agent.live_credentials import (
     GoogleCredentialsManager,
     StartupAuthError,
@@ -42,10 +47,9 @@ from app.voice_notes_agent.resilience import (
     with_retry_backoff,
 )
 from app.voice_notes_agent.tools import (
-    _LAST_CONFIRMATION_KEY,
-    _STAGED_SESSION_KEY,
-    commit_visit_notes,
-    stage_visit_notes,
+    record_server_reply,
+    save_visit_notes,
+    submit_visit_notes,
 )
 
 try:
@@ -376,16 +380,14 @@ def test_resilient_interpret_retry_and_typed_error_on_exhaustion():
 
 
 def test_commit_reset_and_correction_supersedes_failed_draft():
-    """Verify that commit failure keeps draft in state and subsequent correction supersedes it."""
+    """Verify that commit failure keeps draft in state and subsequent correction updates it in place."""
 
     async def _test():
         sid = "session-reset-correction"
         ctx = MockToolContext(session_id=sid)
-        turn_guard.cleanup_session(sid)
-        notes_workflow._STAGED_NOTES.clear()
 
-        # 1. Stage draft 1
-        await stage_visit_notes(
+        # 1. Submit draft 1
+        await submit_visit_notes(
             event_type="On-site visit",
             executive_summary="Draft 1: 50 units",
             raw_transcript_backup="Draft 1: 50 units",
@@ -395,19 +397,15 @@ def test_commit_reset_and_correction_supersedes_failed_draft():
             ],
             tool_context=ctx,
         )
-        staged_id_1 = ctx.state[_STAGED_SESSION_KEY]
-        staged_rec_1 = notes_workflow.get_staged(staged_id_1)
+        assert ctx.state[STATE_DRAFT_RECORD]["payload"]["executive_summary"] == "Draft 1: 50 units"
 
-        ctx.state[_LAST_CONFIRMATION_KEY] = "Confirm save?"
-        turn_guard.record_agent_speech(sid, "Confirm save?")
-        turn_guard.record_user_turn(sid, "Yes, save.")
-
-        # 2. Commit attempt 1 fails due to confirmation classification dependency outage
+        # 2. Save attempt 1 fails due to confirmation classification dependency outage
+        record_server_reply(sid, "Yes, save.")
         with patch(
             "app.voice_notes_agent.tools.resilient_interpret",
             side_effect=DependencyFailureError("interpret", attempts=2, original_error=TimeoutError("Gemini timed out")),
         ):
-            fail_resp = await commit_visit_notes(tool_context=ctx)
+            fail_resp = await save_visit_notes(tool_context=ctx, user_reply="Yes, save.")
 
         assert fail_resp["status"] == "error"
         assert fail_resp["error"] == "save_failed"
@@ -415,11 +413,11 @@ def test_commit_reset_and_correction_supersedes_failed_draft():
         assert fail_resp["spoken_fallback"] == FALLBACK_SPOKEN_LINE
 
         # Explicit assertion: committed must not be set True on failure
-        assert staged_rec_1["committed"] is False
+        assert ctx.state[STATE_DRAFT_RECORD]["committed"] is False
         assert ctx.state.get("committed") is not True
 
-        # 3. Correction: Rep provides corrected notes and re-stages
-        stage_resp_2 = await stage_visit_notes(
+        # 3. Correction: Rep provides corrected notes and re-submits
+        await submit_visit_notes(
             event_type="On-site visit",
             executive_summary="Draft 2: Corrected to 100 units",
             raw_transcript_backup="Draft 2: Corrected to 100 units",
@@ -429,45 +427,38 @@ def test_commit_reset_and_correction_supersedes_failed_draft():
             ],
             tool_context=ctx,
         )
-        staged_id_2 = ctx.state[_STAGED_SESSION_KEY]
-        assert staged_id_2 == staged_id_1  # Reuses/updates active dictation session
-        staged_rec_2 = notes_workflow.get_staged(staged_id_2)
-        assert staged_rec_2["payload"]["executive_summary"] == "Draft 2: Corrected to 100 units"
-        assert staged_rec_2["committed"] is False
+        assert ctx.state[STATE_DRAFT_RECORD]["payload"]["executive_summary"] == "Draft 2: Corrected to 100 units"
+        assert ctx.state[STATE_DRAFT_RECORD]["committed"] is False
 
-        # 4. Confirmation interpretation succeeds and notes commit cleanly
-        ctx.state[_LAST_CONFIRMATION_KEY] = stage_resp_2["confirmation_text"]
-        turn_guard.record_agent_speech(sid, stage_resp_2["confirmation_text"])
-        turn_guard.record_user_turn(sid, "Yes, save corrected.")
-
+        # 4. Confirmation interpretation succeeds and notes save cleanly
+        record_server_reply(sid, "Yes, save corrected.")
         with patch(
             "app.voice_notes_agent.tools.resilient_interpret",
             return_value=ConfirmationResult(intent="confirm", reasoning="Confirmed"),
         ):
-            success_resp = await commit_visit_notes(tool_context=ctx)
+            success_resp = await save_visit_notes(tool_context=ctx, user_reply="Yes, save corrected.")
 
         assert success_resp["status"] == "success"
         assert success_resp["executive_summary"] == "Draft 2: Corrected to 100 units"
         assert ctx.state.get("committed") is True
-        assert staged_rec_2["committed"] is True
+        machine = DialogueStateMachine.load_from_session_state(ctx.state)
+        assert machine.current_step == DialogueStep.DONE
 
     _run(_test())
 
 
-def test_commit_visit_notes_idempotent_replay_executes_commit_once():
-    """Verify that calling commit_visit_notes consecutively returns the cached result,
+def test_save_visit_notes_idempotent_replay_executes_commit_once():
+    """Verify that calling save_visit_notes consecutively returns the cached result,
 
     asserting both return success with identical session_id and closing_statement,
-    and that notes_workflow.commit_notes executes exactly once.
+    and that notes_workflow.commit_draft executes exactly once.
     """
 
     async def _test():
         sid = "session-idempotent-replay"
         ctx = MockToolContext(session_id=sid)
-        turn_guard.cleanup_session(sid)
-        notes_workflow._STAGED_NOTES.clear()
 
-        stage_resp = await stage_visit_notes(
+        await submit_visit_notes(
             event_type="On-site visit",
             executive_summary="Executive summary for idempotency test",
             raw_transcript_backup="Raw transcript backup",
@@ -477,19 +468,17 @@ def test_commit_visit_notes_idempotent_replay_executes_commit_once():
             ],
             tool_context=ctx,
         )
-        ctx.state[_LAST_CONFIRMATION_KEY] = stage_resp["confirmation_text"]
-        turn_guard.record_agent_speech(sid, stage_resp["confirmation_text"])
-        turn_guard.record_user_turn(sid, "Yes, save it.")
 
-        with patch.object(notes_workflow, "commit_notes", wraps=notes_workflow.commit_notes) as spy_commit:
+        record_server_reply(sid, "Yes, save it.")
+        with patch.object(notes_workflow, "commit_draft", wraps=notes_workflow.commit_draft) as spy_commit:
             with patch(
                 "app.voice_notes_agent.tools.resilient_interpret",
                 return_value=ConfirmationResult(intent="confirm", reasoning="Confirmed"),
             ):
-                first_resp = await commit_visit_notes(tool_context=ctx)
+                first_resp = await save_visit_notes(tool_context=ctx, user_reply="Yes, save it.")
 
-            # Second consecutive invocation: rep gives no new input, model replays commit_visit_notes
-            second_resp = await commit_visit_notes(tool_context=ctx)
+            # Second consecutive invocation: model replays save_visit_notes in DONE(committed)
+            second_resp = await save_visit_notes(tool_context=ctx, user_reply="Yes, save it.")
 
         assert first_resp["status"] == "success"
         assert second_resp["status"] == "success"
