@@ -289,6 +289,12 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip(" .,;:!?\"'")
 
 
+def is_not_stated(value: str | None) -> bool:
+    """A must-capture value that says nothing ("", "None.", "n/a", "Not stated"):
+    extract() stores it as null, and the scorer reads it the same way."""
+    return value is None or _norm(value) in NOT_STATED
+
+
 # A full stop after one of these does not end a sentence ("Met Mr. Lee", "e.g. Carrier",
 # "2,000 sq. ft."). Not "etc.", "a.m." or "p.m.": those end a sentence as often as not.
 _NOT_AN_END = "".join(rf"(?<!\b{re.escape(a)})" for a in (
@@ -448,7 +454,7 @@ def postprocess(raw: dict[str, Any], note: str, planned: list[str],
             topic.update(disposition_code=code, outcome_evidence=outcome, outcome_lines=outcome_lines)
         topics.append(topic)
     fields = {k.replace("_", "-"): _no_line_refs(v, len(units)) for k, v in (raw.get("must_capture") or {}).items()}
-    fields = {k: (None if v is None or _norm(v) in NOT_STATED else v) for k, v in fields.items()}
+    fields = {k: (None if is_not_stated(v) else v) for k, v in fields.items()}
     for fid in COUNT_FIELDS:        # a count with no number in it is not a count
         if fields.get(fid) and not _HAS_NUMBER.search(re.sub(r"\s+", " ", fields[fid])):
             fields[fid] = None

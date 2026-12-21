@@ -16,6 +16,7 @@ from app.extraction.extract import (
     ExtractResult,
     build_prompt,
     extract,
+    is_not_stated,
     postprocess,
     sentences,
     record_model,
@@ -23,6 +24,6 @@ from app.extraction.extract import (
 
 __all__ = [
     "DISCUSSED", "EventTypes", "NOT_DISCUSSED", "UNCONFIRMED", "ExtractResult", "Field", "Registry",
-    "build_prompt", "extract", "fields_for", "load_catalog", "load_dispositions", "load_registry", "postprocess",
+    "build_prompt", "extract", "fields_for", "is_not_stated", "load_catalog", "load_dispositions", "load_registry", "postprocess",
     "record_model", "sentences",
 ]
