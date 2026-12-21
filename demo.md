@@ -16,23 +16,9 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments), then two runs
 
-AIML-3559's rebuild waits (Later). If you already ran its Part 1, step 1 sets
-those three files aside first.
+Dev is on `feature/AIML-3581-manifest-kinds`, nothing changed (checked).
 
 ### Part 1 -- to the AIML-3338 branch, check dev's copies, take the files
-
-```powershell
-git status --short
-```
-
-Only if `app/extraction/reference.py`, `tests/test_reference_data.py` and
-`evals/README.md` show `M` (AIML-3559's Part 1 was run):
-
-```powershell
-git stash push -m "aiml3559-rebuild" -- app/extraction/reference.py tests/test_reference_data.py evals/README.md
-```
-
-Then:
 
 ```powershell
 git switch feature/AIML-3338-key-v17
@@ -102,5 +88,4 @@ commit.
   `Reference data loaded` (confirms the bucket is read on dev).
 - AIML-3581: PR to master raised; waiting for Suresh and Sainitheesh.
 - AIML-3559 rebuild (feature/AIML-3559-holds from the AIML-3581 branch): its
-  steps come back after AIML-3338's round; if its Part 1 was run, its files
-  are in the stash `aiml3559-rebuild`.
+  steps come back after AIML-3338's round (not started on dev).
