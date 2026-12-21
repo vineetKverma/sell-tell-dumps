@@ -16,36 +16,50 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now (1) -- replies on the AIML-3338 PR (Suresh's 7 threads)
 
-Paste each under its thread; do not resolve until Suresh says verified. All
-fixes are in `c1eb8a3` and `ad5cce2`.
+Paste each reply under its comment; do not resolve until Suresh says verified.
+All fixes are in `c1eb8a3` and `ad5cce2`.
 
-1. Code regex only matches a plain space:
+**1. Comment:** "The refusal catch-all ... Which topics moved from 99 to a real code? ... sign-up ... confirmed answer?"
+**File:** `app/extraction/extract.py` (lines 228-231)
+**Reply:**
 
-   > Fixed: the test now collapses whitespace before matching, like the other prompt tests.
+> The moves were HS-004, HS-009 and IS-001 (one repeat of 3 each) and MH-001 marked not discussed twice; IN-013 is wrong in every run, earlier ones too. A probe with and without each sentence gave 44 of 48 key-99 right in all three arms, so neither sentence caused them; without the catch-all the review prompt got 42 of 48 against 43, so it stays. The sign-up is now its own sentence before "Codes 1 and 2 need", is the business's confirmed answer (code 3 is how they want a sign-up recorded), and is now in the description's answers table; no golden note has one yet.
 
-2. Eval should stop when the bucket's codes differ from the repo's:
+**2. Comment:** "U-04 now says an order the customer will place later is not order placed ... Could you run one more repeat on TR-001 and HS-003 with it?"
+**File:** `app/extraction/extract.py` (lines 225-228, outdated)
+**Reply:**
 
-   > Fixed: with --dispositions the eval now stops INVALID (exit 2) before any model call when the reference codes differ from the repo's file; test and README added.
+> Added "one the customer will place later is not code 2". In the probe (3 repeats) TR-001 is wrong 1 of 3 with or without it and HS-003 is right 3 of 3 either way; faithfulness is 87.8 against 87.0, so no cost. The positive "a later order is code 1" stays with AIML-3403.
 
-3. save/skip/cancel/discard exempt everywhere:
+**3. Comment:** "Two rules can collide here ... Should the fallback apply only when nobody was reached at all?"
+**File:** `app/extraction/extract.py` (lines 175-178)
+**Reply:**
 
-   > Narrowed: only "skip", only as the first word of a Python comment, and never in app/extraction/ (the prompt module); a test covers each case.
+> Tried that clause: it made event type worse on one-line notes that name nobody (right 6 of 12 instead of 11), and a second wording also lost. So the line stays and the README states your case as a known limit: right 7 times in 10 on a made-up note of that kind.
 
-4. Contact fallback collides with "unnamed counts as met":
+**4. Comment:** "CODES_RULE is a wrapped string, but the regex runs on the raw text ..."
+**File:** `tests/test_extraction.py` (line 726, outdated)
+**Reply:**
 
-   > Tried your clause: event type got worse on one-line notes that name nobody (right 6 of 12 instead of 11), so the current line stays and the README states the overlap as a known limit.
+> Fixed: the regex now runs on `" ".join(CODES_RULE.split())`, like the other tests.
 
-5. A later order is still pushed toward code 2:
+**5. Comment:** "This test pins the repo's dispositions.yaml ... Could the eval runners do the same when the bucket's codes differ from the repo's?"
+**File:** `tests/test_extraction.py` (line 722)
+**Reply:**
 
-   > Added your wording: "one the customer will place later is not code 2"; the codes test checks it.
+> Done: with --dispositions the eval now stops INVALID (exit 2) before any model call when the reference codes differ from dispositions.yaml; test and README added.
 
-6. Refusal catch-all moved topics off 99; sign-up sentence:
+**6. Comment:** "This takes save, skip, cancel and discard out of the contact-name check for every file ..."
+**File:** `evals/golden_wording.py` (lines 63-65, outdated)
+**Reply:**
 
-   > The sign-up sentence now comes before the refusal sentence. Measured the catch-all: without it 42 of 48 key-99 topics were right against 43 of 48 with it, so it stays; the final run has 41 of 48 key-99 and 39 of 39 real codes right.
+> Narrowed: only "skip" (save, cancel and discard dropped), only as the first word of a Python comment, and never under app/extraction/; the test now covers the prompt-module case too.
 
-7. Overall (stale ticket, answer numbering, latency):
+**7. Comment:** "Overall this is careful ... Latency / Stale ticket / Answer numbering"
+**File:** none (PR overall comment)
+**Reply:**
 
-   > The ticket now says AIML-3403, and answers are named by subject, so there is no numbering to map. Latency: a client time limit for extract() goes in AIML-3116, before it is on the live path.
+> Stale ticket fixed (AIML-3403). Answers are now named by subject in the README and test names, so no numbers to map. Latency: a client time limit for extract() goes in AIML-3116, before it is on the live path.
 
 ## Now (2) -- AIML-3559: the hold on every uploaded version file (rebuilt)
 
