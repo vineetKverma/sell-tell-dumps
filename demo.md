@@ -16,21 +16,43 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-5 done: the eight files on `feature/AIML-3338-key-v17` (949 passed);
-the new contact clause cost event type on notes that name nobody.
+Parts 1-6 done: the prompt is settled (the PR's contact wording stays; the
+code lines change). Three files change once more, then the final run.
 
-### Part 6 -- one more contact wording (model calls, a few minutes)
+### Part 7 -- check dev's copies, take three files
+
+```powershell
+$three = "app/extraction/extract.py", "tests/test_extraction.py", "evals/README.md"
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
+```
+
+Expect: `21d08d1e6e78` extract.py, `ab09ecae93df` test_extraction.py,
+`7184e058348f` README.md. If any differs, stop and send a screenshot. Only if
+all match:
+
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/5fed51e2734aa5c6cb3fbeb3fd0d652cd43141e1"
+foreach ($f in $three) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
+uv run pytest tests -q -p no:warnings | Select-Object -Last 1
+uv run python -m evals.golden_wording
+```
+
+Expect: `2332f6f6f3a8` extract.py, `a1bb0c816df3` test_extraction.py,
+`4fb00d9d875b` README.md; 949 passed, 1 xfailed; `0 lines hold golden
+wording`. Send a screenshot.
+
+### Part 8 -- the final golden run (about 15 min)
+
+Only after Part 7 is as expected:
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/331145d29565eb6a580ef195a328920893a2aaf5/tools/contact_clause_probe.py" -OutFile C:/tmp/contact_clause_probe.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/contact_clause_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
-cmd /c "uv run python C:/tmp/contact_clause_probe.py --reference gs://hds-sellntell-reference-dev > $out\contact_probe.txt 2>&1"
+cmd /c "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev > $out\final_review_run.txt 2>&1"
 ```
 
-Expect: `194d3e731b86`; `contact_probe.txt` with two "errors" lines, a line
-per case and two totals (ids and counts only). Tell me when written. Do not
-commit.
+Expect: `final_review_run.txt` ends with the run folder (extract-...); no
+`INVALID`. Tell me when written. Do not commit.
 
 ## Later (not now)
 
