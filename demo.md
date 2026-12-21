@@ -14,26 +14,43 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3403: send dev's committed code over, so the change is rebuilt on it
+## Now -- AIML-3403: the move, rebuilt on dev's own code
 
-Found: dev's score.py, test_agent_eval_score.py and drive.py are newer than
-the copies the change was built on (AIML-3014's dialogue-state work);
-extract.py and __init__.py match. So the downloaded score.py and test file
-must not stay. This packs only the files git tracks at dev's last commit (no
-golden data, no runs, no local changes) into the shared folder, then puts the
-working copy back as it was before the download, keeping the new branch.
+Done: dev's code came over; this copy is synced to it and the move is redone on
+dev's score.py (the same result; AIML-3014 changed only two docstrings there).
+Step 1 checks dev's committed copies first: if any line differs from the
+expected, stop and send a screenshot before downloading anything.
+No model calls. Short: send a screenshot.
 
 ```powershell
-git archive --format=zip -o \\tsclient\C\tmp\dev_out\dev_head.zip HEAD
-git log --oneline -1
-git restore app/extraction/extract.py app/extraction/__init__.py evals/agent_eval/score.py tests/test_agent_eval_score.py
-Remove-Item evals/agent_eval/field_values.py
+git branch --show-current
+git status --short
+foreach ($f in "app/extraction/extract.py", "app/extraction/__init__.py", "evals/agent_eval/score.py", "tests/test_agent_eval_score.py") { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
+```
+
+Expect: `feature/AIML-3403-field-values`; only the usual untracked dataset
+files; `2badbaf072a2` extract.py, `bb40ea58645b` __init__.py,
+`f7606d05fa4d` score.py, `3d58774d6ca8` test_agent_eval_score.py. Only if
+all four match:
+
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/66f1e9def7a001b38ed1452fcdd9bda854b95381"
+foreach ($f in "app/extraction/extract.py", "app/extraction/__init__.py", "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "evals/agent_eval/field_values.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/extract.py app/extraction/__init__.py evals/agent_eval/score.py tests/test_agent_eval_score.py evals/agent_eval/field_values.py
+uv run pytest tests -q | Select-Object -Last 1
+uv run python -m evals.golden_wording --require-data
+Copy-Item -Recurse evals/runs/extract-20261218-222832 evals/runs/extract-20261218-222832-fv
+uv run python -m evals.extract_eval.run --rescore evals/runs/extract-20261218-222832-fv | Select-Object -Last 1
+uv run python C:/tmp/same_scores.py evals/runs/extract-20261218-222832 evals/runs/extract-20261218-222832-fv
 Remove-Item -Recurse evals/runs/extract-20261218-222832-fv
 git status --short
 ```
 
-Expect: one commit line (the AIML-3338 commit with the code list test); git
-status shows only the usual untracked dataset files. Send a screenshot.
+Expect: `f7b40cb7af95` extract.py, `b0b146f4cad2` __init__.py,
+`f0e050dda035` score.py, `05157d94368c` test_agent_eval_score.py,
+`4dc76588081d` field_values.py; `958 passed, 1 xfailed`;
+`0 lines hold golden wording`; `... items, 0 differ`; git status: four `M`,
+field_values.py `??`, and the usual dataset files. Do not commit.
 
 ## Later (not now)
 
