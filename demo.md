@@ -53,21 +53,21 @@ tests 6 more than master's count, none failed; `All checks passed!`; git
 status: three `M` (reference.py, its test, evals/README.md) and the usual
 dataset files. Send a screenshot. Do not commit yet.
 
-### Part 2 -- name the one failing test
+### Part 2 -- done: the failing test is not from this change
 
-Part 1 gave 1 failed, 947 passed. Name it, and run the same test without
-this change (stash, run, restore):
+`test_no_golden_wording_in_the_prompts_scorer_or_tests` fails on master too
+(941 passed without the change, 947 with it: the 6 new tests pass).
+
+### Part 3 -- see which lines the wording check flags
 
 ```powershell
-uv run pytest tests -q -rf -p no:warnings | Select-String "FAILED"
-git stash push -m "manifest-kinds" -- app/extraction/reference.py tests/test_reference_data.py evals/README.md
-uv run pytest tests -q -rf -p no:warnings | Select-String "FAILED|passed"
-git stash pop
-git status --short
+uv run python -m evals.golden_wording
 ```
 
-Expect: the same FAILED line both times means it is not from this change;
-git status shows the three `M` again. Send a screenshot.
+Expect: a few `path:line -> case ids` lines and a count. If they are lines
+with an app command word (save, skip, cancel, discard), master's check lacks
+AIML-3338's command list and passes once that PR merges. Send a screenshot.
+Do not commit yet.
 
 ## Later (not now)
 
