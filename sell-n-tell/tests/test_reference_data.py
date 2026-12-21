@@ -180,6 +180,28 @@ def test_upload_and_set_version_keep_a_kind_this_code_does_not_know(store, tmp_p
     assert after["newer_kind"] == "v3" and after["campaigns"] == "v1"
 
 
+def test_check_names_a_kind_this_code_does_not_read(store, capsys):
+    _with_a_newer_kind(store)
+    assert ref.main(["check", "--store", str(store.root)]) == 0
+    assert "; not read by this version: newer_kind" in capsys.readouterr().out
+
+
+def test_upload_adds_a_kind_the_stored_manifest_lacks_only_when_that_kind_is_given(store, tmp_path):
+    # A kind this image added is not in the stored manifest yet: an upload of that kind's
+    # file adds it (data first); an upload of any other kind is still refused.
+    manifest = json.loads(store.read("manifest.json"))
+    del manifest["dispositions"]
+    store.replace("manifest.json", json.dumps(manifest).encode())
+    src = sources(tmp_path / "src2")
+    with pytest.raises(ReferenceDataError, match=r"manifest\.json: expected a version of each of"):
+        upload(store, {"campaigns": src["campaigns"]})
+    assert "dispositions" not in json.loads(store.read("manifest.json"))
+    new = upload(store, {"dispositions": src["dispositions"]})
+    assert new == {**manifest, "dispositions": "v2"}
+    assert json.loads(store.read("manifest.json")) == new
+    assert load_reference(store).versions["dispositions"] == "v2"
+
+
 def test_a_manifest_without_one_of_the_four_kinds_still_stops_the_load(store):
     manifest = json.loads(store.read("manifest.json"))
     del manifest["catalog"]
@@ -471,8 +493,8 @@ def test_two_uploads_at_once_cannot_undo_each_other(tmp_path, make):
     newer = sources(tmp_path / "q3", campaigns=CAMPAIGNS + '"Sample Campaign B","About B.","MH - MULTIFAMILY"\n')
     real_read, raced = ref.read_manifest, []
 
-    def the_other_upload_lands_first(store):
-        manifest = real_read(store)       # what this upload read ...
+    def the_other_upload_lands_first(store, *args):
+        manifest = real_read(store, *args)       # what this upload read ...
         if not raced:
             raced.append(1)
             upload(store, {"catalog": newer["catalog"]})     # ... then the other one writes catalog v2
@@ -648,8 +670,8 @@ def test_set_version_cannot_undo_an_upload_that_lands_first(tmp_path, make):
     newer = sources(tmp_path / "q3")
     real_read, raced = ref.read_manifest, []
 
-    def an_upload_lands_first(store):
-        manifest = real_read(store)
+    def an_upload_lands_first(store, *args):
+        manifest = real_read(store, *args)
         if not raced:
             raced.append(1)
             upload(store, {"catalog": newer["catalog"]})

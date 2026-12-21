@@ -425,7 +425,11 @@ app/voice_notes_agent/resources/dispositions.yaml`).
 A kind in `manifest.json` that this version does not read (one a newer
 image added) does not stop it: the startup log and `check` name it, and
 `upload` and `set-version` keep it in the manifest. So a new kind goes
-out data first, the image that reads it second.
+out data first, the image that reads it second. To add it, `upload` (run from
+the code that reads it) takes a manifest without that kind only when its
+file is given in the same call; a manifest missing any other kind is still
+refused. dev: `upload --<newkind> <path>`; qa/stg/prod: pin it in the
+agent-infra release file (AIML-3569).
 
 Going back (or forward again) is `set-version`, never a hand edit of
 `manifest.json`; it has the same checks as an upload:

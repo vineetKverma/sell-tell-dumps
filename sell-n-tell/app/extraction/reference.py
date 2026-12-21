@@ -36,7 +36,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import yaml
 
@@ -359,7 +359,7 @@ def parse_kind(kind: str, files: dict[str, bytes], where: str):
 
 # --- the manifest and the whole set ---------------------------------------
 
-def read_manifest(store: Store) -> dict[str, str]:
+def read_manifest(store: Store, supplied: frozenset[str] = frozenset()) -> dict[str, Any]:
     where = f"{store.name}/{MANIFEST}"
     try:
         manifest = json.loads(store.read(MANIFEST).decode("utf-8"))
@@ -369,19 +369,22 @@ def read_manifest(store: Store) -> dict[str, str]:
         raise
     except Exception as exc:
         raise ReferenceDataError(f"{where}: {type(exc).__name__}: {exc}"[:300]) from None
-    return _check_manifest(manifest, where)
+    return _check_manifest(manifest, where, supplied)
 
 
-def _check_manifest(manifest: object, where: str) -> dict[str, str]:
+def _check_manifest(manifest: object, where: str, supplied: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The manifest as stored. It must name a version of each kind this code
-    reads. A kind it does not know (one a newer image added) is neither read
-    nor checked, so it cannot stop this image from starting, and it is kept
-    when upload or set-version rewrite the manifest, so this image does not
-    drop it."""
-    if not isinstance(manifest, dict) or not set(KINDS) <= set(manifest):
+    reads, except a kind in `supplied`: the one an upload is adding (a kind this
+    image added, not in the stored manifest yet). A kind it does not know (one a
+    newer image added) is neither read nor checked, so it cannot stop this image
+    from starting, and it is kept when upload or set-version rewrite the
+    manifest, so this image does not drop it. Only the values of KINDS are
+    checked to be versions (str); any other value can be anything."""
+    if not isinstance(manifest, dict) or not set(KINDS) - set(supplied) <= set(manifest):
         got = sorted(manifest) if isinstance(manifest, dict) else type(manifest).__name__
         raise ReferenceDataError(f"{where}: expected a version of each of {sorted(KINDS)}, got {got}")
-    bad = {k: manifest[k] for k in KINDS if not (isinstance(manifest[k], str) and _VERSION.fullmatch(manifest[k]))}
+    bad = {k: manifest[k] for k in KINDS
+           if k in manifest and not (isinstance(manifest[k], str) and _VERSION.fullmatch(manifest[k]))}
     if bad:
         raise ReferenceDataError(f"{where}: not a version like v1: {bad}")
     return manifest
@@ -498,18 +501,20 @@ def _read_source(kind: str, source: Path) -> dict[str, bytes]:
     return {n: p.read_bytes() for n, p in paths.items()}
 
 
-def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
+def upload(store: Store, sources: dict[str, Path]) -> dict[str, Any]:
     """Check every given kind, then write each as its next version and point
     the manifest at it. Nothing is written unless all of them pass, and the
     manifest moves only if the whole set it would name loads. Kinds not given
-    keep their version; the first upload needs all four."""
+    keep their version; the first upload needs all four. A stored manifest
+    without one of them (a kind added in this image) is taken only when that
+    kind is given here, so a new kind goes out data first."""
     unknown = set(sources) - set(KINDS)
     if unknown:
         raise ReferenceDataError(f"unknown kind {', '.join(sorted(unknown))}")
     # Taken before the manifest is read: if another upload writes it after this, ours is refused.
     generation = store.generation(MANIFEST)
     try:
-        manifest = read_manifest(store)
+        manifest = read_manifest(store, frozenset(sources))
     except ReferenceDataError:
         if store.list(MANIFEST):        # there, but broken: fix it by hand, not over it
             raise
@@ -543,7 +548,7 @@ def upload(store: Store, sources: dict[str, Path]) -> dict[str, str]:
     return new
 
 
-def set_version(store: Store, kind: str, version: str) -> tuple[dict[str, str], bool]:
+def set_version(store: Store, kind: str, version: str) -> tuple[dict[str, Any], bool]:
     """Point one kind at a version already in the store (going back, or
     forward again), with the same checks as an upload: the set it would name
     must load, and the manifest must not have changed since it was read.
@@ -561,7 +566,7 @@ def set_version(store: Store, kind: str, version: str) -> tuple[dict[str, str], 
     return new, True
 
 
-def _switch(store: Store, new: dict[str, str], generation: object, action: str, written: str = "") -> None:
+def _switch(store: Store, new: dict[str, Any], generation: object, action: str, written: str = "") -> None:
     """Write the manifest, only if the set it names loads and nobody wrote the
     manifest since ``generation`` was read; then read it back as the app will.
     ``written``: the folders an upload has already written, named on failure so
