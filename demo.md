@@ -31,23 +31,29 @@ $three = "app/extraction/reference.py", "tests/test_reference_data.py", "evals/R
 foreach ($f in $three) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
 ```
 
-Expect: the log line starts `3336a13`; status only the usual `??` dataset
-files; `20a014ccaa19` reference.py, `2f5f57403ba7` test_reference_data.py,
-`d92860ebce71` README.md. If any differs, stop and send a screenshot. Only if
-all match:
+Done: log `3336a13`, status clean, reference.py and test match; README is
+`36d4edb53bcf` (master's README differs from mine), so the README change comes
+as a patch onto dev's own file. In the same terminal (`$three` still set):
 
 ```powershell
 $base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/350f3d1ccd9a2559c1246084cb6e3ba4f464bca0"
-foreach ($f in $three) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/3ef39cb0e10e2164018058ac48b4a38dfb774097/tools/aiml3581_readme.patch" -OutFile C:/tmp/aiml3581_readme.patch
+git apply --cached --check C:/tmp/aiml3581_readme.patch
+git apply --cached C:/tmp/aiml3581_readme.patch
+git checkout -- evals/README.md
+git diff --cached --stat
 uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
 uv run pytest tests -q -p no:warnings | Select-Object -Last 1
 uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
 ```
 
-Expect: `2f7af5fd5125` reference.py, `13bfb58de52c` test_reference_data.py,
-`be88209a0a20` README.md; 949 passed, 1 failed (the same golden-wording test
-as on master), 1 xfailed; `All checks passed!`. If anything else, stop and send
-a screenshot. Only then:
+Expect: `git apply --check` prints nothing; the stat shows `evals/README.md |
+6 +++++-` (1 file); `2f7af5fd5125` reference.py, `13bfb58de52c`
+test_reference_data.py (README: any value, send it); 949 passed, 1 failed
+(the same golden-wording test as on master), 1 xfailed; `All checks passed!`.
+If `git apply` prints an error or anything else differs, stop and send a
+screenshot. Only then:
 
 ```powershell
 git add @three
