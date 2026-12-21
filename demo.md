@@ -14,77 +14,76 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338: replace the PR description
+## Now -- AIML-3338 review fixes (Suresh's comments), then two runs
 
-The PR is open. On the PR: the three dots (top right) -> Edit, clear the
-description, paste this, save. One line per bullet, so do not re-wrap it.
+AIML-3559's rebuild waits (Later). If you already ran its Part 1, step 1 sets
+those three files aside first.
 
-```markdown
-## What changes
+### Part 1 -- to the AIML-3338 branch, check dev's copies, take the files
 
-- **Prompt:** `extract()` now states the business's answers (listed below). The agent's prompt does not change.
-- **Answer key v1.7:** carries the same answers: 3 topics, 4 event types, 20 field values. It is in the eval bucket; v1.6 is unchanged.
-- **Agent baseline:** the same five runs, re-scored on v1.7.
-- **Golden-wording check:** no longer reads the app's own commands ("skip", "cancel") as contact names.
-
-## The business's answers
-
-| Subject | Rule |
-|---|---|
-| Contacts | Every customer person the rep spoke with, one item each. Not the front desk, and not someone named but not reached. If nobody was reached, the person the visit was for. |
-| Orders | Placed before the visit: code 10, no commercial outcome. Placed during the visit: code 2, which wins over code 1. |
-| Refusals | The reason's code wins over a quote. No fitting reason: code 3. |
-| Other brands and vendors | Another brand or vendor preferred: code 5. Under contract elsewhere: code 4. Code 7 only for a stated brand or property guideline. |
-| Substitutes | Other models of the campaign's own kind, talked about because the usual ones are unavailable, count as discussed. |
-
-## extract() against the agent (90 golden notes, key v1.7)
-
-| | Agent (5 runs) | extract() (3 repeats) | Only extract() right / only the agent right | p |
-|---|---|---|---|---|
-| Event type | 82.8 | 96.1 | 14 / 1 | 0.001 |
-| Topic status | 92.5 | 99.0 | 9 / 1 | 0.02 |
-| Over-claimed topics (lower is better) | 7.1 | 0.3 | | |
-| Disposition | 79.3 | 89.7 | 5 / 2 | 0.45 |
-| Faithfulness | 77.3 | 87.0 | 15 / 5 | 0.04 |
-| P1 field recall | 0 | 93.1 | | |
-| P1 value accuracy | no fields saved | 89.8 | | |
-
-The paired columns compare the majority answer per item; p is a sign test. Invented fields: 0.9%. Cost: $4.41 per 1,000 notes, $8.82 from 2027.
-
-## How to read the numbers
-
-- **Disposition:** the gain is not proven; 29 topics are too few.
-- **p values:** not corrected for four tests. Corrected, only event type stays below 0.05.
-- **Not the same start:** `extract()` was given the answers the key now holds; the agent was not. On key v1.6 the agent had 85.1 for event type and 83.6 for disposition.
-- **Same model:** the model under test also helped label the key and judges faithfulness, so its scores may be flattering.
-- **Wording chosen on these notes:** this flatters the prompt a little. Summary wording worth about 5 points of faithfulness was left out because it lowered event type.
-- **Not in the golden set:** no note has a contract or a refused quote. Those rules were checked on made-up notes only.
-
-## extract() before and after this change (same key)
-
-| | Two runs before | This change |
-|---|---|---|
-| Event type | 95.3, 96.9 | 96.1 |
-| Disposition | 87.4, 89.7 | 89.7 |
-| Disposition, key has a real code | 82.1, 84.6 | 97.4 |
-| Disposition, key says 99 | 91.7, 93.8 | 83.3 |
-| Faithfulness | 88.5, 88.9 | 87.0 |
-| P1 field recall | 92.5, 91.7 | 93.1 |
-
-- **Better:** the codes of IN-008 and MH-002 went from always wrong to always right.
-- **Not better:** IN-013's code is still wrong. TR-001's later order, right before, is now read as an order placed in 2 of 3 repeats.
-
-## Known limits
-
-- **Misses:** 54 are wrong in most repeats. 34 are the model's, 12 are the same meaning scored as wrong, 4 are event type, topic or code, and 4 are open to question in the key. The largest group is who orders or approves (7). Field prompt and scorer work is AIML-3403.
-- **Slow calls:** 1, 10 and 18 of 90 calls took over 10 s in the three repeats, 84 s at most. The same notes and prompt go out each time, so the prompt does not explain the rise. The median is 4.6 s, against 3.2 to 3.5 s before; the longer prompt may be part of that.
-- **Code list:** the prompt gives nine code numbers a meaning, while the list is versioned in the bucket. A test holds the repo's list to the prompt. If the bucket's list differs from the repo's, `reference upload` and `reference check` report it but do not refuse it.
-- **Not stated in the prompt:** that a later order is code 1 (the one golden note keyed this way, HS-003, is right in every repeat), and what a quote gets when the note records no reaction to it.
-
-## Checks
-
-948 tests pass (1 expected failure), and the golden-wording check finds nothing.
+```powershell
+git status --short
 ```
+
+Only if `app/extraction/reference.py`, `tests/test_reference_data.py` and
+`evals/README.md` show `M` (AIML-3559's Part 1 was run):
+
+```powershell
+git stash push -m "aiml3559-rebuild" -- app/extraction/reference.py tests/test_reference_data.py evals/README.md
+```
+
+Then:
+
+```powershell
+git switch feature/AIML-3338-key-v17
+git pull
+git log --oneline -1
+$files = "app/extraction/extract.py", "evals/golden_wording.py", "evals/extract_eval/run.py", "evals/README.md", "tests/test_extraction.py", "tests/test_golden_wording.py", "tests/test_prompt_rules.py", "tests/test_reference_data.py"
+foreach ($f in $files) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
+```
+
+Expect: the log line is `0d0645f AIML-3338: a test holds the code rule to the
+code list`; then `2badbaf072a2` extract.py, `e228bf00fce8` golden_wording.py,
+`f6fd711235f2` run.py, `457e53fc742b` README.md, `74d82db6345a`
+test_extraction.py, `e1ee05911b3a` test_golden_wording.py, `e7b3ce7741d4`
+test_prompt_rules.py, `dbe7a5dd10ec` test_reference_data.py. If any differs,
+stop and send a screenshot. Only if all match:
+
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ad87f7362d0a0867f03f12a34ff7606d9ab003d8"
+foreach ($f in $files) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+foreach ($t in "codes_moved.py", "codes_rule_probe.py") { Invoke-WebRequest "$base/tools/$t" -OutFile C:/tmp/$t }
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @files C:/tmp/codes_moved.py C:/tmp/codes_rule_probe.py
+uv run pytest tests -q -p no:warnings | Select-Object -Last 1
+uvx ruff@0.14.0 check evals/golden_wording.py tests/test_golden_wording.py tests/test_reference_data.py
+uv run python -m evals.golden_wording
+git status --short
+```
+
+Expect: `21d08d1e6e78` extract.py, `b9b0adb653ad` golden_wording.py,
+`e5fdcb1af320` run.py, `7184e058348f` README.md, `ab09ecae93df`
+test_extraction.py, `ad917fe7b023` test_golden_wording.py, `a12950c539f3`
+test_prompt_rules.py, `31fc9352f63c` test_reference_data.py, `b179ee9fa6fc`
+codes_moved.py, `fd4a7c23350a` codes_rule_probe.py; tests 948 passed, 1
+xfailed (one more than before); `All checks passed!`; `0 lines hold golden
+wording`; git status: the eight files `M` and the usual dataset files. Send a
+screenshot. Do not commit.
+
+### Part 2 -- which topics left 99, and the probe (model calls, about an hour)
+
+Only after Part 1 is as expected. Both write ids, topic numbers, codes and
+counts only.
+
+```powershell
+$out = "\\tsclient\C\tmp\dev_out"
+cmd /c "uv run python C:/tmp/codes_moved.py evals/runs/extract-20261218-222832 evals/runs/extract-20261127-163227-v17 evals/runs/extract-20261127-174245-v17 > $out\codes_moved.txt 2>&1"
+cmd /c "uv run python C:/tmp/codes_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\codes_probe.txt 2>&1"
+```
+
+Expect: `codes_moved.txt` lists topics and ends with three "key 99 right"
+lines (no model calls, seconds); `codes_probe.txt` is a table of five arms,
+then topic lines. Tell me when both are written; I read them there. Do not
+commit.
 
 ## Later (not now)
 
