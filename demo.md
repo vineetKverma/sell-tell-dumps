@@ -16,23 +16,8 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3581 review (Suresh's 3 comments, Sainitheesh's README reply)
 
-Already checked on dev: branch `feature/AIML-3581-manifest-kinds` at
-`3336a13`. Run the blocks below in order, in one terminal, each only after the
-one before matches.
-
-### Part 1 -- commit and push
-
-Checked on dev: files in place, 949 passed, the only failure is the golden-wording
-test (as on master), ruff clean. Same terminal:
-
-```powershell
-git add @three
-git commit -m "AIML-3581: upload adds a kind the stored manifest lacks when its file is given"
-git push
-git log --oneline -2
-```
-
-Expect: the new commit over `3336a13`. Send a screenshot.
+Pushed on dev as `73550e3` over `3336a13` (3 files, +51/-20, same as local).
+Do the parts below in order.
 
 ### Part 2 -- PR description: two lines to change
 
