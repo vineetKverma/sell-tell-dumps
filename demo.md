@@ -14,15 +14,23 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3403: which test failed
+## Now -- AIML-3403: which dev files differ from the copies the change was built on
 
-Done: the move changes no score (5598 items, 0 differ); golden wording 0.
-One test failed on dev (957 passed). Re-run only that test, with its error.
-Short: stays in the terminal, send a screenshot. Change nothing.
+Found: the failing test is in tests/test_agent_eval_score.py, downloaded whole,
+so it replaced dev's own version of that test. Before anything else: do dev's
+committed copies of the five files match the ones the change was built on?
+Prints fingerprints and commit lines only. Short: send a screenshot. Change
+nothing.
 
 ```powershell
-uv run pytest --lf -q --tb=short | Select-Object -Last 40
+foreach ($f in "app/extraction/extract.py", "app/extraction/__init__.py", "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "evals/agent_eval/drive.py") { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
+git log --oneline -3 -- tests/test_agent_eval_score.py evals/agent_eval/drive.py
 ```
+
+Expect, if dev matches: `2badbaf072a2` extract.py, `bb40ea58645b`
+__init__.py, `b075bb830343` score.py, `40cf39b58b49`
+test_agent_eval_score.py, `c6977d2ce34a` drive.py. Any line that differs is
+a file the change must be rebuilt on.
 
 ## Later (not now)
 
