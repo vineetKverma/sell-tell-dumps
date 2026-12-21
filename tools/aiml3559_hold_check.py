@@ -10,12 +10,14 @@ hold is removed it is deleted again. Run from the sell-n-tell folder:
 """
 from __future__ import annotations
 
+import os
 import sys
 import uuid
 
 from google.api_core.exceptions import Forbidden
 from google.cloud import storage
 
+sys.path.insert(0, os.getcwd())
 from app.extraction.reference import GcsStore
 
 
