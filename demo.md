@@ -14,11 +14,35 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- manifest kinds fix: commit, push, PR to sell-n-tell master
+## Now -- manifest kinds fix: new story, commit, push, PR to sell-n-tell master
 
-Its own new ticket (a sub-task of, or linked to, AIML-3559). Dev is on
-`feature/reference-manifest-kinds` with the three changed files. Put the new
-ticket's number in the first line.
+Dev is on `feature/reference-manifest-kinds` with the three changed files.
+
+### Part 0 -- create the story in Jira (link it to AIML-3559)
+
+Title:
+
+```text
+Reference data: ignore manifest kinds this version does not read
+```
+
+Description:
+
+```text
+The app refuses a reference manifest that holds any kind besides the four it reads (campaigns, catalog, event types, dispositions). Adding a new kind to the bucket would therefore stop every running image at its next restart. Raised by Sainitheesh on the reference rollout.
+Change: the four kinds are still required and checked; any other kind is ignored, kept when upload and set-version rewrite the manifest, and named in the startup log and in check. A new kind can then go out data first and the image that reads it second.
+```
+
+Acceptance criteria:
+
+```text
+1. A manifest with an extra kind loads the four kinds and names the extra one in the startup log and in check.
+2. upload and set-version keep the extra kind in the manifest.
+3. A manifest missing one of the four kinds is still refused.
+4. Tests cover each case; the README's Reference data section says a new kind goes out data first, the image that reads it second.
+```
+
+Send the story number; Part 1 gets it in place of AIML-XXXX.
 
 ### Part 1 -- commit and push
 
@@ -38,8 +62,8 @@ origin; the log's second line is master's last commit. Send a screenshot.
 
 ### Part 2 -- the PR (Bitbucket, sell-n-tell)
 
-Source `feature/<ticket>-manifest-kinds`, target `master`. Reviewers: Suresh,
-Sainitheesh.
+Source `feature/<ticket>-manifest-kinds`, target `master`. Reviewers: Suresh
+(architect, approves sell-n-tell code) and Sainitheesh (raised the ask).
 
 Title:
 
