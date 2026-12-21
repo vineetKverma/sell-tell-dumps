@@ -14,20 +14,24 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338 review fixes (Suresh's comments): the golden run
+## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1 and 2 done: the eight files on `feature/AIML-3338-key-v17` (949
-passed); the probe read (the prompt as it is now is kept).
+Parts 1-3 done: the eight files on `feature/AIML-3338-key-v17` (949 passed),
+the probe read, golden run extract-20261221-220328 written (0 errors).
 
-### Part 3 -- the fresh golden run for the PR's numbers (about 30 min)
+### Part 4 -- which cases' event type changed (no model calls, seconds)
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-cmd /c "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev > $out\review_run.txt 2>&1"
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/89a48b96d65594a63974298cb042c44578d90e87"
+Invoke-WebRequest "$base/tools/run_diff.py" -OutFile C:/tmp/run_diff.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/run_diff.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+cmd /c "uv run python C:/tmp/run_diff.py evals/runs/extract-20261218-222832 evals/runs/extract-20261221-220328 > $out\review_diff.txt 2>&1"
 ```
 
-Expect: `review_run.txt` ends with the run folder name (extract-...) and the
-scorecard; no `INVALID`. Tell me when it is written. Do not commit.
+Expect: `91e4ff310a5f`; `review_diff.txt` written (case ids, field ids and
+event-type labels only; do not add --show). Tell me when written. Do not
+commit.
 
 ## Later (not now)
 
