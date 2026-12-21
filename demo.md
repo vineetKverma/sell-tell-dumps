@@ -20,42 +20,23 @@ Already checked on dev: branch `feature/AIML-3581-manifest-kinds` at
 `3336a13`. Run the blocks below in order, in one terminal, each only after the
 one before matches.
 
-### Part 1 -- take the 2 files and the README patch, test
+### Part 1 -- commit and push
 
-Press Ctrl+C first if a command is still waiting. Paste this whole block at
-once (it is safe to run again):
-
-```powershell
-$three = "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md"
-git checkout HEAD -- evals/README.md
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/350f3d1ccd9a2559c1246084cb6e3ba4f464bca0"
-foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/3ef39cb0e10e2164018058ac48b4a38dfb774097/tools/aiml3581_readme.patch" -OutFile C:/tmp/aiml3581_readme.patch
-git apply --cached --check C:/tmp/aiml3581_readme.patch
-git apply --cached C:/tmp/aiml3581_readme.patch
-git checkout -- evals/README.md
-git diff --cached --stat
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
-uv run pytest tests -q -p no:warnings | Select-Object -Last 1
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-```
-
-Expect: no error from `git apply`; the stat shows `evals/README.md | 6
-+++++-` (1 file); `2f7af5fd5125` reference.py, `13bfb58de52c`
-test_reference_data.py (README: any value, send it); 949 passed, 1 failed
-(the same golden-wording test as on master), 1 xfailed; `All checks passed!`.
-Send a screenshot. Do not commit yet.
-
-### Part 1b -- commit and push (only after Part 1 matches)
+Files are in place on dev (README `cb75bce405f7`; 949 passed, 1 failed, 1
+xfailed; ruff clean). Same terminal:
 
 ```powershell
+uv run pytest tests -q -p no:warnings | Select-String FAILED
 git add @three
 git commit -m "AIML-3581: upload adds a kind the stored manifest lacks when its file is given"
 git push
 git log --oneline -2
 ```
 
-Expect: the new commit over `3336a13`. Send a screenshot.
+Expect: the only FAILED line is
+`test_no_golden_wording_in_the_prompts_scorer_or_tests` (if it names another
+test, stop before `git add`: press Ctrl+C on the rest and send a screenshot);
+then the new commit over `3336a13`. Send a screenshot.
 
 ### Part 2 -- PR description: two lines to change
 
