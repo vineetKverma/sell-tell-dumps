@@ -16,9 +16,39 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-10 done: final run extract-20261221-223542; paired numbers read;
-committed and pushed as `c1eb8a3` on `feature/AIML-3338-key-v17` (8 files,
-+99/-36, as built here).
+Parts 1-10 done: final run extract-20261221-223542; pushed as `c1eb8a3`.
+The internal review found the skip exemption too wide: one more small change.
+
+### Part 10b -- the narrower exemption (3 files), commit, push
+
+```powershell
+$three = "evals/golden_wording.py", "tests/test_golden_wording.py", "evals/README.md"
+git status --short
+foreach ($f in $three) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
+```
+
+Expect: status shows only the usual `??` dataset files; `b9b0adb653ad`
+golden_wording.py, `ad917fe7b023` test_golden_wording.py, `4fb00d9d875b`
+README.md. If any differs, stop and send a screenshot. Only if all match:
+
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/f0cfc4676ee3103082e61a8f6ef918cbd25332ea"
+foreach ($f in $three) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
+uv run pytest tests -q -p no:warnings | Select-Object -Last 1
+uvx ruff@0.14.0 check evals/golden_wording.py tests/test_golden_wording.py
+uv run python -m evals.golden_wording
+git add @three
+git commit -m "AIML-3338: the skip exemption only as a Python comment's first word"
+git push
+git log --oneline -2
+```
+
+Expect: `6d0450224794` golden_wording.py, `37dc84fb79e8`
+test_golden_wording.py, `ea32e61d5b42` README.md; 949 passed, 1 xfailed;
+`All checks passed!`; `0 lines hold golden wording`; the new commit over
+`c1eb8a3`. If tests or the check fail, stop before the commit lines and send a
+screenshot.
 
 ### Part 11 -- replace the PR description (Bitbucket, the AIML-3338 PR)
 
@@ -31,7 +61,7 @@ Edit the description, select all, paste this (title unchanged):
 - **Answer key v1.7:** carries the same answers: 3 topics, 4 event types, 20 field values. It is in the eval bucket; v1.6 is unchanged.
 - **Agent baseline:** the same five runs, re-scored on v1.7.
 - **Eval runner:** an `extract_eval` run with codes stops INVALID (exit 2) before any call when the reference data's codes differ from the repo's `dispositions.yaml`, since the prompt's code rule names codes by meaning.
-- **Golden-wording check:** a contact named like the voice agent's "skip" intent is not read as a name in a code comment; it still is in every other line and anywhere under `app/extraction/`.
+- **Golden-wording check:** a contact named like the voice agent's "skip" intent is not read as a name when it is the first word of a Python comment outside `app/extraction/` ("# 1. Skip in ..."); it still is anywhere else on that line, in every other line and file, and anywhere under `app/extraction/`.
 
 ## The business's answers
 
@@ -54,7 +84,7 @@ Edit the description, select all, paste this (title unchanged):
 | Disposition | 79.3 | 92.0 | 5 / 3 | 0.73 |
 | Faithfulness | 77.3 | 87.8 | 14 / 4 | 0.031 |
 | P1 field recall | 0 | 93.6 | | |
-| P1 value accuracy | no fields saved | 89.0 | | |
+| P1 value accuracy (last repeat) | no fields saved | 89.0 | | |
 
 The paired columns compare the majority answer per item; p is a sign test. Invented fields: 0.9%. Cost: $4.42 per 1,000 notes, $8.83 from 2027. Median call 3.7 s, p95 7.5 s.
 
@@ -80,7 +110,7 @@ The paired columns compare the majority answer per item; p is a sign test. Inven
 
 - **Key says 99:** IN-013 is wrong in every run, before this PR too (code 1 now, not discussed before). The other misses are single repeats (HS-004, HS-009, IS-001) and MH-001's third topic marked not discussed. The PR's prompt as is, without the refusal sentence, and without the sign-up sentence scored 44/48 each time (3 repeats each): neither sentence moves topics off 99.
 - **Event type:** 95.0 is inside the spread of the earlier runs on this key (95.3, 96.1, 96.9).
-- **TR-001:** its later order is wrong in 1 of 3 repeats with the new line, against 2 of 3 before; "a later order is code 1" is left to AIML-3403.
+- **TR-001:** its later order is wrong in 1 of 3 repeats with or without the new line (codes probe); "a later order is code 1" is left to AIML-3403.
 
 ## Known limits
 
