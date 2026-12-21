@@ -324,7 +324,13 @@ uv run python -m evals.extract_eval.run --model <model> --repeats 1 --limit 10  
   code says it), and so is a quote the customer refused. U-01 is every
   customer person the rep spoke with, one item each; a person named but not
   reached is not a contact, nor is the front desk; when that leaves nobody,
-  it is the person the visit was for. The field sheet's
+  it is the person the visit was for. Known limit: when the rep met only
+  someone with no name and no role and the person the visit was for was
+  out, the two rules meet; on a made-up note of that kind the model is right
+  (no U-01, a Meeting) 7 times in 10. Saying "nobody at all, not even someone
+  unnamed" settles it but makes Meetings of one-line notes that name
+  nobody (event type right 6 of 12 instead of 11 on the two such golden
+  cases); the wording stays until a version fixes both. The field sheet's
   U-04 description still ends "or none" while the prompt says null;
   postprocess turns "none" into null, and a test shows the conflict until the
   sheet changes (AIML-3403).

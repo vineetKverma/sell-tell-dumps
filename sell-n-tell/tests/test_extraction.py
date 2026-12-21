@@ -332,9 +332,7 @@ def test_the_prompt_carries_the_rules_the_descriptions_and_the_note():
     assert 'and null when the rep says nothing was ordered' in p and '"none"' not in p   # U-04: postprocess drops "none"
     assert '"name | role | authority"' in p and "a job title is not buying authority" in p   # contact (U-01)
     flat = " ".join(p.split())
-    # the person the rep came for only when nobody at all was reached: not beside an unnamed person met
-    assert ("when the rep reached nobody at all, not even someone left unnamed, the contact is the "
-            "person the rep came for") in flat
+    assert "when that leaves nobody, the contact is the person the rep came for" in flat
     assert "The front desk or another gatekeeper is not a contact" in flat
     # without it an unnamed person read as nobody met: On-site visit, no contact outcome
     assert "still counts as met for the event type and the contact outcome (U-02)" in flat
