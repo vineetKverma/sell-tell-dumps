@@ -14,9 +14,42 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3559: the hold on every uploaded version file (rebuilt)
+## Now (1) -- replies on the AIML-3338 PR (Suresh's 7 threads)
 
-AIML-3338 is done until Suresh replies. This rebuilds AIML-3559's hold on top of
+Paste each under its thread; do not resolve until Suresh says verified. All
+fixes are in `c1eb8a3` and `ad5cce2`.
+
+1. Code regex only matches a plain space:
+
+   > Fixed: the test now collapses whitespace before matching, like the other prompt tests.
+
+2. Eval should stop when the bucket's codes differ from the repo's:
+
+   > Fixed: with --dispositions the eval now stops INVALID (exit 2) before any model call when the reference codes differ from the repo's file; test and README added.
+
+3. save/skip/cancel/discard exempt everywhere:
+
+   > Narrowed: only "skip", only as the first word of a Python comment, and never in app/extraction/ (the prompt module); a test covers each case.
+
+4. Contact fallback collides with "unnamed counts as met":
+
+   > Tried your clause: event type got worse on one-line notes that name nobody (right 6 of 12 instead of 11), so the current line stays and the README states the overlap as a known limit.
+
+5. A later order is still pushed toward code 2:
+
+   > Added your wording: "one the customer will place later is not code 2"; the codes test checks it.
+
+6. Refusal catch-all moved topics off 99; sign-up sentence:
+
+   > The sign-up sentence now comes before the refusal sentence. Measured the catch-all: without it 42 of 48 key-99 topics were right against 43 of 48 with it, so it stays; the final run has 41 of 48 key-99 and 39 of 39 real codes right.
+
+7. Overall (stale ticket, answer numbering, latency):
+
+   > The ticket now says AIML-3403, and answers are named by subject, so there is no numbering to map. Latency: a client time limit for extract() goes in AIML-3116, before it is on the live path.
+
+## Now (2) -- AIML-3559: the hold on every uploaded version file (rebuilt)
+
+This rebuilds AIML-3559's hold on top of
 AIML-3581's branch (both change reference.py). Do not touch the stashes.
 
 ### Part 1 -- new branch from AIML-3581, check dev's copies
