@@ -16,31 +16,8 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-6 done: the prompt is settled (the PR's contact wording stays; the
-code lines change). Three files change once more, then the final run.
-
-### Part 7 -- check dev's copies, take three files
-
-```powershell
-$three = "app/extraction/extract.py", "tests/test_extraction.py", "evals/README.md"
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
-```
-
-Expect: `21d08d1e6e78` extract.py, `ab09ecae93df` test_extraction.py,
-`7184e058348f` README.md. If any differs, stop and send a screenshot. Only if
-all match:
-
-```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/5fed51e2734aa5c6cb3fbeb3fd0d652cd43141e1"
-foreach ($f in $three) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @three
-uv run pytest tests -q -p no:warnings | Select-Object -Last 1
-uv run python -m evals.golden_wording
-```
-
-Expect: `2332f6f6f3a8` extract.py, `a1bb0c816df3` test_extraction.py,
-`4fb00d9d875b` README.md; 949 passed, 1 xfailed; `0 lines hold golden
-wording`. Send a screenshot.
+Parts 1-7 done: the settled prompt on dev (`feature/AIML-3338-key-v17`, not
+committed): 949 passed, 1 xfailed; golden wording 0.
 
 ### Part 8 -- the final golden run (about 15 min)
 
