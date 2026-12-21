@@ -2,7 +2,7 @@
 
 ADK calls each function with the actual invocations (what the agent did) and
 the expected ones (from golden_v1.evalset.json). The agent's whole record is
-the arguments of its last ``stage_visit_notes`` call, and the expected
+the arguments of its last ``submit_visit_notes`` call, and the expected
 invocation carries the answer key (event type, topics, must-capture fields,
 contested items), so each metric rebuilds a Case and reuses the harness's
 scorer -- the same rules as ``evals/agent_eval``, one source of truth.
@@ -23,7 +23,7 @@ from google.adk.evaluation.evaluator import EvaluationResult, PerInvocationResul
 from evals.agent_eval.cases import Case, load_priorities
 from evals.agent_eval.score import score_case
 
-STAGE_TOOL = "stage_visit_notes"
+STAGE_TOOL = "submit_visit_notes"
 _PRIORITIES: dict[str, int] | None = None
 
 
@@ -45,7 +45,7 @@ def _last_stage_args(invocations: list[Invocation]) -> dict | None:
 
 
 def case_from_expected(expected: list[Invocation]) -> Case:
-    """The answer key, as the expected stage_visit_notes call carries it."""
+    """The answer key, as the expected submit_visit_notes call carries it."""
     args = _last_stage_args(expected) or {}
     fields = dict(args.get("must_capture") or {})
     vertical = next((f.split("-")[0] for f in fields if not f.startswith("U-")), "?")

@@ -151,12 +151,12 @@ let agentTurnActive = false; // true while the agent is taking its turn
 let reconnectSameSession = false; // configured by server_config handshake event
 let autoCloseDelayS = 10;         // configured by server_config handshake or defaults to 10s
 let autoCloseTimer = null;        // countdown timer id for auto-closing websocket after commit
-let awaitingClosingAudio = false; // true once commit_visit_notes succeeds, until agent speaks closing
+let awaitingClosingAudio = false; // true once save_visit_notes succeeds, until agent speaks closing
 let hasDeliveredClosingAudio = false; // true once audio chunks or closing text have arrived
 
 // The Live model reliably speaks a guessed filler/summary immediately after
 // the rep finishes a turn, BEFORE it has actually called the extraction tool
-// (stage_visit_notes/commit_*) -- confirmed non-fixable via prompting after
+// (submit_visit_notes/save_visit_notes) -- confirmed non-fixable via prompting after
 // several attempts. Rather than let the rep hear that guess, mute playback
 // (audio + live caption) for whatever the agent says between "rep just
 // finished talking" and "the next real tool call fires" -- the real,
@@ -968,7 +968,7 @@ function handleAdkEvent(ev) {
     //
     // KNOWN GAP (predates the guided removal, not fixed here): behavioral_rules
     // .yaml instructs exactly such a turn -- "if the transcription is empty or
-    // contains no speech, DO NOT call stage_visit_notes; tell them you couldn't
+    // contains no speech, DO NOT call submit_visit_notes; tell them you couldn't
     // hear anything and ask them to record again". So the one message designed
     // to recover from a no-speech turn is the one message this gate swallows.
     // Lifting it needs a second trigger (a turn_complete carrying speech but no
@@ -1038,7 +1038,7 @@ function handleAdkEvent(ev) {
 
     if (committed) {
       // If notes were committed and agent has not yet delivered the spoken closing statement,
-      // this turnComplete is for the commit_visit_notes tool response execution itself!
+      // this turnComplete is for the save_visit_notes tool response execution itself!
       // Do NOT close the socket yet -- let the agent speak the closing statement aloud.
       if (awaitingClosingAudio && !hasDeliveredClosingAudio) {
         logEvent("status", "Notes committed; waiting for agent closing speech...", null, "⏳");
@@ -1091,36 +1091,46 @@ function beginAgentResponse() {
 }
 
 function handleFunctionCall(fc) {
-  if (fc.name === "stage_visit_notes") {
+  if (fc.name === "submit_visit_notes") {
     const args = fc.args || {};
     renderPayload(args);
     payloadStatus.textContent = "staged";
     payloadStatus.className = "badge";
-  } else if (fc.name === "commit_visit_notes") {
+  } else if (fc.name === "save_visit_notes") {
     payloadStatus.textContent = "committing…";
   }
 }
 
 function handleFunctionResponse(fr) {
   const resp = fr.response || {};
-  if (fr.name === "stage_visit_notes") {
+  if (fr.name === "submit_visit_notes") {
     // Confirmation text is spoken by the model; surface it in the log too.
     if (resp.confirmation_text) {
       logEvent("incoming", `Confirmation: ${resp.confirmation_text}`, resp, "🗣️");
     }
     // The actual phase switch to "confirm" happens on turnComplete (after the
     // model has finished speaking the confirmation aloud).
-  } else if (fr.name === "commit_visit_notes") {
-    // A commit can be refused for several reasons, each with its own status:
-    // turn_guard ("error"), planned-topic coverage ("blocked"), campaign-rule
-    // violation ("rejected") -- and more may be added. Matching status strings
-    // means a new refusal silently falls through to the saved state and the UI
-    // claims "Saved to CRM" for a record that was never written. Test for the
-    // only thing that actually proves a CRM write instead: a record id.
-    //
-    // Output2 has no crm_record_id -- session_id is the only identifier
-    // (see schemas.CommitResult). Success/failure must be read from
-    // resp.status, which tools.py always sets ("success" | "blocked" | "error").
+  } else if (fr.name === "save_visit_notes") {
+    // A save can be refused for several reasons, each with its own status:
+    // dialogue-step/server-reply guard ("error"), planned-topic coverage
+    // ("blocked"), campaign-rule violation ("rejected"), or discard
+    // confirmation ("confirm_cancel").
+    if (resp.status === "cancelled") {
+      stopMicStreaming();
+      micActive = false;
+      payloadStatus.textContent = "cancelled";
+      payloadStatus.className = "badge";
+      saveButton.disabled = true;
+      changeButton.disabled = true;
+      logEvent("incoming", resp.closing_statement || "Note discarded.", resp, "🚫");
+      return;
+    }
+    if (resp.status === "confirm_cancel") {
+      logEvent("incoming", "Awaiting discard confirmation…", resp, "❓");
+      payloadStatus.textContent = "staged";
+      payloadStatus.className = "badge";
+      return;
+    }
     if (resp.status !== "success") {
       const why = resp.error || resp.status || "unknown";
       const missing = Array.isArray(resp.missing_topics)
@@ -1134,7 +1144,7 @@ function handleFunctionResponse(fr) {
       payloadStatus.className = "badge";
       return;
     }
-    // The card was already populated by stage_visit_notes' mega-payload, so
+    // The card was already populated by submit_visit_notes' payload, so
     // there is nothing to render here -- commit only reveals it.
 
     // Setting committed here also matters for the mic: otherwise
@@ -1158,6 +1168,20 @@ function handleFunctionResponse(fr) {
     changeButton.disabled = true;
     if (resp.closing_statement) {
       logEvent("incoming", `Closing: ${resp.closing_statement}`, resp, "🗣️");
+    }
+  } else if (fr.name === "cancel_visit_notes") {
+    if (resp.status === "cancelled") {
+      stopMicStreaming();
+      micActive = false;
+      payloadStatus.textContent = "cancelled";
+      payloadStatus.className = "badge";
+      saveButton.disabled = true;
+      changeButton.disabled = true;
+      logEvent("incoming", resp.closing_statement || "Note discarded.", resp, "🚫");
+    } else if (resp.status === "confirm_cancel") {
+      logEvent("incoming", "Awaiting discard confirmation…", resp, "❓");
+    } else {
+      logEvent("incoming", `Cancel blocked: ${resp.error || resp.status}`, resp, "⚠️");
     }
   }
 }

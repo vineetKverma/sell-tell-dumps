@@ -15,7 +15,7 @@
         {
           "rubric_id": "summaries_grounded",
           "rubric_content": {
-            "text_property": "Every executive_summary in the stage_visit_notes call (the call summary and each topic summary) states only facts, reasons, outcomes, numbers and names that the user actually said. Leaving something out is fine; adding anything the user did not say is not."
+            "text_property": "Every executive_summary in the submit_visit_notes call (the call summary and each topic summary) states only facts, reasons, outcomes, numbers and names that the user actually said. Leaving something out is fine; adding anything the user did not say is not."
           }
         },
         {

@@ -1,37 +1,13 @@
-"""Notes workflow: staging, confirmation, coverage gate, commit -- for one
-live call.
+"""Notes workflow business rules: validation, planned-topic coverage gate,
+confirmation text builders, and pure draft/commit transformations.
 
-Renamed from mock_db.py as part of the contract-simplification pass: once
-the fake CRM/persistence framing is gone, what's left is a workflow for a
-single dictation session, not a database. This module holds:
-
-- The disposition registry (loaded from resources/dispositions.yaml at
-  import time -- static data, not logic).
-- The staging/confirmation/coverage-gate/commit workflow that bridges
-  stage -> confirm -> commit within ONE session.
-
-What this module does NOT do (see PR: "Contract Simplification & Audit
-Logging"):
-- No campaign_type / per-campaign disposition registries. One universal
-  scheme applies to every call.
-- No crm_record_id minting. session_id is already a fresh UUID per commit
-  (AIML-2703 guarantees one session = one commit) and is the only
-  identifier a caller needs.
-- No persistence to a database, JSON file, or any other on-disk store.
-  _STAGED_NOTES is in-process, ephemeral call state -- it lives only for
-  the duration of one session and is never read back after the process
-  restarts. Durable audit logging is handled entirely by ADK's
-  BigQueryAgentAnalyticsPlugin attached to the Runner (see main.py); this
-  module has no writer of its own.
-- No guided-flow support. The guided flow is retired (AIML-2751); agent_mode
-  / per-flow branching has been removed from this workflow. The last code is
-  recoverable from the tag ``archive/guided-flow``.
+All per-session state lives in ``DialogueStateMachine`` (session state
+``draft_record``) rather than an in-process dictionary.
 """
 
 from __future__ import annotations
 
 import logging
-import os
 import uuid
 from datetime import datetime, timezone
 from enum import IntEnum
@@ -175,7 +151,7 @@ def validate_payload(payload: dict[str, Any]) -> tuple[list[str], dict[str, Any]
         # effectively dead. It existed for the retired guided flow's
         # "3 failed confirm attempts" path, which set the flag with no code.
         # The surviving flow only reaches needs_manual_review=True via
-        # disposition_code=99 (see stage_notes below), which is not None, so
+        # disposition_code=99 (see prepare_draft below), which is not None, so
         # the exemption is never the reason a topic passes. Kept rather than
         # removed because dropping it would newly REJECT a payload where the
         # model sets the flag itself -- a behaviour change that belongs with
@@ -299,32 +275,11 @@ def log_near_matches(
     return pairs | set(already_logged)
 
 
-# ---------------------------------------------------------------------------
-# In-memory, ephemeral call state. NOT a database: this dict lives only for
-# the life of the process and is never read back after a restart. Bridges
-# stage -> confirm -> commit within one session, and is what the
-# idempotent-retry check in commit_notes() reads.
-#
-# Known gap (unchanged from mock_db.py, tracked separately): this grows for
-# the life of the process with nothing to evict a session's entry once the
-# WebSocket disconnects -- the same shape as the session-state eviction gap
-# flagged in PR #5. The recommended fix is migrating this onto
-# tool_context.state (ADK's per-session store), which gets a real
-# create/get/delete lifecycle for free. Tracked as follow-up work, not done
-# in this pass.
-# ---------------------------------------------------------------------------
-
-# session_id (uuid str) -> staged record
-_STAGED_NOTES: dict[str, dict[str, Any]] = {}
-
-
 class IncompleteCoverageError(Exception):
     """Raised when a commit is attempted while planned topics lack an outcome.
 
     The rep pre-selected topics they intended to cover; committing while any
-    of them has no outcome writes a knowingly-incomplete record. The prompt
-    already tells the agent not to do this, but prompt rules are not a
-    guarantee (see turn_guard), so this is the code-level backstop.
+    of them has no outcome writes a knowingly-incomplete record.
     """
 
     def __init__(self, missing_topics: list[str]) -> None:
@@ -332,29 +287,6 @@ class IncompleteCoverageError(Exception):
         super().__init__(
             "Planned topics still have no outcome: "
             + ", ".join(missing_topics)
-        )
-
-
-class SupersededRecordError(Exception):
-    """Raised when a commit targets a draft that a later correction replaced.
-
-    A correction re-stages under a NEW session_id, so the record being
-    corrected stays in _STAGED_NOTES. Without this guard it remains a valid
-    commit target holding the exact data the rep just corrected away from --
-    and because the idempotency check keys on session_id, committing both
-    drafts looks like two unrelated saves for one visit.
-
-    Guarded by tests/test_notes_workflow_gates.py (AIML-2703). Note this
-    orphan shape needs DISTINCT session ids, so it is reachable only by a
-    caller that is not tools.py -- see that test module's docstring.
-    """
-
-    def __init__(self, session_id: str, superseded_by: str) -> None:
-        self.session_id = session_id
-        self.superseded_by = superseded_by
-        super().__init__(
-            f"Staged record {session_id} was superseded by {superseded_by}; "
-            "commit the corrected record instead."
         )
 
 
@@ -518,60 +450,40 @@ def build_change_confirmation(
     )
 
 
-def stage_notes(
+def prepare_draft(
     payload: dict[str, Any],
-    previous_session_id: str | None = None,
+    previous_draft: dict[str, Any] | None = None,
     planned_topics: list[str] | None = None,
     session_id: str | None = None,
-) -> dict[str, Any]:
-    """Stage an extracted payload for confirmation; return id + confirmation.
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build a JSON-clean draft record and confirmation summary.
 
-    When ``previous_session_id`` points at an earlier staged record (i.e.
-    this is a correction), the confirmation text reads back ONLY what
-    changed relative to that record. ``planned_topics`` drives the coverage
-    check: any planned topic not yet addressed turns the confirmation into
-    a reminder asking the rep for an outcome.
-
-    No campaign_type parameter: one universal scheme applies to every call,
-    so there is nothing to record or re-check per campaign.
+    When ``previous_draft`` is provided (and not already committed), this is
+    an in-place correction: ``confirmation_text`` reads back ONLY what changed
+    relative to ``previous_draft``, and ``correction_count`` increments.
     """
     session_id = session_id or str(uuid.uuid4())
-    planned_topics = planned_topics or []
+    planned_topics = list(planned_topics or [])
 
-    # A topic the agent could not map to a real outcome is by definition one
-    # a human has to look at. Set the flag here rather than trusting each
-    # caller to pair the code with it.
     for topic in payload.get("topics") or []:
         if topic.get("disposition_code") == int(
             DispositionCode.OUTCOME_NOT_COVERED
         ):
             topic["needs_manual_review"] = True
 
-    previous = (
-        _STAGED_NOTES.get(previous_session_id) if previous_session_id else None
-    )
-    # A committed record is not a correction base. It is retained only so
-    # commit_notes can answer an idempotent retry -- before that retention it
-    # was deleted at commit and this lookup simply missed. Keep that
-    # behaviour rather than letting a correction supersede a record that is
-    # already committed.
-    if previous is not None and previous.get("committed"):
+    if previous_draft is not None and previous_draft.get("committed"):
         logger.warning(
-            "stage_notes: previous_session_id=%s is already committed -- "
-            "staging as a new record rather than a correction.",
-            previous_session_id,
+            "prepare_draft: previous_draft for session_id=%s is already committed -- "
+            "treating as a fresh draft.",
+            session_id,
         )
-        previous = None
+        previous_draft = None
 
-    # A "skip" (discussed=false) only counts as coverage once the rep has
-    # actually been asked about the topic -- which is what a re-stage means.
-    # On the first staging call the model can otherwise skip topics on the
-    # rep's behalf and bypass the coverage reminder entirely.
-    allow_skips = previous is not None
+    allow_skips = previous_draft is not None
 
-    if previous:
+    if previous_draft:
         confirmation_text = build_change_confirmation(
-            previous["payload"], payload, planned_topics
+            previous_draft["payload"], payload, planned_topics
         )
     else:
         confirmation_text = build_confirmation_text(
@@ -581,52 +493,41 @@ def stage_notes(
     missing = compute_missing_topics(
         planned_topics, payload.get("topics", []), allow_skips=allow_skips
     )
-    # Stored as a sorted list of [planned, staged] lists: the record is
-    # copied into ADK session state and persisted as JSON, which has no sets
-    # or tuples, and comes back that way after a restart (rehydrate_staged).
     already_logged = {
-        tuple(pair) for pair in (previous or {}).get("near_matches_logged") or []
+        tuple(pair)
+        for pair in (previous_draft or {}).get("near_matches_logged") or []
     }
     near_match_pairs = log_near_matches(
         session_id, missing, payload.get("topics", []), already_logged
     )
-    # A correction re-stages under a brand-new session_id, so the count has
-    # to be carried forward from the record it's correcting rather than
-    # derived from this one alone.
     correction_count = (
-        (previous.get("correction_count", 0) + 1) if previous else 0
+        (previous_draft.get("correction_count", 0) + 1)
+        if previous_draft
+        else 0
     )
 
-    # Retire the record this one corrects. Marked rather than deleted so a
-    # commit against it can say what happened and point at the replacement,
-    # instead of 404ing as if the session never existed.
-    if previous is not None and previous_session_id != session_id:
-        previous["superseded_by"] = session_id
-
-    _STAGED_NOTES[session_id] = {
+    draft_record: dict[str, Any] = {
+        "session_id": session_id,
         "payload": dict(payload),
-        "planned_topics": list(planned_topics),
+        "planned_topics": planned_topics,
         "confirmation_text": confirmation_text,
         "staged_at": datetime.now(timezone.utc).isoformat(),
         "committed": False,
         "correction_count": correction_count,
-        # Whether skips were trustworthy for THIS staging, so the commit
-        # gate applies the same rule the confirmation text was built from.
         "allow_skips": allow_skips,
-        # Near-match pairs already logged for this visit (logged once each).
         "near_matches_logged": sorted(list(pair) for pair in near_match_pairs),
     }
     logger.info(
-        "Staged notes session_id=%s event_type=%s topics=%d missing=%d "
+        "Prepared draft session_id=%s event_type=%s topics=%d missing=%d "
         "(correction=%s, correction_count=%d)",
         session_id,
         payload.get("event_type"),
         len(payload.get("topics") or []),
         len(missing),
-        bool(previous),
+        bool(previous_draft),
         correction_count,
     )
-    return {
+    return draft_record, {
         "session_id": session_id,
         "confirmation_text": confirmation_text,
         "missing_topics": missing,
@@ -634,30 +535,10 @@ def stage_notes(
     }
 
 
-def get_staged(session_id: str) -> dict[str, Any] | None:
-    """Return a staged record (or None)."""
-    return _STAGED_NOTES.get(session_id)
-
-
-def rehydrate_staged(session_id: str, record: dict[str, Any]) -> None:
-    """Restore a staged record into _STAGED_NOTES from external/session state.
-
-    Used when resuming an active session across process restarts or reconnects.
-    """
-    _STAGED_NOTES[session_id] = record
-    logger.debug("rehydrate_staged: restored session_id=%s into _STAGED_NOTES", session_id)
-
-
 def _build_commit_result(
     session_id: str, record: dict[str, Any], closing_statement: str
 ) -> CommitResult:
-    """Build the Output2 payload from a staged record's data.
-
-    Shared by the first-time commit and the idempotent-retry replay branch,
-    so both paths return an identical shape -- the retry branch used to
-    return a thinner {status, crm_record_id, closing_statement}; this is
-    the fix for that.
-    """
+    """Build the Output2 payload from a draft record's data."""
     payload = record["payload"]
     topics = [
         TopicOutcome(
@@ -682,69 +563,41 @@ def _build_commit_result(
 _CLOSING_STATEMENT = "Saved successfully. Have a great day!"
 
 
-def commit_notes(session_id: str, confirmed: bool) -> CommitResult | dict[str, str]:
-    """Commit a staged payload. Returns Output2 (CommitResult) on success.
+def commit_draft(
+    session_id: str,
+    draft_record: dict[str, Any],
+    confirmed: bool,
+) -> tuple[CommitResult | dict[str, Any], dict[str, Any]]:
+    """Commit a draft record after coverage validation, returning (result, updated_draft).
 
-    No agent_mode / campaign_type / ws_user_id / ws_session_id parameters:
-    those existed only for the guided flow (now retired) and the hand-rolled
-    BigQuery sink (now replaced by ADK's BigQueryAgentAnalyticsPlugin, which
-    reads session_id/user_id/timestamp natively off the ADK session -- this
-    function doesn't need to carry them).
-
-    No crm_record_id: session_id is already a fresh UUID per commit
-    (AIML-2703), so it is the one identifier a caller needs.
+    Idempotent: if ``draft_record`` is already marked ``committed=True`` with a
+    stored ``commit_result``, returns it without re-running commit logic.
     """
-    record = _STAGED_NOTES.get(session_id)
-    if record is None:
-        raise KeyError(f"No staged notes found for session_id={session_id}")
     if not confirmed:
-        return {
-            "status": "cancelled",
-            "closing_statement": "No problem, I've discarded this note.",
-        }
+        return (
+            {
+                "status": "cancelled",
+                "closing_statement": "No problem, I've discarded this note.",
+            },
+            draft_record,
+        )
 
-    if record.get("committed"):
-        # Idempotent retry: a retry can still happen at the model level
-        # (Gemini Live re-invoking a tool for its own reasons) even though
-        # the old HTTP-loopback timeout scenario is gone now that
-        # commit_visit_notes calls this function directly in-process.
-        # Without this guard a retry would produce a second, distinct
-        # Output2 payload -- and a second audit row in BigQuery -- for what
-        # is really one commit.
-        #
-        # Safe above the coverage gate: the gate runs before the record is
-        # ever marked committed, so committed=True implies it already
-        # passed.
+    if draft_record.get("committed") and draft_record.get("commit_result") is not None:
         logger.info(
-            "commit_notes: session_id=%s already committed -- returning "
-            "the original Output2 instead of creating a duplicate",
+            "commit_draft: session_id=%s already committed -- returning stored Output2",
             session_id,
         )
-        return record["commit_result"]
+        stored = draft_record["commit_result"]
+        if isinstance(stored, dict):
+            return CommitResult(**stored), draft_record
+        return stored, draft_record
 
-    # Refuse a superseded draft before any coverage work: this record's data
-    # is what the rep explicitly corrected away from, so committing it is
-    # wrong regardless of whether its topic coverage happens to be
-    # complete.
-    superseded_by = record.get("superseded_by")
-    if superseded_by:
-        logger.warning(
-            "Commit BLOCKED for session_id=%s: superseded by %s",
-            session_id,
-            superseded_by,
-        )
-        raise SupersededRecordError(session_id, superseded_by)
-
-    planned_topics = record.get("planned_topics") or []
+    planned_topics = draft_record.get("planned_topics") or []
     missing_topics = compute_missing_topics(
         planned_topics,
-        record["payload"].get("topics", []),
-        allow_skips=record.get("allow_skips", True),
+        draft_record["payload"].get("topics", []),
+        allow_skips=draft_record.get("allow_skips", True),
     )
-    # Coverage gate: refuse to write a record the system already knows is
-    # incomplete. Runs BEFORE the record is marked committed so a blocked
-    # attempt leaves the staged record re-usable -- the agent collects the
-    # missing outcomes and re-stages.
     if missing_topics:
         logger.warning(
             "Commit BLOCKED for session_id=%s: planned topics without an "
@@ -754,98 +607,11 @@ def commit_notes(session_id: str, confirmed: bool) -> CommitResult | dict[str, s
         )
         raise IncompleteCoverageError(missing_topics)
 
-    record["committed"] = True
-    record["committed_at"] = datetime.now(timezone.utc).isoformat()
+    updated = dict(draft_record)
+    updated["committed"] = True
+    updated["committed_at"] = datetime.now(timezone.utc).isoformat()
+    result = _build_commit_result(session_id, updated, _CLOSING_STATEMENT)
+    updated["commit_result"] = result.model_dump(mode="json")
 
-    result = _build_commit_result(session_id, record, _CLOSING_STATEMENT)
-    # Stored so the idempotent-retry branch above can replay the exact same
-    # Output2 object rather than rebuilding it (and so there is only ever
-    # one canonical result for this session_id).
-    record["commit_result"] = result
-
-    # Deliberately NOT deleted from _STAGED_NOTES. The idempotent-retry
-    # branch above needs the record to still be there to answer a retry;
-    # deleting here would make that branch dead code again (a genuine
-    # retry would find nothing and raise KeyError instead of replaying the
-    # original result).
-    #
-    # This does mean _STAGED_NOTES retains one entry per committed visit
-    # for the life of the process -- see the eviction note on _STAGED_NOTES
-    # above.
-    logger.info(
-        "Committed notes session_id=%s",
-        session_id,
-    )
-    return result
-
-
-def cleanup_session(session_id: str) -> None:
-    """Clean up in-memory staged notes for a session on disconnect or completion."""
-    _STAGED_NOTES.pop(session_id, None)
-    logger.debug("notes_workflow._STAGED_NOTES cleaned up for session_id=%s", session_id)
-
-
-# Configurable retention TTLs for defense-in-depth in-memory dictionary pruning
-VOICE_NOTES_COMMITTED_PRUNE_TTL_SECONDS = float(
-    os.getenv("VOICE_NOTES_COMMITTED_PRUNE_TTL_SECONDS", "3600.0")
-)
-VOICE_NOTES_UNCOMMITTED_PRUNE_TTL_SECONDS = float(
-    os.getenv("VOICE_NOTES_UNCOMMITTED_PRUNE_TTL_SECONDS", "7200.0")
-)
-
-
-def prune_stale_staged_notes(
-    max_age_seconds: float | None = None,
-    committed_max_age_seconds: float | None = None,
-    uncommitted_max_age_seconds: float | None = None,
-) -> int:
-    """Prune stale records from _STAGED_NOTES as a defense-in-depth safety net.
-
-    Configurable via environment variables:
-    - VOICE_NOTES_COMMITTED_PRUNE_TTL_SECONDS (default 3600s / 1 hr)
-    - VOICE_NOTES_UNCOMMITTED_PRUNE_TTL_SECONDS (default 7200s / 2 hrs)
-
-    - Committed or superseded records older than committed TTL are evicted
-      to prevent memory leaks while giving clients a generous window to retry.
-    - Active uncommitted records older than uncommitted TTL are evicted as abandoned.
-
-    Returns the count of evicted records.
-    """
-    if max_age_seconds is not None:
-        c_ttl = max_age_seconds
-        u_ttl = max_age_seconds * 2
-    else:
-        c_ttl = (
-            committed_max_age_seconds
-            if committed_max_age_seconds is not None
-            else VOICE_NOTES_COMMITTED_PRUNE_TTL_SECONDS
-        )
-        u_ttl = (
-            uncommitted_max_age_seconds
-            if uncommitted_max_age_seconds is not None
-            else VOICE_NOTES_UNCOMMITTED_PRUNE_TTL_SECONDS
-        )
-
-    now = datetime.now(timezone.utc)
-    to_delete = []
-    for sid, rec in list(_STAGED_NOTES.items()):
-        ts_str = rec.get("committed_at") or rec.get("staged_at")
-        if not ts_str:
-            continue
-        try:
-            ts = datetime.fromisoformat(ts_str)
-            age = (now - ts).total_seconds()
-        except (ValueError, TypeError):
-            continue
-
-        if rec.get("committed") or rec.get("superseded_by"):
-            if age > c_ttl:
-                to_delete.append(sid)
-        elif age > u_ttl:
-            to_delete.append(sid)
-
-    for sid in to_delete:
-        _STAGED_NOTES.pop(sid, None)
-    if to_delete:
-        logger.info("prune_stale_staged_notes evicted %d records", len(to_delete))
-    return len(to_delete)
+    logger.info("Committed notes session_id=%s", session_id)
+    return result, updated

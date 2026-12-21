@@ -24,19 +24,17 @@ if "_vna" not in sys.modules:
     sys.modules["_vna"] = _pkg
 
 wf = importlib.import_module("_vna.notes_workflow")
-
-
-@pytest.fixture(autouse=True)
-def clean_store():
-    """Each test starts from an empty staging store."""
-    wf._STAGED_NOTES.clear()
-    yield
-    wf._STAGED_NOTES.clear()
+ds = importlib.import_module("_vna.dialogue_state")
 
 
 @pytest.fixture
 def workflow():
     return wf
+
+
+@pytest.fixture
+def dialogue_state():
+    return ds
 
 
 def topic(name: str, code: int = 8, summary: str = "s") -> dict:

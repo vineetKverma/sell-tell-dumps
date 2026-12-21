@@ -63,7 +63,7 @@ class DiscussionTopic(BaseModel):
         default=False,
         description=(
             "True if the disposition code had to be left unresolved for a "
-            "human to fix. NOT partitioned by flow: stage_notes sets this "
+            "human to fix. NOT partitioned by flow: prepare_draft sets this "
             "automatically whenever disposition_code == 99, so the surviving "
             "flow produces both together. The retired guided flow set it "
             "WITHOUT a code (after 3 failed disposition-confirm attempts), "
@@ -105,7 +105,7 @@ class CommitResult(BaseModel):
     the one genuine identifier for "this commit event".
 
     Used for BOTH a first-time commit and an idempotent-retry replay (the
-    "already committed" branch in commit_notes returns this same shape,
+    "already committed" branch in commit_draft returns this same shape,
     just reconstructed from the previously committed record instead of
     freshly built).
     """

@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.voice_notes_agent import notes_workflow
 from app.voice_notes_agent.silence_watchdog import (
     _DEFAULT_AUDIO_BYTES_PER_SECOND,
     SilenceWatchdog,
@@ -137,31 +136,20 @@ class TestSilenceWatchdog:
 
     async def test_staged_notes_prompt_content(self):
         """When notes are staged, prompt reminds user to confirm notes."""
-        notes_workflow._STAGED_NOTES[self.session_id] = {
-            "record": {
-                "visit_notes": {
-                    "event_type": "Phone",
-                    "executive_summary": "Test summary",
-                    "topics": [],
-                }
-            }
-        }
-        try:
-            nudge_1 = self.watchdog.build_nudge_prompt(count=1, is_final=False)
-            assert nudge_1.startswith("(automated check-in)")
-            assert "waiting for their confirmation" in nudge_1
+        self.watchdog.on_notes_staged()
+        nudge_1 = self.watchdog.build_nudge_prompt(count=1, is_final=False)
+        assert nudge_1.startswith("(automated check-in)")
+        assert "waiting for their confirmation" in nudge_1
 
-            nudge_2 = self.watchdog.build_nudge_prompt(count=2, is_final=False)
-            assert nudge_2.startswith("(automated check-in)")
-            assert "save the staged notes" in nudge_2
+        nudge_2 = self.watchdog.build_nudge_prompt(count=2, is_final=False)
+        assert nudge_2.startswith("(automated check-in)")
+        assert "save the staged notes" in nudge_2
 
-            final_prompt = self.watchdog.build_nudge_prompt(
-                count=3, is_final=True
-            )
-            assert final_prompt.startswith("(automated check-in)")
-            assert "closing this session due to inactivity" in final_prompt
-        finally:
-            notes_workflow._STAGED_NOTES.pop(self.session_id, None)
+        final_prompt = self.watchdog.build_nudge_prompt(
+            count=3, is_final=True
+        )
+        assert final_prompt.startswith("(automated check-in)")
+        assert "closing this session due to inactivity" in final_prompt
 
     async def test_unstaged_notes_prompt_content(self):
         """When notes are not staged, prompt asks user if ready to dictate."""
@@ -235,7 +223,7 @@ class TestSilenceWatchdog:
             self.watchdog.run(self.mock_queue, self.mock_ws)
         )
 
-        # Tool execution begins (e.g. stage_visit_notes)
+        # Tool execution begins (e.g. submit_visit_notes)
         self.watchdog.on_tool_execution_start()
         assert self.watchdog.is_tool_executing
 
@@ -376,21 +364,12 @@ class TestSilenceWatchdog:
         """Prompt text must reflect staged notes even if notes were staged during the settle delay."""
         self.watchdog.settle_delay_s = 0.05
         # Initially notes are not staged
-        monkeypatch.setattr(
-            notes_workflow, "get_staged", lambda session_id: None
-        )
+        self.watchdog.is_staged = False
 
         async def _stage_during_delay():
             await asyncio.sleep(0.01)
             # Staged notes arrive during settle delay
-            monkeypatch.setattr(
-                notes_workflow,
-                "get_staged",
-                lambda session_id: {
-                    "status": "staged",
-                    "event_type": "On-site visit",
-                },
-            )
+            self.watchdog.on_notes_staged()
 
         stage_task = asyncio.create_task(_stage_during_delay())
         should_stop = await self.watchdog._handle_prompt_cycle(
@@ -528,7 +507,7 @@ class TestSilenceWatchdog:
         self.watchdog.on_user_speech()
         await asyncio.sleep(0.03)
 
-        # 2. Model begins turn & runs stage_visit_notes tool
+        # 2. Model begins turn & runs submit_visit_notes tool
         self.watchdog.on_agent_turn_start()
         self.watchdog.on_tool_execution_start()
         await asyncio.sleep(0.04)

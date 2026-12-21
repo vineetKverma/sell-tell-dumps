@@ -30,7 +30,7 @@ from . import notes_workflow
 from .live_credentials import build_prewarmed_live_client
 from .model import DEFAULT_AGENT_MODEL
 from .prompt_blocks import format_planned_topics_block
-from .tools import commit_visit_notes, stage_visit_notes
+from .tools import cancel_visit_notes, save_visit_notes, submit_visit_notes
 
 
 
@@ -114,7 +114,7 @@ agent = Agent(
         client=live_client,
     ),
     instruction=voice_notes_instruction,
-    tools=[stage_visit_notes, commit_visit_notes],
+    tools=[submit_visit_notes, save_visit_notes, cancel_visit_notes],
     generate_content_config=_GENERATION_CONFIG,
 )
 

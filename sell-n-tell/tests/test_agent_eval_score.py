@@ -790,18 +790,18 @@ def test_transcript_keeps_the_last_stage_call_commit_and_tool_errors():
     tx = Transcript()
     for evt in (
         {"inputTranscription": {"text": "Met Kim"}},
-        call("stage_visit_notes", {"event_type": "Phone Call"}),
-        {"content": {"parts": [{"functionResponse": {"name": "stage_visit_notes",
+        call("submit_visit_notes", {"event_type": "Phone Call"}),
+        {"content": {"parts": [{"functionResponse": {"name": "submit_visit_notes",
                                                      "response": {"status": "incomplete", "missing": ["x"]}}}]}},
         {"outputTranscription": {"text": "Anything on paint?"}},
-        call("stage_visit_notes", {"event_type": "Meeting"}),
+        call("submit_visit_notes", {"event_type": "Meeting"}),
         call("some_other_tool", {"event_type": "On-site visit"}),
-        call("commit_visit_notes"),
+        call("save_visit_notes"),
     ):
         tx.take(evt)
     assert tx.final == {"event_type": "Meeting"}                        # the record the rep confirmed
     assert len(tx.stage_calls) == 2 and tx.committed
-    assert tx.tool_errors == [{"tool": "stage_visit_notes", "status": "incomplete", "missing": ["x"]}]
+    assert tx.tool_errors == [{"tool": "submit_visit_notes", "status": "incomplete", "missing": ["x"]}]
     assert tx.lines == [("rep", "Met Kim"), ("agent", "Anything on paint?")]
     assert Transcript().final is None and not Transcript().committed     # nothing staged
 

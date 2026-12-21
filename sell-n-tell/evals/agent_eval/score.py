@@ -1,7 +1,7 @@
 """Score one agent run against the golden answer key. Pure Python, no model.
 
 The agent's whole CRM record is the arguments of its last
-``stage_visit_notes`` call, so every metric compares those arguments with the
+``submit_visit_notes`` call, so every metric compares those arguments with the
 expected ones in the key:
 
   event type    one of Meeting / On-site visit / Phone Call
@@ -648,7 +648,7 @@ def _within(part: str, whole: str) -> bool:
 # ---------------------------------------------------------------------------
 
 def score_case(case: Case, actual: dict | None) -> dict:
-    """``actual``: the args of the agent's last stage_visit_notes call, or None
+    """``actual``: the args of the agent's last submit_visit_notes call, or None
     if it never staged. Returns a JSON-safe dict of per-item outcomes."""
     staged = actual is not None
     actual = actual or {}
