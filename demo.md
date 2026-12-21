@@ -14,47 +14,83 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3559: the hold on every uploaded version file (rebuilt)
+## Now -- AIML-3338 review fixes (Suresh's comments), then two runs
 
-AIML-3581's PR is raised. This rebuilds AIML-3559's hold on top of it (both
-change reference.py). Do not touch the stashes.
+AIML-3559's rebuild waits (Later). If you already ran its Part 1, step 1 sets
+those three files aside first.
 
-### Part 1 -- new branch, check dev's copies, take the files
-
-```powershell
-git switch feature/AIML-3581-manifest-kinds
-git switch -c feature/AIML-3559-holds
-foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md") { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-```
-
-Expect: `20a014ccaa19` reference.py, `2f5f57403ba7` test_reference_data.py,
-`d92860ebce71` README.md. If any differs, stop and send a screenshot. Only if
-all three match:
+### Part 1 -- to the AIML-3338 branch, check dev's copies, take the files
 
 ```powershell
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/d6a7a2c04a5d6dcbcb1060c5a8e83ed5ccfa6282"
-foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-Invoke-WebRequest "$base/tools/aiml3559_hold_check.py" -OutFile C:/tmp/aiml3559_hold_check.py
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/reference.py tests/test_reference_data.py evals/README.md C:/tmp/aiml3559_hold_check.py
-uv run pytest tests -q -p no:warnings | Select-Object -Last 1
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-uv run python C:/tmp/aiml3559_hold_check.py hds-sellntell-reference-dev
 git status --short
 ```
 
-Expect: `aeff34a3b27a` reference.py, `ba7202cdd392` test_reference_data.py,
-`64a20892de0f` README.md, `63e1399d234c` aiml3559_hold_check.py; tests
-950 passed, 1 failed (the same golden-wording test as on master), 1 xfailed;
-`All checks passed!`; the hold check prints `temporary hold: True`,
-`overwrite: refused (403)`, `cleaned up` and `HOLD CHECK OK` (it writes one
-scratch object outside every version folder and deletes it); git status: three
-`M` and the usual dataset files. Send a screenshot. Do not commit yet.
+Only if `app/extraction/reference.py`, `tests/test_reference_data.py` and
+`evals/README.md` show `M` (AIML-3559's Part 1 was run):
+
+```powershell
+git stash push -m "aiml3559-rebuild" -- app/extraction/reference.py tests/test_reference_data.py evals/README.md
+```
+
+Then:
+
+```powershell
+git switch feature/AIML-3338-key-v17
+git pull
+git log --oneline -1
+$files = "app/extraction/extract.py", "evals/golden_wording.py", "evals/extract_eval/run.py", "evals/README.md", "tests/test_extraction.py", "tests/test_golden_wording.py", "tests/test_prompt_rules.py", "tests/test_reference_data.py"
+foreach ($f in $files) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
+```
+
+Expect: the log line is `0d0645f AIML-3338: a test holds the code rule to the
+code list`; then `2badbaf072a2` extract.py, `e228bf00fce8` golden_wording.py,
+`f6fd711235f2` run.py, `457e53fc742b` README.md, `74d82db6345a`
+test_extraction.py, `e1ee05911b3a` test_golden_wording.py, `e7b3ce7741d4`
+test_prompt_rules.py, `dbe7a5dd10ec` test_reference_data.py. If any differs,
+stop and send a screenshot. Only if all match:
+
+```powershell
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/ad87f7362d0a0867f03f12a34ff7606d9ab003d8"
+foreach ($f in $files) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+foreach ($t in "codes_moved.py", "codes_rule_probe.py") { Invoke-WebRequest "$base/tools/$t" -OutFile C:/tmp/$t }
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @files C:/tmp/codes_moved.py C:/tmp/codes_rule_probe.py
+uv run pytest tests -q -p no:warnings | Select-Object -Last 1
+uvx ruff@0.14.0 check evals/golden_wording.py tests/test_golden_wording.py tests/test_reference_data.py
+uv run python -m evals.golden_wording
+git status --short
+```
+
+Expect: `21d08d1e6e78` extract.py, `b9b0adb653ad` golden_wording.py,
+`e5fdcb1af320` run.py, `7184e058348f` README.md, `ab09ecae93df`
+test_extraction.py, `ad917fe7b023` test_golden_wording.py, `a12950c539f3`
+test_prompt_rules.py, `31fc9352f63c` test_reference_data.py, `b179ee9fa6fc`
+codes_moved.py, `fd4a7c23350a` codes_rule_probe.py; tests 948 passed, 1
+xfailed (one more than before); `All checks passed!`; `0 lines hold golden
+wording`; git status: the eight files `M` and the usual dataset files. Send a
+screenshot. Do not commit.
+
+### Part 2 -- which topics left 99, and the probe (model calls, about an hour)
+
+Only after Part 1 is as expected. Both write ids, topic numbers, codes and
+counts only.
+
+```powershell
+$out = "\\tsclient\C\tmp\dev_out"
+cmd /c "uv run python C:/tmp/codes_moved.py evals/runs/extract-20261218-222832 evals/runs/extract-20261127-163227-v17 evals/runs/extract-20261127-174245-v17 > $out\codes_moved.txt 2>&1"
+cmd /c "uv run python C:/tmp/codes_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\codes_probe.txt 2>&1"
+```
+
+Expect: `codes_moved.txt` lists topics and ends with three "key 99 right"
+lines (no model calls, seconds); `codes_probe.txt` is a table of five arms,
+then topic lines. Tell me when both are written; I read them there. Do not
+commit.
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338: PR open, waiting for Suresh's review.
+- AIML-3338: after the probe, the prompt is settled, one fresh golden run for
+  the PR's numbers, then the replies.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
   value-accuracy gate, then the prompt lines (IS-009, who orders or approves,
@@ -65,3 +101,6 @@ scratch object outside every version folder and deletes it); git status: three
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
 - AIML-3581: PR to master raised; waiting for Suresh and Sainitheesh.
+- AIML-3559 rebuild (feature/AIML-3559-holds from the AIML-3581 branch): its
+  steps come back after AIML-3338's round; if its Part 1 was run, its files
+  are in the stash `aiml3559-rebuild`.
