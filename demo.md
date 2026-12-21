@@ -14,26 +14,20 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3338 review fixes (Suresh's comments), then two runs
+## Now -- AIML-3338 review fixes (Suresh's comments): the golden run
 
-Part 1 done: dev on `feature/AIML-3338-key-v17` with the eight files (all
-fingerprints right); 949 passed, 1 xfailed; ruff clean; golden wording 0.
+Parts 1 and 2 done: the eight files on `feature/AIML-3338-key-v17` (949
+passed); the probe read (the prompt as it is now is kept).
 
-### Part 2 -- which topics left 99, and the probe (model calls, about an hour)
-
-Only after Part 1 is as expected. Both write ids, topic numbers, codes and
-counts only.
+### Part 3 -- the fresh golden run for the PR's numbers (about 30 min)
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-cmd /c "uv run python C:/tmp/codes_moved.py evals/runs/extract-20261218-222832 evals/runs/extract-20261127-163227-v17 evals/runs/extract-20261127-174245-v17 > $out\codes_moved.txt 2>&1"
-cmd /c "uv run python C:/tmp/codes_rule_probe.py --reference gs://hds-sellntell-reference-dev > $out\codes_probe.txt 2>&1"
+cmd /c "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev > $out\review_run.txt 2>&1"
 ```
 
-Expect: `codes_moved.txt` lists topics and ends with three "key 99 right"
-lines (no model calls, seconds); `codes_probe.txt` is a table of five arms,
-then topic lines. Tell me when both are written; I read them there. Do not
-commit.
+Expect: `review_run.txt` ends with the run folder name (extract-...) and the
+scorecard; no `INVALID`. Tell me when it is written. Do not commit.
 
 ## Later (not now)
 
