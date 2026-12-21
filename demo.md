@@ -14,23 +14,26 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3403: which dev files differ from the copies the change was built on
+## Now -- AIML-3403: send dev's committed code over, so the change is rebuilt on it
 
-Found: the failing test is in tests/test_agent_eval_score.py, downloaded whole,
-so it replaced dev's own version of that test. Before anything else: do dev's
-committed copies of the five files match the ones the change was built on?
-Prints fingerprints and commit lines only. Short: send a screenshot. Change
-nothing.
+Found: dev's score.py, test_agent_eval_score.py and drive.py are newer than
+the copies the change was built on (AIML-3014's dialogue-state work);
+extract.py and __init__.py match. So the downloaded score.py and test file
+must not stay. This packs only the files git tracks at dev's last commit (no
+golden data, no runs, no local changes) into the shared folder, then puts the
+working copy back as it was before the download, keeping the new branch.
 
 ```powershell
-foreach ($f in "app/extraction/extract.py", "app/extraction/__init__.py", "evals/agent_eval/score.py", "tests/test_agent_eval_score.py", "evals/agent_eval/drive.py") { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-git log --oneline -3 -- tests/test_agent_eval_score.py evals/agent_eval/drive.py
+git archive --format=zip -o \\tsclient\C\tmp\dev_out\dev_head.zip HEAD
+git log --oneline -1
+git restore app/extraction/extract.py app/extraction/__init__.py evals/agent_eval/score.py tests/test_agent_eval_score.py
+Remove-Item evals/agent_eval/field_values.py
+Remove-Item -Recurse evals/runs/extract-20261218-222832-fv
+git status --short
 ```
 
-Expect, if dev matches: `2badbaf072a2` extract.py, `bb40ea58645b`
-__init__.py, `b075bb830343` score.py, `40cf39b58b49`
-test_agent_eval_score.py, `c6977d2ce34a` drive.py. Any line that differs is
-a file the change must be rebuilt on.
+Expect: one commit line (the AIML-3338 commit with the code list test); git
+status shows only the usual untracked dataset files. Send a screenshot.
 
 ## Later (not now)
 
