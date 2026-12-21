@@ -14,17 +14,66 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- Sainitheesh's ask: see which lines the wording check flags
+## Now -- manifest kinds fix: commit, push, PR to sell-n-tell master
 
-Dev is on `feature/reference-manifest-kinds` with the three changed files.
-Tests: 947 passed; the one failure (golden wording) fails on master too.
+Its own new ticket (a sub-task of, or linked to, AIML-3559). Dev is on
+`feature/reference-manifest-kinds` with the three changed files. Put the new
+ticket's number in the first line.
+
+### Part 1 -- commit and push
 
 ```powershell
-uv run python -m evals.golden_wording
+$t = "AIML-XXXX"
+git branch -m "feature/$t-manifest-kinds"
+git add app/extraction/reference.py tests/test_reference_data.py evals/README.md
+git status --short
+git commit -m "${t}: a manifest kind this version does not read is kept, not refused"
+git push -u origin "feature/$t-manifest-kinds"
+git log --oneline -2
 ```
 
-Expect: a few `path:line -> case ids` lines and a count. Send a screenshot.
-Do not commit yet.
+Expect: status shows the three files as `M ` (staged) and the dataset files
+as `??` (not added); the commit names the ticket; push makes the branch on
+origin; the log's second line is master's last commit. Send a screenshot.
+
+### Part 2 -- the PR (Bitbucket, sell-n-tell)
+
+Source `feature/<ticket>-manifest-kinds`, target `master`. Reviewers: Suresh,
+Sainitheesh.
+
+Title:
+
+```text
+<ticket>: Reference data: a manifest kind this version does not read is kept, not refused
+```
+
+Description (paste as is):
+
+```text
+**What**
+- A manifest kind this version does not read no longer stops the app. The four kinds it reads are still required and checked; any other kind is ignored.
+- `upload` and `set-version` keep that kind when they rewrite the manifest.
+- The startup log and `check` name it: `; not read by this version: <kind>`.
+- README (Reference data): a new kind goes out data first, the image that reads it second.
+
+**Why**
+- Raised by Sainitheesh on the reference rollout: the manifest had to hold exactly the four kinds, so adding a fifth would stop running images at their next restart.
+
+**Tests**
+- 6 new tests in `tests/test_reference_data.py`: an extra kind (a version, a bare number, a list) loads the four; the log line names it, and says nothing when there is none; `upload` and `set-version` keep it; a manifest missing one of the four is still refused.
+- Full suite: 947 passed, 1 xfailed, 1 failed. The failure is `test_no_golden_wording_in_the_prompts_scorer_or_tests`, which fails on master too (941 passed without this change). It reads the local golden set (it skips without it) and clears when the AIML-3338 PR merges.
+- ruff: all checks passed on both files.
+
+**Not in this PR**
+- Refusing an uploaded code list whose labels differ from the codes the prompt names: a separate change.
+```
+
+### Part 3 -- Jira (the new ticket)
+
+```text
+Done: ignore-unknown-manifest-kinds fix on its own branch; tests pass on dev; PR to sell-n-tell master raised.
+Next: review by Suresh and Sainitheesh, then AIML-3559's rebuild on top of it.
+```
 
 ## Later (not now)
 
