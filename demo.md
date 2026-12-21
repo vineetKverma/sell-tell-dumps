@@ -16,21 +16,21 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338 review fixes (Suresh's comments): what changed in the run
 
-Parts 1-4 done: the eight files on `feature/AIML-3338-key-v17` (949 passed),
-the probe and the golden run read; event type changed in 12 cases.
+Parts 1-5 done: the eight files on `feature/AIML-3338-key-v17` (949 passed);
+the new contact clause cost event type on notes that name nobody.
 
-### Part 5 -- is the new contact clause behind it (model calls, a few minutes)
+### Part 6 -- one more contact wording (model calls, a few minutes)
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/4a6992526104e9fb0548906152b7b157b2349ecf/tools/event_cases_probe.py" -OutFile C:/tmp/event_cases_probe.py
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/event_cases_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
-cmd /c "uv run python C:/tmp/event_cases_probe.py --reference gs://hds-sellntell-reference-dev > $out\event_probe.txt 2>&1"
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/331145d29565eb6a580ef195a328920893a2aaf5/tools/contact_clause_probe.py" -OutFile C:/tmp/contact_clause_probe.py
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/contact_clause_probe.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+cmd /c "uv run python C:/tmp/contact_clause_probe.py --reference gs://hds-sellntell-reference-dev > $out\contact_probe.txt 2>&1"
 ```
 
-Expect: `d5d3503d2ae2`; `event_probe.txt` with three "errors" lines, then a line
-per case and three totals (ids, labels, counts only). Tell me when written.
-Do not commit.
+Expect: `194d3e731b86`; `contact_probe.txt` with two "errors" lines, a line
+per case and two totals (ids and counts only). Tell me when written. Do not
+commit.
 
 ## Later (not now)
 
