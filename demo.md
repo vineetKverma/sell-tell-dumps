@@ -53,6 +53,22 @@ tests 6 more than master's count, none failed; `All checks passed!`; git
 status: three `M` (reference.py, its test, evals/README.md) and the usual
 dataset files. Send a screenshot. Do not commit yet.
 
+### Part 2 -- name the one failing test
+
+Part 1 gave 1 failed, 947 passed. Name it, and run the same test without
+this change (stash, run, restore):
+
+```powershell
+uv run pytest tests -q -rf -p no:warnings | Select-String "FAILED"
+git stash push -m "manifest-kinds" -- app/extraction/reference.py tests/test_reference_data.py evals/README.md
+uv run pytest tests -q -rf -p no:warnings | Select-String "FAILED|passed"
+git stash pop
+git status --short
+```
+
+Expect: the same FAILED line both times means it is not from this change;
+git status shows the three `M` again. Send a screenshot.
+
 ## Later (not now)
 
 ### Waiting and next
