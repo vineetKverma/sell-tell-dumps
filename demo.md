@@ -18,25 +18,10 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 Two files change; the README stays as it is. Do the parts in order.
 
-### Part 2 -- take the files, test (same terminal)
+### Part 3 -- commit and push (same terminal; files in place and tested)
 
 ```powershell
 $two = "app/extraction/reference.py", "tests/test_reference_data.py"
-$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/6d85ba42287ae65e132bd111d3d8900179d4bddb"
-foreach ($f in $two) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
-uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @two
-uv run pytest tests -q -p no:warnings | Select-String "FAILED|passed"
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-```
-
-Expect: `ae123444e04d` reference.py, `d5baa10005bc` test_reference_data.py; one
-FAILED line, `test_no_golden_wording_in_the_prompts_scorer_or_tests` (as on
-master); 951 passed, 1 failed, 1 xfailed; `All checks passed!`. If anything
-differs, stop and send a screenshot.
-
-### Part 3 -- commit and push (only after Part 2 matches)
-
-```powershell
 git add @two
 git commit -m "AIML-3581: upload options come from the kinds list; a refusal names the missing kind"
 git push
