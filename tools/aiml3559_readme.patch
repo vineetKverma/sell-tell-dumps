@@ -1,0 +1,33 @@
+diff --git a/evals/README.md b/evals/README.md
+index 317843b..a6b41f9 100644
+--- a/evals/README.md
++++ b/evals/README.md
+@@ -390,9 +390,10 @@ the campaign registry's first version in the reference bucket.
+ codes live in their own bucket, apart from the golden data, so the app's run
+ account can read them without reading the notes. Each kind is kept as numbered
+ versions, and `manifest.json` names the one in use. The commands never
+-overwrite a version; a hand overwrite by an account with write access would
+-show as a changed sha256 in the startup log and the eval summary, and stopping
+-it outright is an IAM change in hds-agent-infra:
++overwrite a version, and `upload` puts a temporary hold on every version file
++it writes: Cloud Storage then refuses to overwrite or delete that file, for
++any account, until the hold is removed on purpose. `manifest.json` has no hold,
++so `upload` and `set-version` can move it:
+ 
+ ```text
+ manifest.json                       {"campaigns": "v2", "catalog": "v1", ...}
+@@ -441,9 +442,13 @@ uv run python -m app.extraction.reference set-version --store gs://<bucket> --ki
+ The commands use your own Google login: with none, or an expired one, they say
+ to run `gcloud auth application-default login`; with no access (403) they say
+ which access the account needs. Uploads and `set-version` need write access, and
+-permission to overwrite `manifest.json` (`storage.objects.delete`);
++permission to overwrite `manifest.json` (`storage.objects.delete`); uploads also
++need `storage.objects.update`, to set the hold (storage admin has both);
+ the app's run account has read access only.
+ 
++To delete an old version on purpose, remove its hold first (`gcloud storage
++objects update gs://<bucket>/<kind>/vN/* --no-temporary-hold`), then delete it.
++
+ Rolling out. Each instance reads the manifest once, when it starts, and logs
+ `Reference data loaded: ...`; until every instance has restarted, some serve
+ the old versions (each record carries the versions it used). To put an upload

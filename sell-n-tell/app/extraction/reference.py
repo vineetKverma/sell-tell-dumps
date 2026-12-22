@@ -116,6 +116,7 @@ class Store(Protocol):
     def read(self, path: str) -> bytes: ...          # FileNotFoundError when absent
     def list(self, prefix: str) -> list[str]: ...
     def create(self, path: str, data: bytes) -> None: ...   # refuses to overwrite
+    def hold(self, path: str) -> None: ...           # no overwrite or delete until released on purpose
     def generation(self, path: str) -> object: ...   # None when absent; changes on every write
     # With expected given: StaleWrite unless the file is still at that generation.
     def replace(self, path: str, data: bytes, expected: object = _ANY) -> None: ...
@@ -143,6 +144,9 @@ class DirStore:
         with target.open("xb") as fh:       # FileExistsError rather than overwrite
             fh.write(data)
 
+    def hold(self, path: str) -> None:
+        """A local folder has no hold; create already refuses to overwrite."""
+
     def generation(self, path: str) -> object:
         target = self.root / path
         return hashlib.sha256(target.read_bytes()).hexdigest() if target.is_file() else None
@@ -156,7 +160,8 @@ class DirStore:
 
 
 class GcsStore:
-    """The bucket. Reads need storage.objects.get only."""
+    """The bucket. Reads need storage.objects.get only; an upload also needs
+    storage.objects.update, to put the hold on each version file."""
 
     def __init__(self, bucket: str, client=None) -> None:
         # Imported here, so tests and a local-folder run never load the client.
@@ -229,6 +234,19 @@ class GcsStore:
                 self._bucket.blob(path).upload_from_string(data, if_generation_match=0, timeout=GCS_TIMEOUT_S)
             except PreconditionFailed:
                 raise FileExistsError(path) from None
+
+    def hold(self, path: str) -> None:
+        """A temporary hold: Cloud Storage refuses to overwrite or delete the
+        file, for any account, until the hold is removed on purpose. The upload
+        call cannot set it, so it is a second call, on the generation read here."""
+        from google.api_core.exceptions import NotFound  # noqa: PLC0415
+        with self._errors(path, "storage.objects.update, to hold the file"):
+            blob = self._bucket.get_blob(path, **self._limits)
+            if blob is None:
+                raise NotFound(path)
+            if not blob.temporary_hold:
+                blob.temporary_hold = True
+                blob.patch(if_generation_match=blob.generation, timeout=GCS_TIMEOUT_S)
 
     def replace(self, path: str, data: bytes, expected: object = _ANY) -> None:
         from google.api_core.exceptions import (  # noqa: PLC0415
@@ -549,10 +567,11 @@ def upload(store: Store, sources: dict[str, Path]) -> dict[str, Any]:
             try:
                 store.create(path, data)
             except FileExistsError:
-                if store.read(path) == data:    # ours: a retried write whose first response was lost
-                    continue
-                # another upload got there first; the manifest is untouched
-                raise ReferenceDataError(f"{store.name}/{path}: already exists") from None
+                # same bytes: ours, a retried write whose first response was lost
+                if store.read(path) != data:
+                    # another upload got there first; the manifest is untouched
+                    raise ReferenceDataError(f"{store.name}/{path}: already exists") from None
+            store.hold(path)       # also on a retried write: it landed without its hold
         new[kind] = version
     folders = ", ".join(f"{k}/{v}" for k, v in new.items() if manifest.get(k) != v)
     _switch(store, new, generation, "upload", written=folders)
