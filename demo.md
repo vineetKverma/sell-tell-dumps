@@ -18,24 +18,10 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 Two files change; the README stays as it is. Do the parts in order.
 
-### Part 1 -- check dev's copies
-
-```powershell
-git switch feature/AIML-3581-manifest-kinds
-git pull
-git log --oneline -1
-git status --short
-$two = "app/extraction/reference.py", "tests/test_reference_data.py"
-foreach ($f in $two) { cmd /c "git show HEAD:$f > C:\tmp\base_copy.txt"; uv run python -c "import hashlib,sys; print(hashlib.sha256(open('C:/tmp/base_copy.txt','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], sys.argv[1])" $f }
-```
-
-Expect: the log line starts `73550e3`; status shows only the usual `??`
-dataset files; `2f7af5fd5125` reference.py, `13bfb58de52c`
-test_reference_data.py. If anything differs, stop and send a screenshot.
-
 ### Part 2 -- take the files, test (same terminal)
 
 ```powershell
+$two = "app/extraction/reference.py", "tests/test_reference_data.py"
 $base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/6d85ba42287ae65e132bd111d3d8900179d4bddb"
 foreach ($f in $two) { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
 uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" @two
