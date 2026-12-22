@@ -24,10 +24,11 @@ Pushed as `c53973f`; every version file on the dev bucket is held. One step left
 
 ### Jira, one comment on each
 
-AIML-3559:
+AIML-3559 (it is marked Done, but the hold is not merged): move it back to In
+Progress, then:
 
-> Done: upload puts a hold on every version file it writes; checked on the dev bucket (overwrite refused).
-> Next: raise the PR once AIML-3581 is merged, as both change the same file.
+> Reopened: the infra part is merged, but the upload hold is not in sell-n-tell master yet; it is built and checked on dev.
+> Next: raise its PR once AIML-3581 is merged, as both change the same file.
 
 AIML-3581:
 
