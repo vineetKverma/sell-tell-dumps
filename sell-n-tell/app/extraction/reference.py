@@ -359,7 +359,7 @@ def parse_kind(kind: str, files: dict[str, bytes], where: str):
 
 # --- the manifest and the whole set ---------------------------------------
 
-def read_manifest(store: Store, supplied: frozenset[str] = frozenset()) -> dict[str, Any]:
+def read_manifest(store: Store, supplied: frozenset[str] | None = None) -> dict[str, Any]:
     where = f"{store.name}/{MANIFEST}"
     try:
         manifest = json.loads(store.read(MANIFEST).decode("utf-8"))
@@ -372,17 +372,28 @@ def read_manifest(store: Store, supplied: frozenset[str] = frozenset()) -> dict[
     return _check_manifest(manifest, where, supplied)
 
 
-def _check_manifest(manifest: object, where: str, supplied: frozenset[str] = frozenset()) -> dict[str, Any]:
+def _flag(kind: str) -> str:
+    """The upload command's option for a kind: event_types is --event-types."""
+    return "--" + kind.replace("_", "-")
+
+
+def _check_manifest(manifest: object, where: str, supplied: frozenset[str] | None = None) -> dict[str, Any]:
     """The manifest as stored. It must name a version of each kind this code
-    reads, except a kind in `supplied`: the one an upload is adding (a kind this
-    image added, not in the stored manifest yet). A kind it does not know (one a
-    newer image added) is neither read nor checked, so it cannot stop this image
-    from starting, and it is kept when upload or set-version rewrite the
-    manifest, so this image does not drop it. Only the values of KINDS are
-    checked to be versions (str); any other value can be anything."""
-    if not isinstance(manifest, dict) or not set(KINDS) - set(supplied) <= set(manifest):
-        got = sorted(manifest) if isinstance(manifest, dict) else type(manifest).__name__
-        raise ReferenceDataError(f"{where}: expected a version of each of {sorted(KINDS)}, got {got}")
+    reads, except the kinds in `supplied`: those an upload was given (None: not
+    an upload), so it can add one the stored manifest lacks. A kind it does not
+    know (one a newer image added) is neither read nor checked, so it cannot
+    stop this image from starting, and it is kept when upload or set-version
+    rewrite the manifest, so this image does not drop it. Only the values of
+    KINDS are checked to be versions (str); any other value can be anything."""
+    if not isinstance(manifest, dict):
+        raise ReferenceDataError(f"{where}: expected a version of each of {sorted(KINDS)}, "
+                                 f"got {type(manifest).__name__}")
+    missing = sorted(set(KINDS) - set(manifest) - (supplied or frozenset()))
+    if missing:
+        hint = "" if supplied is None else (
+            f"; give {' '.join(map(_flag, missing))} in the same upload to add {'it' if len(missing) == 1 else 'them'}")
+        raise ReferenceDataError(f"{where}: expected a version of each of {sorted(KINDS)}, got {sorted(manifest)}; "
+                                 f"missing: {', '.join(missing)}{hint}")
     bad = {k: manifest[k] for k in KINDS
            if k in manifest and not (isinstance(manifest[k], str) and _VERSION.fullmatch(manifest[k]))}
     if bad:
@@ -607,6 +618,10 @@ def _names(store: Store, manifest: dict[str, str]) -> bool:
         return False
 
 
+_UPLOAD_HELP = {"campaigns": "the Campaign Topics export (CSV)",
+                "catalog": f"folder with {' and '.join(CATALOG_FILES)}"}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="extract()'s reference data: check it, or upload a new version.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -614,10 +629,8 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--store", required=True, help="gs://<bucket> or a local folder")
     up = sub.add_parser("upload", help="check the given files, then upload each as its next version")
     up.add_argument("--store", required=True, help="gs://<bucket> or a local folder")
-    up.add_argument("--campaigns", type=Path, help="the Campaign Topics export (CSV)")
-    up.add_argument("--catalog", type=Path, help="folder with universal_fields.csv and vertical_fields.csv")
-    up.add_argument("--event-types", type=Path, help="event_types.yaml")
-    up.add_argument("--dispositions", type=Path, help="dispositions.yaml")
+    for kind, files in KINDS.items():       # every kind has its option, so a new one can be uploaded
+        up.add_argument(_flag(kind), type=Path, help=_UPLOAD_HELP.get(kind, " and ".join(files)))
     sv = sub.add_parser("set-version", help="point one kind at a version already uploaded (e.g. go back)")
     sv.add_argument("--store", required=True, help="gs://<bucket> or a local folder")
     sv.add_argument("--kind", required=True, choices=tuple(KINDS))
@@ -625,11 +638,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     sources = {}
     if args.cmd == "upload":
-        sources = {k: v for k, v in (("campaigns", args.campaigns), ("catalog", args.catalog),
-                                     ("event_types", args.event_types),
-                                     ("dispositions", args.dispositions)) if v}
+        sources = {k: v for k in KINDS if (v := getattr(args, k))}
         if not sources:
-            ap.error("give at least one of --campaigns, --catalog, --event-types, --dispositions")
+            ap.error(f"give at least one of {', '.join(map(_flag, KINDS))}")
     try:
         store = open_store(args.store)
         changed = args.cmd == "upload"

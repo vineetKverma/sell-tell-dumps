@@ -202,6 +202,32 @@ def test_upload_adds_a_kind_the_stored_manifest_lacks_only_when_that_kind_is_giv
     assert load_reference(store).versions["dispositions"] == "v2"
 
 
+def test_a_kind_added_to_the_code_can_be_uploaded_by_its_own_option(store, tmp_path, monkeypatch, capsys):
+    # The README's data-first step, from the command line: the option comes from KINDS, so
+    # adding a kind there is enough for `upload --<newkind>` to exist and reach the manifest.
+    monkeypatch.setitem(ref.KINDS, "new_kind", ("new_kind.yaml",))
+    real_parse = ref.parse_kind
+    monkeypatch.setattr(ref, "parse_kind", lambda kind, files, where: (
+        files if kind == "new_kind" else real_parse(kind, files, where)))
+    source = tmp_path / "new_kind.yaml"
+    source.write_text("a: 1\n", encoding="utf-8")
+    assert ref.main(["upload", "--store", str(store.root), "--new-kind", str(source)]) == 0, capsys.readouterr().err
+    assert json.loads(store.read("manifest.json"))["new_kind"] == "v1"
+    assert store.read("new_kind/v1/new_kind.yaml") == source.read_bytes()
+
+
+def test_a_missing_kind_is_named_and_only_an_upload_is_told_how_to_add_it(store, tmp_path, capsys):
+    manifest = json.loads(store.read("manifest.json"))
+    del manifest["event_types"]
+    store.replace("manifest.json", json.dumps(manifest).encode())
+    campaigns = str(sources(tmp_path / "src2")["campaigns"])
+    assert ref.main(["upload", "--store", str(store.root), "--campaigns", campaigns]) == 1
+    assert "missing: event_types; give --event-types in the same upload to add it" in capsys.readouterr().err
+    assert ref.main(["check", "--store", str(store.root)]) == 1       # the app's startup reads it the same way
+    err = capsys.readouterr().err
+    assert "missing: event_types" in err and "upload" not in err
+
+
 def test_a_manifest_without_one_of_the_four_kinds_still_stops_the_load(store):
     manifest = json.loads(store.read("manifest.json"))
     del manifest["catalog"]
