@@ -20,31 +20,18 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 refuses to overwrite or delete it. Built on the AIML-3581 branch (same file).
 No PR yet: it is raised after AIML-3581 merges. Do not touch the stashes.
 
-Tested on `feature/AIML-3559-holds`, and the hold check on the dev bucket is OK.
+Pushed as `c53973f` on `feature/AIML-3559-holds`. Two steps left.
 
-### Part 1 -- commit and push (same terminal)
-
-```powershell
-$three = "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md"
-git add @three
-git commit -m "AIML-3559: a hold on every uploaded version file"
-git push -u origin feature/AIML-3559-holds
-git log --oneline -2
-```
-
-Expect: 3 files changed, 75 insertions, 9 deletions; the new commit over
-`d332c6b`. Bitbucket prints a link to create a pull request: do not use it yet.
-
-### Part 2 -- see which files are held (read-only, names only)
+### Part 1 -- see which files are held (read-only, names only)
 
 ```powershell
 gcloud storage objects list "gs://hds-sellntell-reference-dev/**" --format="table(name,temporary_hold)"
 ```
 
 Expect: `True` on v1's five files (held by hand earlier) and nothing on
-`manifest.json`; no `holdcheck/` file. Send a screenshot of both parts.
+`manifest.json`; no `holdcheck/` file. Send a screenshot.
 
-### Part 3 -- Jira, one comment on each
+### Part 2 -- Jira, one comment on each
 
 AIML-3559:
 
