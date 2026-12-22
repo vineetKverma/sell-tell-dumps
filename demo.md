@@ -16,21 +16,9 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3581 PR: Suresh's two new comments
 
-Two files change; the README stays as it is. Do the parts in order.
+Pushed as `d332c6b`. Two steps left, both on the PR page.
 
-### Part 3 -- commit and push (same terminal; files in place and tested)
-
-```powershell
-$two = "app/extraction/reference.py", "tests/test_reference_data.py"
-git add @two
-git commit -m "AIML-3581: upload options come from the kinds list; a refusal names the missing kind"
-git push
-git log --oneline -2
-```
-
-Expect: the new commit over `73550e3`. Send a screenshot.
-
-### Part 4 -- PR description: select all, paste this, Save
+### Part 1 -- PR description: select all, paste this, Save
 
 ```markdown
 **What**
@@ -56,7 +44,7 @@ Expect: the new commit over `73550e3`. Send a screenshot.
 - Refusing an uploaded code list whose labels differ from the codes the prompt names: a separate change.
 ```
 
-### Part 5 -- replies (after the push; resolve only after Suresh says verified)
+### Part 2 -- replies (resolve only after Suresh says verified)
 
 **1. Comment:** "The README now tells operators to run upload --<newkind> <path> on dev. That flag won't exist unless ..."
 **File:** `evals/README.md` (lines 414-417)
