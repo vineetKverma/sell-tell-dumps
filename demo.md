@@ -14,26 +14,32 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3559: a hold on every uploaded version file
+## Now -- AIML-3559: ask Sainitheesh, then Jira
 
-`upload` puts a temporary hold on each version file it writes, so Cloud Storage
-refuses to overwrite or delete it. Built on the AIML-3581 branch (same file).
-No PR yet: it is raised after AIML-3581 merges. Do not touch the stashes.
+The hold is pushed as `c53973f` on `feature/AIML-3559-holds`, and every version
+file on the dev bucket is held. The ticket is marked Done, but the hold is not
+in master. No PR yet: it is raised after AIML-3581 merges.
 
-Pushed as `c53973f`; every version file on the dev bucket is held. One step left.
+### Part 1 -- Teams, to Sainitheesh
 
-### Jira, one comment on each
+> Hi Sainitheesh, a question on AIML-3559. The infra part is merged and the ticket is closed, but the other half, the hold on each version file in the sell-n-tell upload command, is not in master yet. It is built and checked on dev (an overwrite is refused). I'll open the sell-n-tell PR for it once AIML-3581 merges, as both change the same file.
+>
+> Are we allowed to reopen AIML-3559 for this, or should I create a new ticket?
 
-AIML-3559 (it is marked Done, but the hold is not merged): move it back to In
-Progress, then:
-
-> Reopened: the infra part is merged, but the upload hold is not in sell-n-tell master yet; it is built and checked on dev.
-> Next: raise its PR once AIML-3581 is merged, as both change the same file.
+### Part 2 -- Jira comment (can go now)
 
 AIML-3581:
 
 > Done: second review round pushed (upload options come from the kinds list, a refusal names the missing kind).
 > Next: Suresh to verify, then merge.
+
+### Part 3 -- after Sainitheesh answers
+
+If he says reopen: move AIML-3559 to In Progress and add this comment. If he says
+new ticket: leave AIML-3559 as it is and tell me; the story text comes here.
+
+> Reopened: the infra part is merged, but the upload hold is not in sell-n-tell master yet; it is built and checked on dev.
+> Next: raise its PR once AIML-3581 is merged, as both change the same file.
 
 ## Later (not now)
 
