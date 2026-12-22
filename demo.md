@@ -20,18 +20,9 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 refuses to overwrite or delete it. Built on the AIML-3581 branch (same file).
 No PR yet: it is raised after AIML-3581 merges. Do not touch the stashes.
 
-Pushed as `c53973f` on `feature/AIML-3559-holds`. Two steps left.
+Pushed as `c53973f`; every version file on the dev bucket is held. One step left.
 
-### Part 1 -- see which files are held (read-only, names only)
-
-```powershell
-gcloud storage objects list "gs://hds-sellntell-reference-dev/**" --format="table(name,temporary_hold)"
-```
-
-Expect: `True` on v1's five files (held by hand earlier) and nothing on
-`manifest.json`; no `holdcheck/` file. Send a screenshot.
-
-### Part 2 -- Jira, one comment on each
+### Jira, one comment on each
 
 AIML-3559:
 
