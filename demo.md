@@ -14,49 +14,49 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3581 PR: Suresh's two new comments
+## Now -- AIML-3559: a hold on every uploaded version file
 
-Pushed as `d332c6b`. Two steps left, both on the PR page.
+`upload` puts a temporary hold on each version file it writes, so Cloud Storage
+refuses to overwrite or delete it. Built on the AIML-3581 branch (same file).
+No PR yet: it is raised after AIML-3581 merges. Do not touch the stashes.
 
-### Part 1 -- PR description: select all, paste this, Save
+### Part 1 -- new branch, take the files, test
 
-```markdown
-**What**
-
-- A manifest kind this version does not read no longer stops the app. The four kinds it reads are still required and checked; any other kind is ignored.
-- `upload` and `set-version` keep that kind when they rewrite the manifest.
-- The startup log and `check` name it: `; not read by this version: <kind>`.
-- `upload` takes a stored manifest without one of the kinds this version reads only when that kind's file is given in the same call, so a new kind goes out data first. Its options come from the list of kinds, so a kind added there has its `--<kind>` option. README: dev `upload --<newkind> <path>`; qa/stg/prod: pin it in the agent-infra release file (AIML-3569).
-- A refused manifest names the missing kind; `upload` also says which option adds it.
-
-**Why**
-
-- Raised by Sainitheesh on the reference rollout: the manifest had to hold exactly the four kinds, so adding a fifth would stop running images at their next restart.
-
-**Tests**
-
-- 10 new tests in `tests/test_reference_data.py`: an extra kind (a version, a bare number, a list) loads the four; the log line names it, and says nothing when there is none; `check` prints it; `upload` and `set-version` keep it; `upload` adds a missing kind only when that kind's file is given; a kind added to the list uploads by its own option; a refusal names the missing kind, with the hint only for `upload`; a manifest missing one of the four is still refused.
-- Full suite: 951 passed, 1 xfailed, 1 failed. The failure is `test_no_golden_wording_in_the_prompts_scorer_or_tests`, which fails on master too (941 passed without this change). It reads the local golden set (it skips without it) and clears when the AIML-3338 PR merges.
-- ruff: all checks passed on both files.
-
-**Not in this PR**
-
-- Refusing an uploaded code list whose labels differ from the codes the prompt names: a separate change.
+```powershell
+git switch feature/AIML-3581-manifest-kinds
+git pull
+git log --oneline -1
+git switch -c feature/AIML-3559-holds
+$three = "app/extraction/reference.py", "tests/test_reference_data.py", "evals/README.md"
+$base = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/9d029ded2a18e5359f71634fbbb4819e4e5b6f3a"
+foreach ($f in "app/extraction/reference.py", "tests/test_reference_data.py") { Invoke-WebRequest "$base/sell-n-tell/$f" -OutFile $f }
+foreach ($t in "aiml3559_readme.patch", "aiml3559_hold_check.py") { Invoke-WebRequest "$base/tools/$t" -OutFile C:/tmp/$t }
+git apply --cached C:/tmp/aiml3559_readme.patch
+git checkout -- evals/README.md
+git diff HEAD --stat
+uv run python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12], f) for f in sys.argv[1:]]" app/extraction/reference.py tests/test_reference_data.py C:/tmp/aiml3559_hold_check.py
+uv run pytest tests -q -p no:warnings | Select-String "FAILED|passed"
+uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
 ```
 
-### Part 2 -- replies (resolve only after Suresh says verified)
+Expect: the log line starts `d332c6b`; no error from `git apply`; the stat shows
+3 files, 75 insertions, 9 deletions; `24533164cbe1` reference.py, `4fbe2bf0ab9a`
+test_reference_data.py, `38b0440dcf21` aiml3559_hold_check.py; one FAILED line,
+`test_no_golden_wording_in_the_prompts_scorer_or_tests` (as on master); 954
+passed, 1 failed, 1 xfailed; `All checks passed!`. If anything differs, stop
+and send a screenshot.
 
-**1. Comment:** "The README now tells operators to run upload --<newkind> <path> on dev. That flag won't exist unless ..."
-**File:** `evals/README.md` (lines 414-417)
-**Reply:**
+### Part 2 -- check the hold on the dev bucket (only after Part 1 matches)
 
-> Fixed with your first option: the upload flags, the sources and the error text are now built from KINDS. A test adds a fifth kind, runs upload --new-kind from the command line, and checks it lands in the manifest.
+It writes one small scratch file under `holdcheck/`, outside every version
+folder, and deletes it at the end.
 
-**2. Comment:** "When upload refuses because the manifest lacks a kind that wasn't supplied, the operator sees only this ..."
-**File:** `app/extraction/reference.py` (line 385)
-**Reply:**
+```powershell
+uv run python C:/tmp/aiml3559_hold_check.py hds-sellntell-reference-dev
+```
 
-> Fixed: the message now ends "missing: dispositions; give --dispositions in the same upload to add it". Startup and check name the missing kind without the upload hint; a test covers both.
+Expect: `temporary hold: True`, `overwrite: refused (403)`, `cleaned up`,
+`HOLD CHECK OK`. Send a screenshot of both parts. Do not commit yet.
 
 ## Later (not now)
 
@@ -73,5 +73,6 @@ Pushed as `d332c6b`. Two steps left, both on the PR page.
   extract() in the live flow).
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
-- AIML-3559 rebuild: after AIML-3581's round; its commit is rebuilt on top of
-  the AIML-3581 fix first (both change reference.py), then new dev steps.
+- AIML-3581: all replies posted; waiting for Suresh. Resolve each thread after
+  he says verified. When it merges, the AIML-3559 branch moves onto master and
+  its PR is raised.
