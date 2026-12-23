@@ -14,9 +14,9 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- AIML-3581 PR: Suresh's last comment, then the new ticket
+## Now -- AIML-3581 PR: Suresh's last comment, and AIML-3586
 
-The fix is pushed as `ba8ba6a`. No dev steps left; paste these three.
+The fix is pushed as `ba8ba6a`. No dev steps left; paste these three (skip any already posted).
 
 ### 1 -- the reply on the PR
 
@@ -33,36 +33,20 @@ Do not resolve it; wait for Suresh. The PR description does not change.
 > Done: Suresh's last review comment fixed and pushed.
 > Next: Suresh to approve, then merge.
 
-### 3 -- the new ticket (Sainitheesh asked for one instead of reopening AIML-3559)
+### 3 -- AIML-3586 (the new ticket): links and a comment
 
-Create a story. Parent: AIML-2904 (as AIML-3581). Link it to AIML-3559 (relates to)
-and to AIML-3581 (is blocked by).
+The ticket is right. Two links are missing ("Add linked work item"):
 
-Title:
+- relates to AIML-3559
+- is blocked by AIML-3581
 
-```text
-Reference data: upload puts a hold on every version file it writes
-```
+Comment:
 
-Description:
+> Done: the hold is built and checked on dev (an overwrite is refused).
+> Next: raise the PR once AIML-3581 is merged.
 
-```text
-The infra part of AIML-3559 is merged and that ticket is closed. The sell-n-tell part is not in master yet: today upload never overwrites a version file, but an account with write access still can by hand.
-Change: upload puts a temporary hold on every version file it writes. Cloud Storage then refuses to overwrite or delete that file, for any account, until the hold is removed on purpose. manifest.json gets no hold, so upload and set-version can still move it.
-It is built and checked on the dev bucket. Its PR goes up after AIML-3581 merges, as both change the same file.
-```
-
-Acceptance criteria:
-
-```text
-1. After an upload, every version file it wrote has a temporary hold; manifest.json has none.
-2. Overwriting a held file is refused (403).
-3. An upload retried after a lost response still puts the hold on the file.
-4. upload and set-version still update manifest.json.
-5. Tests cover the hold; the README says how to remove a hold to delete an old version on purpose.
-```
-
-Send me the ticket number. Leave AIML-3559 closed.
+It is in Backlog with no sprint; add it to the current sprint if you want to close
+it in this one. Leave AIML-3559 closed.
 
 ## Later (not now)
 
@@ -80,5 +64,5 @@ Send me the ticket number. Leave AIML-3559 closed.
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
 - AIML-3581: pushed (`ba8ba6a`); Suresh approves, then merge. After the
-  merge, the hold branch gets the new ticket's number, moves onto master and its PR
-  is raised.
+  merge, the hold branch becomes `feature/AIML-3586-holds`, moves onto master and
+  its PR is raised.
