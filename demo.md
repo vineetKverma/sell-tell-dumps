@@ -16,20 +16,10 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: Suresh's open thread on the 99 topics
 
-The wording probe is read and the fix is picked. Now: put it on dev, test it, and
-run the golden set twice. No commit and no reply on the PR yet.
+The wording probe is read and the fix is picked. It is on dev and tested.
+Now: run the golden set twice. No commit and no reply on the PR yet.
 
-Parts 1 and 2 are done (949 passed, 1 xfailed). Two short things first:
-
-- `uv run python -m evals.golden_wording` must end with `0 lines hold golden wording`.
-- ruff, with the command that works on dev:
-
-```powershell
-uvx ruff@0.14.0 check app/extraction/extract.py tests/test_extraction.py --statistics
-```
-
-Expect: `Found 43 errors.`, the same old warnings these two files had before the
-fix; nothing new. If either differs, stop and send me a screenshot.
+Parts 1 and 2 are done. Same terminal (it still has `$out`).
 
 ### Part 3 -- the golden set twice (about 15 min, about $2.40 plus the judge)
 
