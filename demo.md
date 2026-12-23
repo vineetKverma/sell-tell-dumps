@@ -16,22 +16,9 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3581 PR: Suresh's last comment, then the new ticket
 
-Suresh approves after this one. Do A first, then B.
+The fix is pushed as `ba8ba6a`. No dev steps left; paste these three.
 
-A1 and A2 are done (951 passed, only the golden-wording failure; ruff clean).
-
-### A3 -- commit and push
-
-```powershell
-git add app/extraction/reference.py
-git commit -m "AIML-3581: the last two manifest annotations accept any value"
-git push
-git log --oneline -2
-```
-
-Expect: the new commit over `d332c6b`. Send a screenshot.
-
-### A4 -- the reply (after the push)
+### 1 -- the reply on the PR
 
 **Comment:** "nit: Following up on the earlier annotation thread: load_reference(store, manifest: dict[str, str] | None) here and _names(...) ..."
 **File:** `app/extraction/reference.py`
@@ -41,12 +28,12 @@ Expect: the new commit over `d332c6b`. Send a screenshot.
 
 Do not resolve it; wait for Suresh. The PR description does not change.
 
-### A5 -- Jira comment on AIML-3581
+### 2 -- Jira comment on AIML-3581
 
 > Done: Suresh's last review comment fixed and pushed.
 > Next: Suresh to approve, then merge.
 
-### B -- the new ticket (Sainitheesh asked for one instead of reopening AIML-3559)
+### 3 -- the new ticket (Sainitheesh asked for one instead of reopening AIML-3559)
 
 Create a story. Parent: AIML-2904 (as AIML-3581). Link it to AIML-3559 (relates to)
 and to AIML-3581 (is blocked by).
@@ -92,6 +79,6 @@ Send me the ticket number. Leave AIML-3559 closed.
   extract() in the live flow).
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
-- AIML-3581: after the push and the reply, Suresh approves; then merge. After the
+- AIML-3581: pushed (`ba8ba6a`); Suresh approves, then merge. After the
   merge, the hold branch gets the new ticket's number, moves onto master and its PR
   is raised.
