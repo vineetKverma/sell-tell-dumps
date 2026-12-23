@@ -19,24 +19,17 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 The wording probe is read and the fix is picked. Now: put it on dev, test it, and
 run the golden set twice. No commit and no reply on the PR yet.
 
-Part 1 is done. Same terminal.
+Parts 1 and 2 are done (949 passed, 1 xfailed). Two short things first:
 
-### Part 2 -- the three files, then the tests
+- `uv run python -m evals.golden_wording` must end with `0 lines hold golden wording`.
+- ruff, with the command that works on dev:
 
 ```powershell
-$out = "\\tsclient\C\tmp\dev_out"
-$sha = "34c27d27c8b55efd5d976ccfdd3bb20adfa1755a"
-foreach ($f in "app/extraction/extract.py", "tests/test_extraction.py", "evals/README.md") { Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/$sha/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
-uv run python -c "import hashlib; [print(f, hashlib.sha256(open(f,'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]) for f in ('app/extraction/extract.py', 'tests/test_extraction.py', 'evals/README.md')]"
-git diff --stat
-uv run pytest -q tests 2>&1 | Select-Object -Last 3
-uv run ruff check app/extraction/extract.py tests/test_extraction.py
-uv run python -m evals.golden_wording
+uvx ruff@0.14.0 check app/extraction/extract.py tests/test_extraction.py --statistics
 ```
 
-Expect: `591c42d79b45`, `1e7f33d1dab9`, `c50b5ec9ebcd`; 3 files changed; 0 failed
-and 1 xfailed (949 passed, or more: the untracked test files count too); ruff clean; 0 lines of golden wording. Send me a screenshot if
-anything differs; otherwise go on.
+Expect: `Found 43 errors.`, the same old warnings these two files had before the
+fix; nothing new. If either differs, stop and send me a screenshot.
 
 ### Part 3 -- the golden set twice (about 15 min, about $2.40 plus the judge)
 
@@ -49,8 +42,7 @@ $new
 cmd /c "uv run python C:/tmp/key99_why.py $new > $out\golden_ab_why.txt 2>&1"
 ```
 
-Expect: `$new` lists two folders with today's date. Then send the Part 2
-screenshot and tell me "written". Do not commit.
+Expect: `$new` lists two folders with today's date. Then tell me "written". Do not commit.
 
 ## Later (not now)
 
