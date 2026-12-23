@@ -19,15 +19,7 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 The wording probe is read and the fix is picked. Now: put it on dev, test it, and
 run the golden set twice. No commit and no reply on the PR yet.
 
-### Part 1 -- check dev's copies (nothing changes)
-
-```powershell
-git status --short
-uv run python -c "import hashlib; [print(f, hashlib.sha256(open(f,'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]) for f in ('app/extraction/extract.py', 'tests/test_extraction.py', 'evals/README.md')]"
-```
-
-Expect: no ` M` files, and `2332f6f6f3a8`, `a1bb0c816df3`, `ea32e61d5b42`. If one
-differs, stop and send me a screenshot.
+Part 1 is done. Same terminal.
 
 ### Part 2 -- the three files, then the tests
 
