@@ -21,9 +21,10 @@ this order. AIML-3581 and AIML-3586 are posted and wait for Suresh.
 
 ### Part 1 -- attach the two probe scripts to PR 28
 
-On the PR page, Attachments, "Browse to upload": `C:\tmp\key99_probe.py` and
-`C:\tmp\key99_fix_probe.py`. They hold no note text. Suresh asked for
-the script behind these numbers, and the description says it is attached.
+On the PR page, Attachments, "Browse to upload", both files: `key99_probe.py` and
+`key99_fix_probe.py`. They are in the shared folder you had open, under
+`dev_out\pr28`, and on the dev machine's own disk in `C:\tmp`. They hold no note
+text.
 
 ### Part 2 -- PR 28 description: select all, paste this, Save
 
