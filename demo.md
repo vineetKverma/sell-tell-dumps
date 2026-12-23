@@ -16,29 +16,44 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: Suresh's open thread on the 99 topics
 
-The wording probe is read and the fix is picked. It is on dev and tested.
-Now: run the golden set twice. No commit and no reply on the PR yet.
+Both golden runs with the fix pass every limit. Now: commit and push it, and one
+comparison for the PR text. No reply on the PR yet; the reply and the full new
+description come here next.
 
-Parts 1 and 2 are done. Same terminal (it still has `$out`).
-
-### Part 3 -- the golden set twice (about 15 min, about $2.40 plus the judge)
+### Part 1 -- commit and push (same branch, adds to the open PR)
 
 ```powershell
-$g = "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev"
-cmd /c "$g > $out\golden_a.txt 2>&1"
-cmd /c "$g > $out\golden_b.txt 2>&1"
-$new = Get-ChildItem evals\runs -Directory -Filter "extract-*" | Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { "evals/runs/" + $_.Name }
-$new
-cmd /c "uv run python C:/tmp/key99_why.py $new > $out\golden_ab_why.txt 2>&1"
+git status --short
+git add app/extraction/extract.py tests/test_extraction.py evals/README.md
+git diff --cached --stat
+git commit -m "AIML-3338: interest alone is code 99, not code 1"
+git push
+git log --oneline -2
 ```
 
-Expect: `$new` lists two folders with today's date. Then tell me "written". Do not commit.
+Expect: status shows three files `M` and the usual `??` files; only the three are
+staged, 21 insertions and 14 deletions; the log's top line is the new commit over
+`ad5cce2`.
+
+### Part 2 -- extract() against the agent on both runs (no model calls)
+
+```powershell
+$out = "\\tsclient\C\tmp\dev_out"
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/1fdcb3dae355733859a3e72649b88b6d4e14bcb4/tools/paired_agent.py" -OutFile C:/tmp/paired_agent.py -UseBasicParsing
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/paired_agent.py','rb').read().replace(b'\r\n',b'\n')).hexdigest()[:12])"
+$runs = "full-20261119-234138", "full-20261120-113919", "full-20261120-141514", "full-20261122-211005", "full-20261122-233919"
+$dirs = ($runs | ForEach-Object { "evals/runs/$_/rescore-full" }) -join " "
+cmd /c "uv run python C:/tmp/paired_agent.py --agent $dirs --extract extract-20261223-194832 extract-20261223-195342 > $out\paired_ab.txt 2>&1"
+```
+
+Expect: `131e64fcdded`; `paired_ab.txt` written. Then send a screenshot of both
+parts.
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338: after the golden runs: the commit, the reply and the new description.
+- AIML-3338: after the commit: the reply and the new description.
   Resolve each thread after Suresh says verified.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
