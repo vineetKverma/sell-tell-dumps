@@ -16,32 +16,56 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: Suresh's open thread on the 99 topics
 
-The probe is read: the drop on the 99 topics comes from this PR's prompt, not
-from noise. Next is a small wording fix, picked by one more probe. No golden run
-yet (it comes after the fix), no commit, and no reply on the PR yet.
+The wording probe is read and the fix is picked. Now: put it on dev, test it, and
+run the golden set twice. No commit and no reply on the PR yet.
 
-### Part 1 -- the wording probe (1,140 calls, about $5)
+### Part 1 -- check dev's copies (nothing changes)
 
-Same terminal, still on `feature/AIML-3338-key-v17`.
+```powershell
+git status --short
+uv run python -c "import hashlib; [print(f, hashlib.sha256(open(f,'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]) for f in ('app/extraction/extract.py', 'tests/test_extraction.py', 'evals/README.md')]"
+```
+
+Expect: no ` M` files, and `2332f6f6f3a8`, `a1bb0c816df3`, `ea32e61d5b42`. If one
+differs, stop and send me a screenshot.
+
+### Part 2 -- the three files, then the tests
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-$sha = "63b19e1adfc05f33f870678e847f1ff33c3a2c1b"
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/$sha/tools/key99_fix_probe.py" -OutFile "C:\tmp\key99_fix_probe.py" -UseBasicParsing
-uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/key99_fix_probe.py','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
-cmd /c "uv run python C:/tmp/key99_fix_probe.py --reference gs://hds-sellntell-reference-dev > $out\key99_fix.txt 2>&1"
+$sha = "34c27d27c8b55efd5d976ccfdd3bb20adfa1755a"
+foreach ($f in "app/extraction/extract.py", "tests/test_extraction.py", "evals/README.md") { Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/$sha/sell-n-tell/$f" -OutFile $f -UseBasicParsing }
+uv run python -c "import hashlib; [print(f, hashlib.sha256(open(f,'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]) for f in ('app/extraction/extract.py', 'tests/test_extraction.py', 'evals/README.md')]"
+git diff --stat
+uv run pytest -q tests 2>&1 | Select-Object -Last 3
+uv run ruff check app/extraction/extract.py tests/test_extraction.py
+uv run python -m evals.golden_wording
 ```
 
-Expect: the fingerprint is `8e00d137a8c2` (if not, stop before the last line). The
-probe prints nothing on screen; when the prompt is back, tell me "written".
+Expect: `591c42d79b45`, `1e7f33d1dab9`, `c50b5ec9ebcd`; 3 files changed; 949 passed,
+1 xfailed; ruff clean; 0 lines of golden wording. Send me a screenshot if
+anything differs; otherwise go on.
+
+### Part 3 -- the golden set twice (about 15 min, about $2.40 plus the judge)
+
+```powershell
+$g = "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev"
+cmd /c "$g > $out\golden_a.txt 2>&1"
+cmd /c "$g > $out\golden_b.txt 2>&1"
+$new = Get-ChildItem evals\runs -Directory -Filter "extract-*" | Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { "evals/runs/" + $_.Name }
+$new
+cmd /c "uv run python C:/tmp/key99_why.py $new > $out\golden_ab_why.txt 2>&1"
+```
+
+Expect: `$new` lists two folders with today's date. Then send the Part 2
+screenshot and tell me "written". Do not commit.
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338: after the wording probe: the fix, one golden run, then the reply and the new
-  description. Resolve
-  each thread after Suresh says verified.
+- AIML-3338: after the golden runs: the commit, the reply and the new description.
+  Resolve each thread after Suresh says verified.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
   value-accuracy gate, then the prompt lines (IS-009, who orders or approves,
