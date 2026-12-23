@@ -16,38 +16,31 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: Suresh's open thread on the 99 topics
 
-No code change and no commit: two runs left to answer Suresh. Do not reply on
-the PR yet; the reply comes here after the results.
+The probe is read: the drop on the 99 topics comes from this PR's prompt, not
+from noise. Next is a small wording fix, picked by one more probe. No golden run
+yet (it comes after the fix), no commit, and no reply on the PR yet.
 
-Part 1 is done. Same terminal, still on `feature/AIML-3338-key-v17`.
+### Part 1 -- the wording probe (1,140 calls, about $5)
 
-### Part 2 -- the probe (1,000 calls, about $4.40)
+Same terminal, still on `feature/AIML-3338-key-v17`.
 
 ```powershell
 $out = "\\tsclient\C\tmp\dev_out"
-$r = "evals/runs"
-cmd /c "uv run python C:/tmp/key99_probe.py --reference gs://hds-sellntell-reference-dev > $out\key99_probe.txt 2>&1"
+$sha = "63b19e1adfc05f33f870678e847f1ff33c3a2c1b"
+Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/$sha/tools/key99_fix_probe.py" -OutFile "C:\tmp\key99_fix_probe.py" -UseBasicParsing
+uv run python -c "import hashlib; print(hashlib.sha256(open('C:/tmp/key99_fix_probe.py','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
+cmd /c "uv run python C:/tmp/key99_fix_probe.py --reference gs://hds-sellntell-reference-dev > $out\key99_fix.txt 2>&1"
 ```
 
-Expect: a table of six arms with 0 errors; no `INVALID`.
-
-### Part 3 -- one more golden run of the final prompt (about $1.20 plus the judge)
-
-```powershell
-cmd /c "uv run python -m evals.extract_eval.run --model gemini-3.8-flash --thinking low --allow-labelling-model --dispositions --reference gs://hds-sellntell-reference-dev > $out\golden_again.txt 2>&1"
-$new = (Get-ChildItem evals\runs -Directory -Filter "extract-*" | Sort-Object LastWriteTime | Select-Object -Last 1).Name
-$new
-cmd /c "uv run python C:/tmp/key99_why.py $r/$new > $out\golden_again_why.txt 2>&1"
-```
-
-Expect: `$new` is a folder with today's date. Then tell me "all written"; I read
-the three files here. Do not commit.
+Expect: the fingerprint is `8e00d137a8c2` (if not, stop before the last line). The
+probe prints nothing on screen; when the prompt is back, tell me "written".
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338: after the runs above, the reply and any description change. Resolve
+- AIML-3338: after the wording probe: the fix, one golden run, then the reply and the new
+  description. Resolve
   each thread after Suresh says verified.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
