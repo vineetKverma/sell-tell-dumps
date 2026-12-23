@@ -710,12 +710,16 @@ def test_the_codes_rule_carries_the_quote_and_order_answers():
     assert "a customer under contract with another supplier is code 4, not 5." in p
     assert ("An order placed during the visit is code 2; one placed before it is code 10; one the customer "
             "will place later is not code 2.") in p
-    assert ("Codes 1 and 2 need the customer's positive response: when the customer refuses or objects, the "
-            "reason's code wins over a quote or anything the rep did (too expensive is code 8)") in p
+    assert ("When the customer refuses or objects, the reason's code wins over a quote or anything the rep "
+            "did (too expensive is code 8)") in p
     assert "a refusal with no reason that fits a code is code 3." in p
     # a sign-up on its own, before the refusal sentence: it is no kind of refusal
-    assert p.index("A program or rebate sign-up is code 3.") < p.index("Codes 1 and 2 need")
+    assert p.index("A program or rebate sign-up is code 3.") < p.index("When the customer refuses")
     assert "When the rep states several positive outcomes, code 2 wins over code 1." in p
+    # interest is no outcome; a rule that asked for a "positive response" made it code 1
+    assert ("Interest alone -- looking at a product, liking it, asking about it, or taking it to someone else "
+            "to decide -- is code 99.") in p
+    assert "positive response" not in p
     assert "is code 10" not in " ".join(build_prompt(NOTE, PLANNED, "HS", event_rule=EVENT_TYPES.rule).split())
 
 
@@ -727,7 +731,7 @@ def test_the_codes_the_rule_names_mean_what_it_says():
               7: "Does not meet brand/property guidelines", 8: "Pricing concerns",
               10: "Customer recently purchased related item(s)", 99: "Outcome not covered - needs manual review"}
     text = " ".join(CODES_RULE.split())                     # a wrap between "code" and its number
-    named = {int(n) for pair in re.findall(r"code (?:is )?(\d+)|codes (\d+)|and (\d+) need", text, re.I)
+    named = {int(n) for pair in re.findall(r"code (?:is )?(\d+)|codes (\d+)", text, re.I)
              for n in pair if n}
     assert named == set(labels)                              # a code added to the rule is added here
     codes = {c: text.split(" (e.g. ")[0] for c, text in bundled_codes().items()}

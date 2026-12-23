@@ -221,13 +221,13 @@ CODES_RULE = """- Outcome codes: for each discussed topic, choose the code below
   the code is 99: never pick a code because it sounds close. A topic that was not
   discussed has no code. A quote is code 1 only when it is for that topic's products:
   one the rep has given, one the customer asked for, or one the rep will send. A quote for
-  other products, or the rep asking the customer to order, is not code 1. Another brand or
+  other products, or the rep asking the customer to order, is not code 1. Interest alone -- looking at a product,
+  liking it, asking about it, or taking it to someone else to decide -- is code 99. Another brand or
   vendor that the customer, or its owners, prefer or have chosen is code 5, not 7; code 7
   is only for a product that fails a stated brand or property guideline; a customer under
   contract with another supplier is code 4, not 5. An order placed during the visit is
   code 2; one placed before it is code 10; one the customer will place later is not code
-  2. A program or rebate sign-up is code 3. Codes 1 and 2 need the customer's positive
-  response: when the customer refuses or objects, the reason's code wins over a quote or
+  2. A program or rebate sign-up is code 3. When the customer refuses or objects, the reason's code wins over a quote or
   anything the rep did (too expensive is code 8), and a refusal with no reason that fits a
   code is code 3. When the rep states several positive outcomes, code 2 wins over code 1."""
 

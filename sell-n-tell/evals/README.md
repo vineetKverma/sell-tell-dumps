@@ -71,13 +71,16 @@ The agent's prompt states only the quote rule, and in another form:
 products (a condition for code 1); the agent's says a quote for the topic's
 products *is* code 1 (enough on its own). Which code wins when the call also
 states another outcome is the business's answer, stated in `extract()` only
-(AIML-3338): codes 1 and 2 need the customer's positive response, so a
-refusal's reason wins over a quote (too expensive is 8; under contract with
-another supplier is 4; buying elsewhere with no contract is 5; no reason
-that fits is 3); an order placed during the visit is 2 and wins over 1; one
-placed before it is 10; a program or rebate sign-up is 3. Of the 18 golden
-notes that mention a quote, every discussed topic is keyed 1 or 99 and none
-mentions a contract, so the golden set measures only the order rules
+(AIML-3338): a refusal's reason wins over a quote (too expensive is 8; under
+contract with another supplier is 4; buying elsewhere with no contract is 5;
+no reason that fits is 3); an order placed during the visit is 2 and wins over
+1; one placed before it is 10; a program or rebate sign-up is 3. Interest
+alone (looking at a product, liking it, asking about it, taking it to someone
+else to decide) is 99, as `dispositions.yaml` already says of the cue words;
+stating instead that code 1 needs a "positive response" made the model give 1
+to interest. Of the 18 golden notes that mention a quote, every discussed
+topic is keyed 1 or 99 and none mentions a contract, so the golden set
+measures only the order rules
 (IN-008). Neither prompt covers a quote with no products named (IS-009: the
 agent code 1 in 1 of 2 runs with the shipped rule, `extract()` right in 3 of
 3).
