@@ -16,13 +16,14 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: corrections from the internal review
 
-The README fix is pushed as `51ea411`. No dev steps left; four things to post, in
+The README fix is pushed as `51ea411`. No dev steps left; three things to post, in
 this order. AIML-3581 and AIML-3586 are posted and wait for Suresh.
 
 ### Part 1 -- attach the two probe scripts to PR 28
 
 On the PR page, Attachments, "Browse to upload": `C:\tmp\key99_probe.py` and
-`C:\tmp\key99_fix_probe.py`. They hold no note text.
+`C:\tmp\key99_fix_probe.py`. They hold no note text. Suresh asked for
+the script behind these numbers, and the description says it is attached.
 
 ### Part 2 -- PR 28 description: select all, paste this, Save
 
@@ -46,7 +47,7 @@ On the PR page, Attachments, "Browse to upload": `C:\tmp\key99_probe.py` and
 | Other brands and vendors | Another brand or vendor preferred: code 5. Under contract elsewhere: code 4. Code 7 only for a stated brand or property guideline. |
 | Substitutes | Other models of the campaign's own kind, talked about because the usual ones are unavailable, count as discussed. |
 
-The prompt also says that interest alone is code 99. `dispositions.yaml` says that in its comment on code 1. The four examples in the prompt (looking at a product, liking it, asking about it, taking it to someone else to decide) are our reading, not an answer from the business. The last one follows how HS-009 is keyed, and the business is being asked about it.
+The prompt also says that interest alone is code 99. `dispositions.yaml` says that in its comment on code 1. The four examples in the prompt (looking at a product, liking it, asking about it, taking it to someone else to decide) are our reading, not an answer from the business. The last one follows how HS-009 is keyed.
 
 ## extract() against the agent (90 golden notes, key v1.7)
 
@@ -97,7 +98,7 @@ The drop to 40 and 41 came from this PR's prompt, not from noise. An earlier ver
 - **IS-001** (code 1, 9 of 10 in probe 1): mostly "Codes 1 and 2 need the customer's positive response", which made interest look like code 1. Without that line: 3 of 10. The line is gone; a refusal still wins over a quote. Right in all 6 golden repeats now.
 - **IS-002** (not discussed, 8 of 10 in probe 1): the new topic and field rules together with the new code rules; 1 of 10 with either alone. Right in all 6 golden repeats now.
 - **HS-009** (code 3): 2 of 10 with the refusal sentence, 0 of 10 without; too few to name a cause. That sentence stays, as it is the business's answer. Right in all 6 golden repeats now.
-- **HS-004 is a new miss:** never wrong before this PR (0 of 16 repeats), code 1 in 4 of 16 now (2 of 10 in probe 2, 2 of 6 in the golden runs). The note only says that pricing was shared; the model probably reads it as a quote given. Whether it is one is a question for the business.
+- **HS-004 is a new miss:** never wrong before this PR (0 of 16 repeats), code 1 in 4 of 16 now (2 of 10 in probe 2, 2 of 6 in the golden runs). The note only says that pricing was shared; the model probably reads it as a quote given. The key's 99 follows the business's rule that a seller action alone, with no positive response from the customer, does not count.
 - **IN-013 is not settled:** right 10 of 10 in probe 2, but code 1 in 3 of 6 golden repeats, all in one run. For the prompt as it is now, the golden runs' 91/96 is the number to use, not the probe's 157/160.
 - **IS-010 is the cost:** marked not discussed in 3 of 6 golden repeats and 5 of 10 in probe 2, as often as before this PR (5 of 10 in probe 1). That is every miss where the key has a real code.
 - **How the wording was chosen:** probe 2 compared three wordings. None met both limits set beforehand; this one got 125 of 130 real codes against a limit of 127. It was taken because no topic with a real code got a wrong code in exchange. Its lead over the next wording (157 to 151 on key-99) is within the spread: the same prompt moved 6 items between the two probes.
@@ -125,19 +126,11 @@ The drop to 40 and 41 came from this PR's prompt, not from noise. An earlier ver
 
 > Neither: the drop was real and came from our prompt; our earlier answer was wrong. The probe makes the same call as the golden run. With 10 repeats, the prompt before this PR gets 151 of 160 on key-99 and the reviewed one 129. Why the first probe read 44 at 3 repeats is not explained.
 >
-> IS-001 came mostly from "Codes 1 and 2 need the customer's positive response", read as "interest is code 1". HS-009 was wrong 2 times in 10 with the refusal sentence and 0 without, too few to name a cause. MH-001 was the model's own "not discussed" (nothing in `rejected`), once in 10. HS-004 is a new miss: 0 of 16 before this PR, 4 of 16 now; probably "pricing shared" read as a quote given, which we are asking the business about.
+> IS-001 came mostly from "Codes 1 and 2 need the customer's positive response", read as "interest is code 1". HS-009 was wrong 2 times in 10 with the refusal sentence and 0 without, too few to name a cause. MH-001 was the model's own "not discussed" (nothing in `rejected`), once in 10. HS-004 is a new miss: 0 of 16 before this PR, 4 of 16 now; probably "pricing shared" read as a quote given. The key is right: by the business's rule a seller action alone does not count.
 >
 > Rather than accept the trade, I changed the wording: that line is out, and interest alone is now code 99. Two golden runs of the new prompt give 47 and 44 of 48 on key-99, and 38 and 37 of 39 on real codes. IN-013 is not settled (wrong in one run, right in the other). Details are in the description, and the probe scripts are attached.
 
-### Part 4 -- Teams, to Jeremy
-
-> Hi Jeremy, two short questions on the topic outcome codes:
->
-> 1. The rep only says they shared pricing with the customer. No quote is mentioned, and no reaction. Is that Create Opportunity, or should it go to manual review?
-> 2. The customer is interested but will talk to someone else who decides. Should that go to manual review, or is it "No current need - revisit in the future"?
-
-Send me the answers when they come. A changed answer goes into AIML-3403's prompt
-round, not this PR.
+Tell me "posted" when the three are done.
 
 ## Later (not now)
 
@@ -148,7 +141,8 @@ round, not this PR.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
   value-accuracy gate, then the prompt lines (IS-009, who orders or approves,
-  a later order and a quote with no reaction are code 1) and one golden run.
+  a later order and a quote with no reaction are code 1, pricing shared with no
+  reaction is 99: HS-004) and one golden run.
   U-04's shape waits on the Salesforce team's answers.
 - AIML-3116 after AIML-3403 (it needs AIML-3338 merged: it runs that
   extract() in the live flow). It adds the app's check that the reference codes
