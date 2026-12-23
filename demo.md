@@ -16,39 +16,15 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: corrections from the internal review
 
-No prompt or code change: one README fix, then the PR text. AIML-3581 and
-AIML-3586 are posted and wait for Suresh.
+The README fix is pushed as `51ea411`. No dev steps left; four things to post, in
+this order. AIML-3581 and AIML-3586 are posted and wait for Suresh.
 
-### Part 1 -- the README on dev
-
-```powershell
-git switch feature/AIML-3338-key-v17
-git log --oneline -1
-uv run python -c "import hashlib; print(hashlib.sha256(open('evals/README.md','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
-```
-
-Expect: `08a52b6` and `c50b5ec9ebcd`. If either differs, stop. Then:
-
-```powershell
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/73f9eb9ebc7977802bd8a65ad8975e6afbb578fe/sell-n-tell/evals/README.md" -OutFile evals/README.md -UseBasicParsing
-uv run python -c "import hashlib; print(hashlib.sha256(open('evals/README.md','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
-uv run python -m evals.golden_wording
-git add evals/README.md
-git diff --cached --stat
-git commit -m "AIML-3338: README says which code 99 examples are ours"
-git push
-git log --oneline -2
-```
-
-Expect: `048a7484e6ac`; 0 lines hold golden wording; 1 file, 12 insertions and 9
-deletions; the new commit over `08a52b6`. Send a screenshot.
-
-### Part 2 -- attach the two probe scripts to PR 28
+### Part 1 -- attach the two probe scripts to PR 28
 
 On the PR page, Attachments, "Browse to upload": `C:\tmp\key99_probe.py` and
 `C:\tmp\key99_fix_probe.py`. They hold no note text.
 
-### Part 3 -- PR 28 description: select all, paste this, Save
+### Part 2 -- PR 28 description: select all, paste this, Save
 
 ```markdown
 ## What changes
@@ -141,7 +117,7 @@ The drop to 40 and 41 came from this PR's prompt, not from noise. An earlier ver
 949 tests pass (1 expected failure), and the golden-wording check finds nothing.
 ```
 
-### Part 4 -- PR 28 reply: edit the one you posted
+### Part 3 -- PR 28 reply: edit the one you posted
 
 **Comment (yours, under Suresh in the catch-all thread):** "Neither: the drop was real and came from our prompt ..."
 **File:** `app/extraction/extract.py` (lines 228-231)
@@ -153,7 +129,7 @@ The drop to 40 and 41 came from this PR's prompt, not from noise. An earlier ver
 >
 > Rather than accept the trade, I changed the wording: that line is out, and interest alone is now code 99. Two golden runs of the new prompt give 47 and 44 of 48 on key-99, and 38 and 37 of 39 on real codes. IN-013 is not settled (wrong in one run, right in the other). Details are in the description, and the probe scripts are attached.
 
-### Part 5 -- Teams, to Jeremy
+### Part 4 -- Teams, to Jeremy
 
 > Hi Jeremy, two short questions on the topic outcome codes:
 >
