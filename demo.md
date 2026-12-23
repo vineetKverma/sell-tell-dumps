@@ -42,8 +42,8 @@ uv run ruff check app/extraction/extract.py tests/test_extraction.py
 uv run python -m evals.golden_wording
 ```
 
-Expect: `591c42d79b45`, `1e7f33d1dab9`, `c50b5ec9ebcd`; 3 files changed; 949 passed,
-1 xfailed; ruff clean; 0 lines of golden wording. Send me a screenshot if
+Expect: `591c42d79b45`, `1e7f33d1dab9`, `c50b5ec9ebcd`; 3 files changed; 0 failed
+and 1 xfailed (949 passed, or more: the untracked test files count too); ruff clean; 0 lines of golden wording. Send me a screenshot if
 anything differs; otherwise go on.
 
 ### Part 3 -- the golden set twice (about 15 min, about $2.40 plus the judge)
