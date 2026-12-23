@@ -100,7 +100,7 @@ The drop to 40 and 41 came from this PR's prompt, not from noise. An earlier ver
 
 - **Contact fallback:** when the rep met only someone with no name and no role and the person the visit was for was out, the contact rule and the "unnamed counts as met" rule meet. On a made-up note of that kind the model is right 7 times in 10. Saying "nobody at all, not even someone unnamed" settles it but turns one-line notes that name nobody into Meetings (event type right 6 of 12 instead of 11 on the two such golden cases), so the wording stays.
 - **Misses:** 54 were wrong in most repeats in this PR's first run. 34 are the model's, 12 are the same meaning scored as wrong, 4 are event type, topic or code, and 4 are open to question in the key. The largest group is who orders or approves (7). Field prompt and scorer work is AIML-3403.
-- **No call time limit:** `extract()` sets no client timeout. Slow calls in the first run (up to 84 s) did not come back (p95 7.5 s or less since the first review); a time limit goes in before `extract()` is on the live path (AIML-3116).
+- **No call time limit:** `extract()` sets no client timeout. Slow calls in the first run (up to 84 s) did not come back (p95 under 8 s in every golden run since); a time limit goes in before `extract()` is on the live path (AIML-3116).
 - **Not stated in the prompt:** that a later order is code 1, and what a quote gets when the note records no reaction to it. Both are left to AIML-3403.
 
 ## Checks
