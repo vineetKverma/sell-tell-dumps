@@ -16,24 +16,8 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: Suresh's open thread on the 99 topics
 
-Both golden runs with the fix pass every limit. Now: commit and push it, and one
-comparison for the PR text. No reply on the PR yet; the reply and the full new
-description come here next.
-
-### Part 1 -- commit and push (same branch, adds to the open PR)
-
-```powershell
-git status --short
-git add app/extraction/extract.py tests/test_extraction.py evals/README.md
-git diff --cached --stat
-git commit -m "AIML-3338: interest alone is code 99, not code 1"
-git push
-git log --oneline -2
-```
-
-Expect: status shows three files `M` and the usual `??` files; only the three are
-staged, 21 insertions and 14 deletions; the log's top line is the new commit over
-`ad5cce2`.
+The fix is pushed as `08a52b6`. One comparison is left for the PR text. No reply on
+the PR yet; the reply and the full new description come here next.
 
 ### Part 2 -- extract() against the agent on both runs (no model calls)
 
@@ -46,14 +30,13 @@ $dirs = ($runs | ForEach-Object { "evals/runs/$_/rescore-full" }) -join " "
 cmd /c "uv run python C:/tmp/paired_agent.py --agent $dirs --extract extract-20261223-194832 extract-20261223-195342 > $out\paired_ab.txt 2>&1"
 ```
 
-Expect: `131e64fcdded`; `paired_ab.txt` written. Then send a screenshot of both
-parts.
+Expect: `131e64fcdded`; `paired_ab.txt` written. Then tell me "written".
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338: after the commit: the reply and the new description.
+- AIML-3338: after the comparison: the reply and the new description.
   Resolve each thread after Suresh says verified.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
