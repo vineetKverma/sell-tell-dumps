@@ -16,31 +16,16 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 ## Now -- AIML-3338: Suresh's open thread on the 99 topics
 
-No code change and no commit: three runs that answer Suresh. Do not reply on
+No code change and no commit: two runs left to answer Suresh. Do not reply on
 the PR yet; the reply comes here after the results.
 
-### Part 1 -- the right branch, the two tools, the saved runs (no model calls)
-
-```powershell
-cd C:\Developer\sellNtell\sell-n-tell
-git status --short
-git switch feature/AIML-3338-key-v17
-git log --oneline -1
-$sha = "8b6a586e521555286f4bade597997c135e956b1d"
-foreach ($t in "key99_why.py", "key99_probe.py") { Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/$sha/tools/$t" -OutFile "C:\tmp\$t" -UseBasicParsing }
-uv run python -c "import hashlib; [print(f, hashlib.sha256(open(f,'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]) for f in ('app/extraction/extract.py', 'C:/tmp/key99_why.py', 'C:/tmp/key99_probe.py')]"
-$out = "\\tsclient\C\tmp\dev_out"
-$r = "evals/runs"
-cmd /c "uv run python C:/tmp/key99_why.py $r/extract-20261127-163227-v17 $r/extract-20261127-174245-v17 $r/extract-20261218-222832 $r/extract-20261221-220328 $r/extract-20261221-223542 > $out\key99_why.txt 2>&1"
-```
-
-Expect: `git status` lists no changed (` M`) files; the last commit is `ad5cce2`;
-fingerprints `2332f6f6f3a8`, `b036ab4f8049`, `895fb5e54dae`. If any
-differs, stop and send me a screenshot.
+Part 1 is done. Same terminal, still on `feature/AIML-3338-key-v17`.
 
 ### Part 2 -- the probe (1,000 calls, about $4.40)
 
 ```powershell
+$out = "\\tsclient\C\tmp\dev_out"
+$r = "evals/runs"
 cmd /c "uv run python C:/tmp/key99_probe.py --reference gs://hds-sellntell-reference-dev > $out\key99_probe.txt 2>&1"
 ```
 
@@ -56,7 +41,7 @@ cmd /c "uv run python C:/tmp/key99_why.py $r/$new > $out\golden_again_why.txt 2>
 ```
 
 Expect: `$new` is a folder with today's date. Then tell me "all written"; I read
-the four files here. Do not commit.
+the three files here. Do not commit.
 
 ## Later (not now)
 
