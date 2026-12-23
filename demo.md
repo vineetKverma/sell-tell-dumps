@@ -18,31 +18,7 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 Suresh approves after this one. Do A first, then B.
 
-### A1 -- the right branch, dev's copy checked
-
-```powershell
-git switch feature/AIML-3581-manifest-kinds
-git log --oneline -1
-git status --short
-uv run python -c "import hashlib; print(hashlib.sha256(open('app/extraction/reference.py','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
-```
-
-Expect: the last commit is `d332c6b`; no ` M` files; `ae123444e04d`. If anything
-differs, stop and send me a screenshot.
-
-### A2 -- the file and the tests
-
-```powershell
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/8d6bbc0e6f1185fb2384ffed651af60bdd395cb2/sell-n-tell/app/extraction/reference.py" -OutFile app/extraction/reference.py -UseBasicParsing
-uv run python -c "import hashlib; print(hashlib.sha256(open('app/extraction/reference.py','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
-git diff --stat
-uv run pytest tests -q -p no:warnings | Select-Object -Last 3
-uvx ruff@0.14.0 check app/extraction/reference.py tests/test_reference_data.py
-```
-
-Expect: `4e3657e69794`; 1 file, 2 insertions and 2 deletions; 951 passed, 1 xfailed,
-and only the golden-wording test fails (it fails on master too, until AIML-3338
-merges); `All checks passed!`. If anything differs, stop here.
+A1 and A2 are done (951 passed, only the golden-wording failure; ruff clean).
 
 ### A3 -- commit and push
 
