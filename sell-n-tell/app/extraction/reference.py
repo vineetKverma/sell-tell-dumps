@@ -408,7 +408,7 @@ def _digest(files: dict[str, bytes]) -> str:
     return h.hexdigest()
 
 
-def load_reference(store: Store, manifest: dict[str, str] | None = None) -> Reference:
+def load_reference(store: Store, manifest: dict[str, Any] | None = None) -> Reference:
     """The four files the manifest names, read and checked. With ``manifest``
     given, the set it would name, before it is written."""
     if manifest is None:
@@ -610,7 +610,7 @@ def _switch(store: Store, new: dict[str, Any], generation: object, action: str, 
         raise ReferenceDataError(f"{store.name}/{MANIFEST} was updated, but reading it back failed: {exc}") from None
 
 
-def _names(store: Store, manifest: dict[str, str]) -> bool:
+def _names(store: Store, manifest: dict[str, Any]) -> bool:
     """Whether the stored manifest already names exactly this set."""
     try:
         return read_manifest(store) == manifest
