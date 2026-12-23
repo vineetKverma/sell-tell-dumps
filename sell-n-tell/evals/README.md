@@ -75,13 +75,14 @@ states another outcome is the business's answer, stated in `extract()` only
 contract with another supplier is 4; buying elsewhere with no contract is 5;
 no reason that fits is 3); an order placed during the visit is 2 and wins over
 1; one placed before it is 10; a program or rebate sign-up is 3. Interest
-alone (looking at a product, liking it, asking about it, taking it to someone
-else to decide) is 99, as `dispositions.yaml` already says of the cue words;
-stating instead that code 1 needs a "positive response" made the model give 1
-to interest. Of the 18 golden notes that mention a quote, every discussed
-topic is keyed 1 or 99 and none mentions a contract, so the golden set
-measures only the order rules
-(IN-008). Neither prompt covers a quote with no products named (IS-009: the
+alone is 99, as `dispositions.yaml` says in its comment on code 1. The four
+examples in the prompt (looking at a product, liking it, asking about it,
+taking it to someone else to decide) are our reading, not an answer from the
+business; the last one follows how HS-009 is keyed. Stating instead that code
+1 needs a "positive response" made the model give 1 to interest (IS-001). Of
+the 18 golden notes that mention a quote, every discussed topic is keyed 1 or
+99 and none mentions a contract, so the golden set measures only the order
+rules (IN-008). Neither prompt covers a quote with no products named (IS-009: the
 agent code 1 in 1 of 2 runs with the shipped rule, `extract()` right in 3 of
 3).
 The quote notes, per agent run:
@@ -430,8 +431,10 @@ each other: the second to finish is refused and says to run again. `check` and
 vertical, codes that differ from the agent's own file). An `extract_eval` run
 with `--dispositions` does not go on with such codes: it stops INVALID (exit 2)
 before any call, as the outcome-code rule in the prompt names codes by meaning
-and a test holds that rule to the repo's file. The first upload needs
-all four (`--campaigns`, `--catalog <folder>`, `--event-types
+and a test holds that rule to the repo's file. Any difference stops it, a cue
+word too: the cues are printed in the prompt. The app has no such check yet;
+it needs one before `extract()` is on the live path (AIML-3116). The first
+upload needs all four (`--campaigns`, `--catalog <folder>`, `--event-types
 reference_seed/event_types.yaml`, `--dispositions
 app/voice_notes_agent/resources/dispositions.yaml`).
 
