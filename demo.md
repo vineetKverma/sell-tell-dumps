@@ -14,7 +14,25 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- nothing to run; waiting for Suresh
+## Now -- two Jira comments, then move both to the next sprint
+
+1. AIML-3403, paste as a comment:
+
+```text
+Done: the field-value rules are in their own module and the blank check is shared with the scorer; a re-score moved no value. On hold for the Salesforce team's answers on the field formats.
+Next: moving to the next sprint; once they answer, finish the prompt and scorer rules, add the value-accuracy gate, and do one golden run.
+```
+
+2. AIML-3116, paste as a comment:
+
+```text
+Not started: it puts extract() into the live flow, so it needs AIML-3338 (in review) merged and AIML-3403's field rules first.
+Next: moving to the next sprint; starts after AIML-3403.
+```
+
+3. On each ticket, change Sprint to the next sprint.
+
+Then nothing to run; waiting for Suresh:
 
 - PR 28 (AIML-3338, `51ea411`): Suresh verifies the code 99 thread.
 - PR 29 (AIML-3581, `ba8ba6a`): Suresh approves, then merge.
