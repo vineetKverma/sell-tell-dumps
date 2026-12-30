@@ -216,16 +216,22 @@ def test_a_kind_added_to_the_code_can_be_uploaded_by_its_own_option(store, tmp_p
     assert store.read("new_kind/v1/new_kind.yaml") == source.read_bytes()
 
 
-def test_a_missing_kind_is_named_and_only_an_upload_is_told_how_to_add_it(store, tmp_path, capsys):
+@pytest.mark.parametrize("gone, named, hint", [
+    (["event_types"], "missing: event_types", "give --event-types in the same upload to add it"),
+    (["catalog", "event_types"], "missing: catalog, event_types",
+     "give --catalog --event-types in the same upload to add them"),
+])
+def test_a_missing_kind_is_named_and_only_an_upload_is_told_how_to_add_it(store, tmp_path, capsys, gone, named, hint):
     manifest = json.loads(store.read("manifest.json"))
-    del manifest["event_types"]
+    for kind in gone:
+        del manifest[kind]
     store.replace("manifest.json", json.dumps(manifest).encode())
     campaigns = str(sources(tmp_path / "src2")["campaigns"])
     assert ref.main(["upload", "--store", str(store.root), "--campaigns", campaigns]) == 1
-    assert "missing: event_types; give --event-types in the same upload to add it" in capsys.readouterr().err
+    assert f"{named}; {hint}" in capsys.readouterr().err
     assert ref.main(["check", "--store", str(store.root)]) == 1       # the app's startup reads it the same way
     err = capsys.readouterr().err
-    assert "missing: event_types" in err and "upload" not in err
+    assert named in err and "in the same upload" not in err     # "upload" alone could be in the store's path
 
 
 def test_a_manifest_without_one_of_the_four_kinds_still_stops_the_load(store):
