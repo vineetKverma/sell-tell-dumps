@@ -14,38 +14,51 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- two Jira comments, then move both to the next sprint
+## Now -- AIML-3338 (PR 28): Suresh's three new comments, one probe
 
-1. AIML-3403, paste as a comment:
+No code change, no commit and no PR reply yet: the replies depend on this run.
 
-```text
-Done: the field-value rules are in their own module and the blank check is shared with the scorer; a re-score moved no value. On hold for the Salesforce team's answers on the field formats.
-Next: moving to the next sprint; once they answer, finish the prompt and scorer rules, add the value-accuracy gate, and do one golden run.
+### Part 1 -- check the branch and the prompt
+
+```powershell
+cd C:\Developer\sellNtell\sell-n-tell
+git status --short
+git switch feature/AIML-3338-key-v17
+git rev-parse --short HEAD
+uv run python -c "import hashlib; print(hashlib.sha256(open('app/extraction/extract.py','rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])"
 ```
 
-2. AIML-3116, paste as a comment:
+Expect: `51ea411`, then `591c42d79b45`. If `git status` lists changed files (lines
+starting with M), or either value differs, stop and send a screenshot.
 
-```text
-Not started: it puts extract() into the live flow, so it needs AIML-3338 (in review) merged and AIML-3403's field rules first.
-Next: moving to the next sprint; starts after AIML-3403.
+### Part 2 -- get the two scripts (not into the repo)
+
+```powershell
+$u = "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/29e2d5114a23e3406e18ff7289970d3e4e7daff0/tools"
+foreach ($f in "key99_probe.py", "quote_order_probe.py") { Invoke-WebRequest "$u/$f" -OutFile "C:\tmp\$f" -UseBasicParsing }
+uv run python -c "import hashlib; [print(f, hashlib.sha256(open('C:/tmp/'+f,'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12]) for f in ('key99_probe.py', 'quote_order_probe.py')]"
 ```
 
-3. On each ticket, change Sprint to the next sprint.
+Expect: `key99_probe.py 895fb5e54dae` and `quote_order_probe.py 1dd867d0d7b6`.
 
-Then nothing to run; waiting for Suresh:
+### Part 3 -- the probe (2,360 calls, about $10)
 
-- PR 28 (AIML-3338, `51ea411`): Suresh verifies the code 99 thread.
-- PR 29 (AIML-3581, `ba8ba6a`): Suresh approves, then merge.
+```powershell
+$out = "\\tsclient\C\tmp\dev_out"
+cmd /c "uv run python C:/tmp/quote_order_probe.py --reference gs://hds-sellntell-reference-dev > $out\quote_order.txt 2>&1"
+Get-Content "$out\quote_order.txt" -Tail 7
+```
 
-Send a screenshot of any new comment. When Suresh says verified, resolve that
-thread. When a PR merges, tell me; the next steps come here.
+Expect: a verdict for four prompts and a line starting `Taken:`; no `INVALID`.
+Then tell me "done"; I read the file here. The replies to the three comments, and a
+prompt change if the probe asks for one, come here next.
 
 ## Later (not now)
 
 ### Waiting and next
 
-- AIML-3338: description, reply and scripts posted; waiting for Suresh.
-  Resolve each thread after Suresh says verified.
+- AIML-3338: after the probe, three replies, the description, and two golden runs
+  if the prompt changes. Resolve each thread after Suresh says verified.
 - AIML-3403, on hold until Andy replies (its dev work is in the stash
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
   value-accuracy gate, then the prompt lines (IS-009, who orders or approves,
