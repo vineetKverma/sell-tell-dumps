@@ -44,7 +44,7 @@ from app.extraction import fields_for
 from app.extraction.reference import load_reference, open_store
 from evals.extract_eval import run
 
-WORKERS, AT_ONCE = 8, 2
+WORKERS, AT_ONCE = 8, 4
 PRICE, DROPPED, FOCUS_REPEATS = "HS-004", "IS-010", 30
 CODED_REPEATS, QUOTE_REPEATS = 10, 5
 INTEREST = (" Interest alone -- looking at a product,\n  liking it, asking about it, or taking it to someone "
