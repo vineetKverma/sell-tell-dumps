@@ -19,25 +19,7 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 The probe says: keep the prompt as it is. No code change, no commit, no golden run.
 Do the parts in this order.
 
-### Part 1 -- attach the third script to PR 28
-
-In PowerShell on the machine where the PR is open in the browser:
-
-```powershell
-$d = "$HOME\Downloads\pr28"
-New-Item -ItemType Directory -Force $d | Out-Null
-Invoke-WebRequest "https://raw.githubusercontent.com/vineetKverma/sell-tell-dumps/29e2d5114a23e3406e18ff7289970d3e4e7daff0/tools/quote_order_probe.py" -OutFile "$d\quote_order_probe.py" -UseBasicParsing
-explorer $d
-```
-
-On the PR page: Attachments, "Browse to upload", that file. The two older scripts
-stay. When the PR shows it, delete your copy:
-
-```powershell
-Remove-Item "$HOME\Downloads\pr28\quote_order_probe.py"
-```
-
-### Part 2 -- PR 28 description: select all, paste this, Save
+### Part 1 -- PR 28 description: select all, paste this, Save
 
 ```markdown
 ## What changes
@@ -151,44 +133,38 @@ Two additions to the prompt were tried, alone and together: "(a quote for the to
 949 tests pass (1 expected failure), and the golden-wording check finds nothing.
 ```
 
-### Part 3 -- PR 28: three replies
+### Part 2 -- PR 28: three replies
 
 **Comment 1:** "The new "Interest alone" sentence can disagree with the quote rule just above it ..."
 **File:** `app/extraction/extract.py` (line 225)
 **Reply:**
 
-> Only partly: one of the nine asked for a quote, none took a quote to someone else. I ran both now, 10 repeats each, with and without the sentence. A quote asked for, a quote taken to the owner, and a quote waiting on a manager's approval are all code 1 in 10 of 10 either way, so nothing for the business to confirm there.
+> Good point, thank you. Only the first case was partly covered, so I ran both, with and without the sentence. A quote the customer asked for and a quote taken to the owner are code 1 every time (10 of 10). Asking only for a price gives 99, as it mostly did before this PR.
 >
-> A price asked for ("what would they cost") is 99, and was 9 times in 10 before this PR too. The business's answer names a quote, not a price, so I left it.
->
-> I also tried your parenthetical. It made other notes worse (IS-010 not discussed in 28 of 30 against 14, HS-003 code 99 instead of 1 in 4 of 10), so it is not in. The results are in the description.
+> I tried your parenthetical too, but it made a few other notes worse, so I left it out. Results are in the description.
 
 **Comment 2:** "HS-004 is the one regression this PR creates with a known cause ..."
 **File:** `app/extraction/extract.py` (line 224)
 **Reply:**
 
-> There was no good reason to wait: I had not tried it. I have now, with "Sharing a price or a price list is not a quote." next to the quote rule. HS-004 goes from 3 wrong in 30 to 0, and the quote notes hold, but IS-002 is then marked not discussed in 8 of 10 (0 of 10 now). Together with your parenthetical it is still 4 of 10.
->
-> That trades an occasional wrong code for a topic dropped more often, so I left it out. HS-004 is now under "Known limits" with these numbers, and AIML-3403 tries it again with its other prompt changes.
+> You're right, I should have tried it before deferring it. I have now: the clause fixes HS-004, but IS-002 then gets dropped as not discussed in 8 of 10 runs. I kept the prompt as it is and added HS-004 to "Known limits" with the numbers. I'll pick it up in AIML-3403.
 
 **Comment 3:** "One more on the probe numbers. The first-review prompt had real codes at 130/130 ..."
 **File:** none (general comment)
 **Reply:**
 
-> Checked, with 30 repeats: it is not tied to the interest sentence in the current prompt. IS-010 is not discussed in 14 of 30 with it, 18 of 30 without it, and 18 of 30 before this PR. You are right that the last wording change gave back a fix: adding the interest sentence, or removing the positive-response line, is each enough to bring the miss back. The note says nothing about interest; it is two short fragments, and small wording changes move it between 0 and 28 of 30. The description says this now.
->
-> On nothing flagging it: once `extract()` is live (AIML-3116), the app asks the rep about any planned topic that comes back as not mentioned.
+> Yes, I checked. It isn't tied to the interest sentence in the current prompt: IS-010 is dropped in 14 of 30 runs with it and 18 of 30 without. You're right that the last wording change lost the earlier fix, and the description now says so. The note is very short, so small wording changes tip it either way.
 
 Do not resolve the threads; wait until Suresh says verified.
 
-### Part 4 -- Jira comment on AIML-3338
+### Part 3 -- Jira comment on AIML-3338
 
 ```text
 Done: measured the three points from the latest review (quote against interest, shared pricing, a dropped topic); the prompt stays as it is, and the results and limits are in the PR.
 Next: Suresh to verify, then merge.
 ```
 
-Tell me "all done" when the four parts are posted.
+Tell me "all done" when the three parts are posted.
 
 ## Later (not now)
 
