@@ -14,7 +14,38 @@ Suresh has the Salesforce field questions. If there is no reply yet, add:
 
 > Should we go ahead on this, or check these with the Salesforce team first?
 
-## Now -- PR 28 (AIML-3338): answer Suresh's three comments
+## Now -- PR 29 (AIML-3581): reply, resolve, merge
+
+No code change and no push on this branch: a new commit could reset the approval. The two
+optional test points are already fixed for the next PR (AIML-3586).
+
+### Part 1 -- reply
+
+**Comment:** "Re-reviewed at ba8ba6a. Every thread I opened is addressed in code ..."
+**File:** none (general comment)
+**Reply:**
+
+> Thank you for the careful review. Both test points make sense. I'll include them in the next PR (AIML-3586), which changes the same test file.
+
+### Part 2 -- resolve and merge
+
+1. Resolve the open threads (Suresh asked for this).
+2. Check that Suresh's name shows a green tick. In the last screenshot it did not yet.
+3. Click Merge. If Bitbucket shows a failed check or asks for another approval, stop and
+   send a screenshot.
+
+### Part 3 -- Jira, after the merge
+
+Comment on AIML-3581, then move it to Done:
+
+```text
+Done: merged to master; a manifest kind this version does not read is kept, not refused.
+Next: nothing left here; the upload hold follows in AIML-3586.
+```
+
+Tell me "merged"; the steps for the AIML-3586 PR come here next.
+
+## Then -- PR 28 (AIML-3338): answer Suresh's three comments (skip if posted)
 
 The probe says: keep the prompt as it is. No code change, no commit, no golden run.
 Do the parts in this order.
@@ -183,6 +214,5 @@ Tell me "all done" when the three parts are posted.
   match the ones the prompt names, and a client time limit.
 - Optional, any time: sellntell-dev revision 00004's logs, search
   `Reference data loaded` (confirms the bucket is read on dev).
-- AIML-3581: pushed (`ba8ba6a`); Suresh approves, then merge. After the
-  merge, the hold branch becomes `feature/AIML-3586-holds`, moves onto master and
+- AIML-3586: after AIML-3581 merges, the hold branch becomes `feature/AIML-3586-holds`, moves onto master and
   its PR is raised.
