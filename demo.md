@@ -63,7 +63,7 @@ The paired columns compare the majority answer per item; an item right in exactl
 - **p values:** not corrected for four tests. Corrected, only event type stays below 0.05.
 - **Not the same start:** `extract()` was given the answers the key now holds; the agent was not. On key v1.6 the agent had 85.1 for event type and 83.6 for disposition.
 - **Same model:** the model under test also helped label the key and judges faithfulness, so its scores may be flattering.
-- **Wording chosen on these notes:** this flatters the prompt, the code 99 sentence most of all. Nine made-up notes (interest, a quote, a refusal, a sign-up, an order and others, 5 repeats each) were all right with it, but also without it, so they show no harm, not a gain. The same holds for the quote notes in probe 3 below. Summary wording worth about 5 points of faithfulness was left out because it lowered event type.
+- **Wording chosen on these notes:** this flatters the prompt, the code 99 sentence most of all. Nine made-up notes (interest, a quote, a refusal, a sign-up, an order and others, 5 repeats each) were all right with it, but also without it, so they show no gain. The same holds for the quote notes in probe 3 below. One made-up note there does show a loss ("come back to it", in that section). Summary wording worth about 5 points of faithfulness was left out because it lowered event type.
 - **Not in the golden set:** no note has a contract or a refused quote. Those rules were checked on made-up notes only; the contract one before the last wording change, which did not touch its sentence.
 
 ## extract() before this PR and now (same key, v1.7)
@@ -114,14 +114,21 @@ Two additions to the prompt were tried, alone and together: "(a quote for the to
 | Now, with both | 150/160 | 130/130 | 0/30 | 0/30 | 4/10 |
 
 - **A quote still wins over interest.** Made-up notes, 10 repeats each: the customer asks for a quote, takes a given quote to the owner, or has a sent quote waiting on a manager's approval. All are code 1 in 10 of 10, with and without the interest sentence.
-- **A price asked for is code 99, not 1.** "She asked what they would cost": 99 in 10 of 10 now, 9 of 10 without the sentence and 9 of 10 before this PR. The business's answer names a quote asked for, not a price.
-- **Neither addition is taken.** Each one made IS-002 a topic marked not discussed (0 of 10 now; 3, 8 and 4 of 10 with them), and the quote words also gave HS-003 code 99 instead of 1 in 4 of 10. "Both" fixes HS-004 and IS-010 but fails the limit set beforehand (no topic wrong 3 of 10 more often than now), and its total is no better (280 of 290 against 281).
-- **The other golden notes that mention a quote** (14 notes with no coded topic, IS-009 among them, 5 repeats): no topic was wrongly marked discussed with any of the four prompts they were run on.
+- **A price asked for is code 99, not 1.** "She asked what they would cost": 99 in 10 of 10 now, 9 of 10 without the sentence and 9 of 10 before this PR. The script listed 1 as the expected answer (shown, not scored). The business's answer names a quote asked for; whether a price asked for counts as one is our reading, not the business's.
+- **The IS-010 drop is not only that note.** A made-up two-line note that ends "Come back to hand dryers." (code 3 expected; shown, not scored) is marked not discussed in 6 of 10 now, 4 of 10 without the interest sentence, 1 of 10 before this PR and 0 of 10 with both additions.
+- **Neither addition is taken.** Against the limits set beforehand:
+  - **Quote words:** fail on real codes without IS-010 (115 of 120, limit 117), on IS-010, on IS-002, and on HS-003 (99 instead of 1 in 4 of 10).
+  - **Price sentence:** fails on IS-002.
+  - **Both:** fails only on IS-002.
+  - **Now:** passes, with HS-004 exactly at its limit (3 of 30). One limit is "no topic wrong 3 of 10 more often than now", which the current prompt cannot fail, so the rule favours it.
+  - HL-010 was also wrong once in 10 with the quote words (99) and once with the price sentence (not discussed).
+- **"Both" is a close call.** Against the current prompt it removes the IS-010 drops (14 of 30 to 0) and the HS-004 wrong codes (3 of 30 to 0), and adds IS-002 drops (0 to 4 of 10) and IN-013 wrong codes (4 to 6 of 10; IN-013 is unstable). The totals are level (280 of 290 against 281). By the reason used for the last wording change (a dropped topic is not a wrong code) it could have been taken. It is left out because it failed a limit set before the run, and taking it would need new golden runs. AIML-3403 tries it first.
+- **The other golden notes that mention a quote** (14 notes with no coded topic, IS-009 among them, 5 repeats): no topic was wrongly marked discussed with any of the four prompts they were run on. The script prints only topics that were wrong, so these notes have no lines in its output.
 
 ## Known limits
 
 - **Shared pricing read as a quote (HS-004):** code 1 where the key says 99, in 7 of 46 repeats; 0 of 46 before this PR. A wrong code like this one is not sent to manual review. The one-sentence fix makes IS-002 a dropped topic in 8 of 10, so it is not in this PR; AIML-3403 changes the prompt again and tries it there.
-- **Topics dropped as not discussed (IS-010, IS-002):** this is the model's own answer (`not_discussed`), not the evidence check turning a discussed topic into `unconfirmed`. The golden runs have no `unconfirmed` topic, probes 1 and 2 recorded the status itself, and in both notes any sentence the model could cite passes the check. So `extract()` does not flag these topics, and loosening the evidence rule would not bring them back; AIML-3403 should look at the prompt instead. Probe 3 counts the two statuses together, so its numbers alone do not show this.
+- **Topics dropped as not discussed (IS-010, IS-002):** this is the model's own answer: it says `not_discussed` or leaves the topic out (the saved runs cannot tell which). It is not the evidence check turning a discussed topic into `unconfirmed`. The golden runs have no `unconfirmed` topic, probes 1 and 2 recorded `not_discussed`, never `unconfirmed`, and in both notes any sentence the model could cite passes the check. So `extract()` does not flag these topics, and loosening the evidence rule would not bring them back; AIML-3403 should look at the prompt instead. Probe 3 counts the two statuses together, so its golden numbers alone do not show this.
 - **Contact fallback:** when the rep met only someone with no name and no role and the person the visit was for was out, the contact rule and the "unnamed counts as met" rule meet. On a made-up note of that kind the model is right 7 times in 10. Saying "nobody at all, not even someone unnamed" settles it but turns one-line notes that name nobody into Meetings (event type right 6 of 12 instead of 11 on the two such golden cases), so the wording stays.
 - **Misses:** 54 were wrong in most repeats in this PR's first run. 34 are the model's, 12 are the same meaning scored as wrong, 4 are event type, topic or code, and 4 are open to question in the key. The largest group is who orders or approves (7). Field prompt and scorer work is AIML-3403.
 - **No call time limit:** `extract()` sets no client timeout. Slow calls in the first run (up to 84 s) did not come back (p95 under 8 s in every golden run since); a time limit goes in before `extract()` is on the live path (AIML-3116).
@@ -135,11 +142,13 @@ Two additions to the prompt were tried, alone and together: "(a quote for the to
 
 ### Part 2 -- PR 28: one reply
 
+If the earlier version is already posted, edit it and paste this over it.
+
 **Comment:** "On IS-010 and IS-002, and why the HS-004 fix can't be tried cleanly ..."
 **File:** none (general comment)
 **Reply:**
 
-> Thank you, that was worth checking. It's (a): the model itself answers `not_discussed`. The saved golden runs have no `unconfirmed` topics, and in both notes any sentence the model could cite passes `grounded`. So your earlier point stands, `extract()` doesn't flag these. Nothing changes in the code, and I've added this to "Known limits" for AIML-3403.
+> Thank you, that was worth checking. It's (a): the model says `not_discussed` or leaves the topic out (the saved runs can't tell which), and it is never `unconfirmed`. In both notes, any sentence the model could cite passes `grounded`. So your earlier point stands: `extract()` doesn't flag these. The code doesn't change, and the description now says this under "Known limits" for AIML-3403.
 
 Do not resolve the thread; wait until Suresh says verified.
 Tell me "all done" when both are posted.
@@ -172,7 +181,8 @@ Next: nothing left here; the upload hold follows in AIML-3586.
   `aiml3403-move`; keep it). Still to do: the scorer's same-meaning misses (12), the
   value-accuracy gate, then the prompt lines (IS-009, who orders or approves,
   a later order and a quote with no reaction are code 1, pricing shared with no
-  reaction is 99: HS-004, whose one-sentence fix drops IS-002, so probe both) and one golden run.
+  reaction is 99: HS-004) and one golden run. Try the quote words and the price sentence
+  together first: they fix HS-004, IS-010 and the made-up "come back to it" note but drop IS-002 4 of 10.
   U-04's shape waits on the Salesforce team's answers.
 - AIML-3116 after AIML-3403 (it needs AIML-3338 merged: it runs that
   extract() in the live flow). It adds the app's check that the reference codes
